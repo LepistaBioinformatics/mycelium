@@ -54,6 +54,7 @@ use role_scoped::tenant_owner::tenant_endpoints as Tenant_Owner__Tenant;
 use role_scoped::users_manager::account_endpoints as Users_Manager__Account;
 use service::tools_endpoints as Service__Tools;
 use staff::account_endpoints as Staffs__Accounts;
+use staff::user_endpoints as Staffs__Users;
 
 /// Notification Endpoints for Downstream Services
 ///
@@ -134,6 +135,19 @@ struct ManagersTenantsApiDoc;
     security(("Bearer" = [], "ConnectionString" = []))
 )]
 struct StaffsAccountsApiDoc;
+
+/// Staff Endpoints for Users Management
+///
+#[derive(OpenApi)]
+#[openapi(
+    info(
+        title = "Staff | Users Endpoints",
+        description = "Endpoints reserved for the application staffs to manage users",
+    ),
+    paths(Staffs__Users::reset_user_totp_url),
+    security(("Bearer" = [], "ConnectionString" = []))
+)]
+struct StaffsUsersApiDoc;
 
 /// Resource Audit Trail Endpoints
 ///
@@ -637,6 +651,7 @@ struct UsersManagerAccountApiDoc;
         // Super User endpoints
         //
         (path = "/_adm/staffs/accounts", api = StaffsAccountsApiDoc),
+        (path = "/_adm/staffs/users", api = StaffsUsersApiDoc),
         (path = "/_adm/managers/accounts", api = ManagersAccountsApiDoc),
         (path = "/_adm/managers/tenants", api = ManagersTenantsApiDoc),
         (path = "/_adm/managers/guest-roles", api = ManagersGuestRoleApiDoc),

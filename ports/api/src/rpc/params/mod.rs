@@ -56,7 +56,8 @@ pub(crate) use managers::{
 };
 pub(crate) use service::ListDiscoverableServicesParams;
 pub(crate) use staff::{
-    DowngradeAccountPrivilegesParams, UpgradeAccountPrivilegesParams,
+    DowngradeAccountPrivilegesParams, ResetUserTotpParams,
+    UpgradeAccountPrivilegesParams,
 };
 pub(crate) use subscriptions_manager::{
     CreateRoleAssociatedAccountParams, CreateSubscriptionAccountParams,

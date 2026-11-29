@@ -212,6 +212,7 @@ use rest::{
     service::tools_endpoints as service_tools_endpoints,
     shared::insert_role_header,
     staff::account_endpoints as staff_account_endpoints,
+    staff::user_endpoints as staff_user_endpoints,
     telegram::configure as configure_telegram_endpoints,
 };
 use router::route_request;
@@ -937,7 +938,8 @@ pub async fn main() -> std::io::Result<()> {
                     //
                     // Configure endpoints
                     //
-                    .configure(staff_account_endpoints::configure),
+                    .configure(staff_account_endpoints::configure)
+                    .configure(staff_user_endpoints::configure),
             )
             //
             // Manager Users

@@ -220,6 +220,13 @@ Staff bootstrap **stops issuing a session** (see D-3).
 - **RPC**: `staff.users.resetTotp { email }` in the staff dispatcher + OpenRPC entry;
   REST counterpart only if the staff scope already mirrors RPC methods in REST (follow existing
   staff endpoints).
+- **As built (T23)**: the staff scope does mirror RPC in REST, so `POST
+  /_adm/staffs/users/reset-totp { email }` (204) was added. Audit event follows the existing
+  convention — `ResourceAuditResourceType::User`, `ResourceAuditEventKind::Updated`, metadata
+  `{"action": "reset_user_totp"}` — rather than a new `user.totp_reset` event name. Errors:
+  non-staff `MYC00019`, own email or own user id `MYC00018`, unknown target `MYC00009`, failed
+  email `MYC00010` (reported after the reset is applied, like the other TOTP notices; retry is
+  safe).
 - Covered target's next hosted login goes through forced enrollment again.
 - Last-staff case is not solved (documented): with a single staff who lost the device, recovery
   is a documented SQL procedure in the book.

@@ -186,6 +186,7 @@ pub const STAFF_ACCOUNTS_UPGRADE_PRIVILEGES: &str =
     "staff.accounts.upgradePrivileges";
 pub const STAFF_ACCOUNTS_DOWNGRADE_PRIVILEGES: &str =
     "staff.accounts.downgradePrivileges";
+pub const STAFF_USERS_RESET_TOTP: &str = "staff.users.resetTotp";
 
 // Federation (staff only; `federation` feature)
 #[cfg(feature = "federation")]

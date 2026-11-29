@@ -483,13 +483,14 @@ error.
 
 **What**: `core/src/use_cases/super_users/staff/user/reset_user_totp.rs` (staff only, not self,
 `Totp::Disabled`, audit event `user.totp_reset`, email `email/mfa-reset-by-staff.*` 3 locales);
-RPC `staff.users.resetTotp` + OpenRPC.
+RPC `staff.users.resetTotp` + OpenRPC. As built: REST mirror `POST /_adm/staffs/users/reset-totp`;
+audit metadata `{"action": "reset_user_totp"}` (existing convention; see design §6c).
 **Depends on**: T12
 **Requirement**: TOTP-22
 **Done when**:
-- [ ] Unit tests: non-staff ⇒ refused; self ⇒ refused; staff on other ⇒ `update_mfa(Disabled)`,
+- [x] Unit tests: non-staff ⇒ refused; self ⇒ refused; staff on other ⇒ `update_mfa(Disabled)`,
       audit emitted, notification dispatched
-- [ ] Gate: full
+- [x] Gate: full
 **Tests**: unit
 **Gate**: full
 
