@@ -532,12 +532,31 @@ SQL procedure), Telegram refusal.
 
 ### T26: Final verification
 
+**Status**: Gateway verified (2026-11-29); awaiting the user's UAT
+
 **What**: Full gate on gateway (3 feature sets) and webapp; run the UAT checklist below with the
 user.
 **Depends on**: T24, T25
 **Done when**:
-- [ ] All gates green; test counts reported vs. baseline
+- [x] All gates green; test counts reported vs. baseline (gateway: fmt, build, 1234 passed /
+  0 failed / 2 ignored; postgres-only, standalone, federation builds. Webapp gate is T24's.)
 - [ ] User ran UAT and approved → then commit plan
+
+**Postgres smoke (agent, 2026-11-29, at 3d4cd9ce)**: throwaway `postgres:16-alpine`, develop's
+`up.sql` + a seeded user with a `password_hash` row, then
+`20261129_01_drop_identity_provider_password_hash.sql` (applied twice: idempotent); the
+branch `up.sql` also installs on a fresh DB. `myc-api` built `postgres-only`,
+`requiredFor = ["staff"]`, codes read from `message_queue` (SMTP unreachable on purpose). All
+pass: U1 (200 `{}`, no token, user with `Provider::Internal`, bootstrap page then 404); U2 (QR,
+F5 same secret, wrong code 400, right code → redirect → token, MFA stored with
+`lastVerifiedStep`); U3 (challenge; the last-used code replayed in a new session is rejected;
+5 wrong → "This sign-in can't continue", right code afterwards refused; a code from a later step
+logs in; immediate replay rejected); per-email cap counts `secondFactor` sessions (4 pending
+second factors + 1 code → 6th email refused, MYC00008); U4 (new user, no TOTP page); U5
+(`["manager"]`: staff enrolls, regular unaffected, MYC00044 still); U6 (`totpDisable` →
+MYC00044; voluntary RPC enrollment then challenge at login; `resetTotp` → regular user logs in
+without TOTP, covered user re-enrolls with a new secret; self reset MYC00018, non-staff
+MYC00019); U7 (seeded former password user logs in, same user and account ids). No bugs found.
 
 **UAT checklist** (standalone mode is enough):
 
