@@ -691,8 +691,8 @@ Cleanups approved after T26, one local commit each.
 | # | Change | Status |
 |---|---|---|
 | C1 | Remove email-confirmation activation (`check_token_and_activate_user`, REST `validate-activation-token`, RPC `beginners.users.checkTokenAndActivateUser`, `EmailConfirmationTokenMeta`, `UserRelatedMeta`, `activation-code` templates) | Done (fbe6b9ad) |
-| C2 | Remove temporary JWT support (`encode_jwt` `is_temporary`, `tmpExpiresIn`; the config key is ignored, not rejected) | In progress |
-| C3 | Register the staff bootstrap endpoints in the OpenAPI | Pending |
+| C2 | Remove temporary JWT support (`encode_jwt` `is_temporary`, `tmpExpiresIn`; the config key is ignored, not rejected) | Done (dc5a81a3) |
+| C3 | Register the staff bootstrap endpoints in the OpenAPI (`request-code`, `complete`; the HTML page stays undocumented like the hosted login pages) | In progress |
 
 Note (C1): users left with `is_active = false` by an unfinished email confirmation can still
 sign in through the hosted login, but `beginners.accounts.create` refuses them (`MYC00018`, inactive

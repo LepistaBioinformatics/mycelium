@@ -43,7 +43,6 @@ pub struct BootstrapRequestCodeResponse {
 #[utoipa::path(
     post,
     operation_id = "staff_bootstrap_request_code",
-    context_path = "/instance",
     request_body = BootstrapRequestCodeBody,
     responses(
         (

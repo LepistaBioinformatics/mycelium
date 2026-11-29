@@ -1,6 +1,6 @@
 use crate::modifiers::security::MyceliumSecurity;
 use crate::rest::{
-    audit, index, manager, notifications, role_scoped, service, staff,
+    audit, index, instance, manager, notifications, role_scoped, service, staff,
 };
 
 use myc_core::domain::dtos::{
@@ -21,6 +21,8 @@ use utoipa::OpenApi;
 use audit::resource_audit_trail_endpoints as Audit__Resource_Trail;
 use index::heath_check_endpoints as Index__Heath_Check;
 use index::public_error_code_endpoints as Index__Public_Error_Code;
+use instance::bootstrap_complete as Instance__Bootstrap_Complete;
+use instance::bootstrap_request_code as Instance__Bootstrap_Request_Code;
 use manager::account_endpoints as Managers__Accounts;
 use manager::guest_role_endpoints as Managers__Guest_Role;
 use manager::tenant_endpoints as Managers__Tenants;
@@ -148,6 +150,24 @@ struct StaffsAccountsApiDoc;
     security(("Bearer" = [], "ConnectionString" = []))
 )]
 struct StaffsUsersApiDoc;
+
+/// Staff Bootstrap Endpoints
+///
+/// Public: claim the first Staff account of a fresh instance. The HTML
+/// claim page (`GET /_adm/instance/bootstrap`) is not documented, like the
+/// hosted login pages.
+#[derive(OpenApi)]
+#[openapi(
+    info(
+        title = "Instance | Staff Bootstrap Endpoints",
+        description = "Public endpoints that claim the first Staff account of a fresh instance. Available only while `staffBootstrapSecret` is set and the instance is unclaimed.",
+    ),
+    paths(
+        Instance__Bootstrap_Request_Code::bootstrap_request_code_url,
+        Instance__Bootstrap_Complete::bootstrap_complete_url,
+    )
+)]
+struct InstanceBootstrapApiDoc;
 
 /// Resource Audit Trail Endpoints
 ///
@@ -655,6 +675,10 @@ struct UsersManagerAccountApiDoc;
         (path = "/_adm/managers/tenants", api = ManagersTenantsApiDoc),
         (path = "/_adm/managers/guest-roles", api = ManagersGuestRoleApiDoc),
         //
+        // Staff bootstrap (public)
+        //
+        (path = "/_adm/instance", api = InstanceBootstrapApiDoc),
+        //
         // Resource audit trail (shared, not role scoped)
         //
         (path = "/_adm/audit", api = AuditResourceTrailApiDoc),
@@ -792,6 +816,14 @@ struct UsersManagerAccountApiDoc;
             Audit__Resource_Trail::FetchResourceAuditTrailParams,
 
             //
+            // INSTANCE
+            //
+            Instance__Bootstrap_Request_Code::BootstrapRequestCodeBody,
+            Instance__Bootstrap_Request_Code::BootstrapRequestCodeResponse,
+            Instance__Bootstrap_Complete::BootstrapCompleteBody,
+            Instance__Bootstrap_Complete::BootstrapCompleteResponse,
+
+            //
             // ACCOUNT MANAGER
             //
             Account_Manager__Guest::GuestUserToChildrenBody,
@@ -893,3 +925,45 @@ struct UsersManagerAccountApiDoc;
     ),
 )]
 pub(crate) struct ApiDoc;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn staff_bootstrap_endpoints_are_documented() {
+        let spec = serde_json::to_value(ApiDoc::openapi()).unwrap();
+
+        let request_code =
+            &spec["paths"]["/_adm/instance/bootstrap/request-code"]["post"];
+        assert_eq!(
+            request_code["requestBody"]["content"]["application/json"]
+                ["schema"]["$ref"],
+            "#/components/schemas/BootstrapRequestCodeBody"
+        );
+        assert!(request_code["responses"]["200"].is_object());
+
+        let complete =
+            &spec["paths"]["/_adm/instance/bootstrap/complete"]["post"];
+        assert_eq!(
+            complete["requestBody"]["content"]["application/json"]["schema"]
+                ["$ref"],
+            "#/components/schemas/BootstrapCompleteBody"
+        );
+        for status in ["200", "401"] {
+            assert!(complete["responses"][status].is_object(), "{status}");
+        }
+
+        for schema in [
+            "BootstrapRequestCodeBody",
+            "BootstrapRequestCodeResponse",
+            "BootstrapCompleteBody",
+            "BootstrapCompleteResponse",
+        ] {
+            assert!(
+                spec["components"]["schemas"][schema].is_object(),
+                "{schema}"
+            );
+        }
+    }
+}

@@ -44,7 +44,6 @@ pub struct BootstrapCompleteResponse {}
 #[utoipa::path(
     post,
     operation_id = "staff_bootstrap_complete",
-    context_path = "/instance",
     request_body = BootstrapCompleteBody,
     responses(
         (
