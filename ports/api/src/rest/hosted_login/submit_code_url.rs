@@ -1,8 +1,6 @@
 use super::{
-    build_client_redirect::build_client_redirect,
-    hosted_login_session_cookie::{
-        hosted_login_session_cookie, read_hosted_login_session_id,
-    },
+    hosted_login_session_cookie::read_hosted_login_session_id,
+    redirect_to_client::redirect_to_client,
     render_hosted_login_page::{
         domain_name, render_hosted_login_error, render_hosted_login_page,
     },
@@ -31,7 +29,8 @@ pub struct CodeForm {
 }
 
 /// Check the emailed code. On success send the browser back to the client
-/// with a one-time authorization code.
+/// with a one-time authorization code, or to the TOTP page when the user
+/// must pass a second factor first.
 #[post("/code")]
 pub async fn submit_code_url(
     req: HttpRequest,
@@ -65,9 +64,10 @@ pub async fn submit_code_url(
         Ok(HostedLoginCodeCheck::Rejected(session)) => {
             render_code_page_with_error(&session, &domain_name)
         }
-        // Replaced by the TOTP page redirect once it exists
-        Ok(HostedLoginCodeCheck::SecondFactorRequired(_))
-        | Ok(HostedLoginCodeCheck::NotFound) => {
+        Ok(HostedLoginCodeCheck::SecondFactorRequired(_)) => {
+            redirect_to_second_factor_page()
+        }
+        Ok(HostedLoginCodeCheck::NotFound) => {
             render_hosted_login_error(&domain_name)
         }
         Err(err) => {
@@ -77,30 +77,11 @@ pub async fn submit_code_url(
     }
 }
 
-/// 303 so the browser follows with a GET (RFC 9110 §15.4.4). The session
-/// cookie is dropped: the session is done.
-fn redirect_to_client(
-    session: &HostedLoginSession,
-    domain_name: &str,
-) -> HttpResponse {
-    let Some(authorization) = &session.authorization else {
-        return render_hosted_login_error(domain_name);
-    };
-
-    let Some(location) = build_client_redirect(
-        &session.request.redirect_uri,
-        &authorization.code,
-        &session.request.state,
-    ) else {
-        return render_hosted_login_error(domain_name);
-    };
-
-    let mut cookie = hosted_login_session_cookie("", false);
-    cookie.make_removal();
-
+/// 303 to the TOTP page (post/redirect/get, so a reload never re-posts the
+/// consumed email code). The session cookie is kept: the session goes on.
+fn redirect_to_second_factor_page() -> HttpResponse {
     HttpResponse::SeeOther()
-        .insert_header((LOCATION, location))
-        .cookie(cookie)
+        .insert_header((LOCATION, format!("{HOSTED_LOGIN_PATH}/totp")))
         .finish()
 }
 

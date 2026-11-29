@@ -402,15 +402,17 @@ returns otpauth URL + QR base64.
 
 ### T20: `verify_hosted_login_totp`
 
+**Status**: Done (b7bfab29)
+
 **What**: New use-case: CSRF → `reserve_second_factor_attempt` → `verify_totp_code` → on success
 (Enrollment ⇒ `update_mfa` verified) `complete_second_factor`.
 **Depends on**: T19
 **Requirement**: TOTP-03, TOTP-04, TOTP-07
 **Done when**:
-- [ ] Unit tests: right code (Challenge) ⇒ Verified + auth code; right code (Enrollment) ⇒ mfa
+- [x] Unit tests: right code (Challenge) ⇒ Verified + auth code; right code (Enrollment) ⇒ mfa
       marked verified before completing; wrong ⇒ Rejected; exhausted ⇒ NotFound; decrypt error ⇒
       Err and no completion
-- [ ] Gate: quick
+- [x] Gate: quick
 **Tests**: unit
 **Gate**: quick
 
