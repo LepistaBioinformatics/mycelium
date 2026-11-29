@@ -241,6 +241,8 @@ use-case `totp_check_token`; `MyceliumLoginResponse`; OpenAPI/OpenRPC entries.
 
 ### T10: `TotpPolicyConfig`
 
+**Status**: Done (95564019)
+
 **What**: `core/src/models/totp_policy_config.rs` (`TotpRequiredAccountTypes`,
 `TotpRequiredAccountType { Staff, Manager }`, `covers(&AccountType)` with manager ⇒ staff);
 `AuthConfig.totp` with `#[serde(default)]`; commented `[auth.totp]` block in the 3 example tomls +
@@ -248,9 +250,9 @@ use-case `totp_check_token`; `MyceliumLoginResponse`; OpenAPI/OpenRPC entries.
 **Depends on**: None
 **Requirement**: TOTP-01, TOTP-02
 **Done when**:
-- [ ] Unit tests: absent ⇒ empty; `["staff"]` covers Staff only; `["manager"]` covers Manager and
+- [x] Unit tests: absent ⇒ empty; `["staff"]` covers Staff only; `["manager"]` covers Manager and
       Staff; TenantManager never covered; unknown value ⇒ deserialization error
-- [ ] Gate: quick `cargo test -p myc-core totp_policy` + `cargo test -p myc-http-tools auth_config`
+- [x] Gate: quick `cargo test -p myc-core totp_policy` + `cargo test -p myc-http-tools auth_config`
 **Tests**: unit
 **Gate**: quick
 

@@ -36,6 +36,7 @@ pub mod tag;
 pub mod telegram;
 pub mod tenant;
 pub mod token;
+pub mod totp_requirement;
 pub mod user;
 pub mod webhook;
 pub mod written_by;

@@ -8,3 +8,7 @@ pub mod audit;
 
 /// Error code use cases shared by the system-manager and the public listings
 pub(crate) mod error_codes;
+
+/// TOTP policy evaluation and primitives shared by the TOTP use cases and the
+/// hosted login
+pub mod totp;
