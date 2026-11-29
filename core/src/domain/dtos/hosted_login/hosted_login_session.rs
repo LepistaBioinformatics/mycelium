@@ -3,6 +3,7 @@ use super::{
     HostedLoginCodeOutcome, HostedLoginEmailCode, HostedLoginRequest,
     HostedLoginSecondFactor, HostedLoginSecondFactorStage,
 };
+use crate::domain::dtos::totp_secret_digest::TotpSecretDigest;
 
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
@@ -98,6 +99,38 @@ impl HostedLoginSession {
             email: second_factor.email,
         });
         true
+    }
+
+    /// Charge one second-factor attempt before the TOTP code is checked.
+    /// Returns `false` when no second factor is pending or no attempt is
+    /// left.
+    pub fn reserve_second_factor_attempt(&mut self) -> bool {
+        let Some(second_factor) = self.second_factor.as_mut() else {
+            return false;
+        };
+
+        second_factor.reserve_attempt()
+    }
+
+    /// Remember the secret this session generated for enrollment. Returns
+    /// `false` unless an enrollment with attempts left is pending.
+    pub fn set_enrollment_secret_digest(
+        &mut self,
+        digest: TotpSecretDigest,
+    ) -> bool {
+        let Some(second_factor) = self.pending_enrollment() else {
+            return false;
+        };
+
+        second_factor.enrollment_secret_digest = Some(digest);
+        true
+    }
+
+    fn pending_enrollment(&mut self) -> Option<&mut HostedLoginSecondFactor> {
+        self.second_factor.as_mut().filter(|second_factor| {
+            second_factor.stage == HostedLoginSecondFactorStage::Enrollment
+                && !second_factor.is_exhausted()
+        })
     }
 
     fn accept_email_code(
@@ -300,5 +333,50 @@ mod tests {
         assert!(session.email_code.is_some());
 
         Ok(())
+    }
+    fn session_in_stage(
+        stage: HostedLoginSecondFactorStage,
+    ) -> HostedLoginSession {
+        let mut session = session_with_code();
+        let code = session.email_code.as_ref().unwrap().code.clone();
+        session.check_code(&code, "unused".to_string(), Some(stage));
+        session
+    }
+
+    #[test]
+    fn second_factor_attempts_need_a_pending_stage() {
+        let mut session = session_with_code();
+        assert!(!session.reserve_second_factor_attempt());
+
+        let mut session =
+            session_in_stage(HostedLoginSecondFactorStage::Challenge);
+        for _ in 0..MAX_FAILED_HOSTED_LOGIN_ATTEMPTS {
+            assert!(session.reserve_second_factor_attempt());
+        }
+        assert!(!session.reserve_second_factor_attempt());
+
+        // The last reserved attempt may still complete the login
+        assert!(session.complete_second_factor("auth-code".to_string()));
+    }
+
+    #[test]
+    fn enrollment_digest_is_set_only_during_enrollment() {
+        let digest = TotpSecretDigest::of_secret("JBSWY3DPEHPK3PXP");
+
+        let mut challenge =
+            session_in_stage(HostedLoginSecondFactorStage::Challenge);
+        assert!(!challenge.set_enrollment_secret_digest(digest.clone()));
+
+        let mut enrollment =
+            session_in_stage(HostedLoginSecondFactorStage::Enrollment);
+        assert!(enrollment.set_enrollment_secret_digest(digest.clone()));
+        assert_eq!(
+            enrollment
+                .second_factor
+                .as_ref()
+                .unwrap()
+                .enrollment_secret_digest,
+            Some(digest)
+        );
     }
 }

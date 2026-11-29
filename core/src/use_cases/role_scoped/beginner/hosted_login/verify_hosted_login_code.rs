@@ -15,6 +15,10 @@ use mycelium_base::{
 /// How long the client has to exchange the authorization code.
 pub const HOSTED_LOGIN_AUTHORIZATION_CODE_TTL_SECONDS: i64 = 60;
 
+/// How long the user has to pass the TOTP second factor (enrollment
+/// included) once the emailed code is verified.
+pub const HOSTED_LOGIN_SECOND_FACTOR_TTL_SECONDS: i64 = 600;
+
 /// Check the code typed on the hosted login page. On success the session
 /// holds a short-lived authorization code for the client to exchange.
 #[tracing::instrument(name = "verify_hosted_login_code", skip_all)]
@@ -49,6 +53,9 @@ pub async fn verify_hosted_login_code(
                 + Duration::seconds(
                     HOSTED_LOGIN_AUTHORIZATION_CODE_TTL_SECONDS,
                 ),
+            None,
+            Local::now()
+                + Duration::seconds(HOSTED_LOGIN_SECOND_FACTOR_TTL_SECONDS),
         )
         .await
 }
@@ -94,15 +101,27 @@ mod tests {
         invalidation
             .expect_check_code_and_issue_authorization_code()
             .times(1)
-            .withf(|_, code, authorization_code, expires| {
-                let ttl = *expires - Local::now();
+            .withf(
+                |_,
+                 code,
+                 authorization_code,
+                 expires,
+                 second_factor,
+                 second_factor_expires| {
+                    let ttl = *expires - Local::now();
+                    let second_factor_ttl =
+                        *second_factor_expires - Local::now();
 
-                code == "123456"
-                    && authorization_code.len() == 43
-                    && ttl <= Duration::seconds(60)
-                    && ttl > Duration::seconds(50)
-            })
-            .returning(move |_, _, _, _| {
+                    code == "123456"
+                        && authorization_code.len() == 43
+                        && ttl <= Duration::seconds(60)
+                        && ttl > Duration::seconds(50)
+                        && second_factor.is_none()
+                        && second_factor_ttl <= Duration::seconds(600)
+                        && second_factor_ttl > Duration::seconds(590)
+                },
+            )
+            .returning(move |_, _, _, _, _, _| {
                 Ok(HostedLoginCodeCheck::Verified(verified.clone()))
             });
 

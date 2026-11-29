@@ -113,6 +113,8 @@ async fn check(
             code,
             "auth-code".to_string(),
             expires,
+            None,
+            Local::now() + Duration::seconds(600),
         )
         .await
 }

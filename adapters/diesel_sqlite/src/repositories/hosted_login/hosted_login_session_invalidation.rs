@@ -1,6 +1,10 @@
-use super::hosted_login_session_record::{
-    delete_session, find_active_session, load_active_records, parse_session,
-    save_session, save_session_with_expiration, Rollback,
+use super::{
+    check_session_code::check_session_code,
+    complete_session_second_factor::complete_session_second_factor,
+    hosted_login_session_record::{
+        delete_session, load_active_records, parse_session, Rollback,
+    },
+    reserve_session_second_factor_attempt::reserve_session_second_factor_attempt,
 };
 use crate::config::SqliteDbPoolProvider;
 
@@ -10,7 +14,8 @@ use diesel::SqliteConnection;
 use myc_core::domain::{
     dtos::{
         hosted_login::{
-            HostedLoginCodeCheck, HostedLoginCodeOutcome, HostedLoginSession,
+            HostedLoginCodeCheck, HostedLoginSecondFactorStage,
+            HostedLoginSession,
         },
         native_error_codes::NativeErrorCodes,
     },
@@ -41,6 +46,8 @@ impl HostedLoginSessionInvalidation
         code: &str,
         authorization_code: String,
         authorization_code_expires: DateTime<Local>,
+        second_factor: Option<HostedLoginSecondFactorStage>,
+        second_factor_expires: DateTime<Local>,
     ) -> Result<HostedLoginCodeCheck, MappedErrors> {
         let conn = &mut self.db_config.get_pool().get().map_err(|e| {
             fetching_err(format!("Failed to get DB connection: {}", e))
@@ -49,12 +56,14 @@ impl HostedLoginSessionInvalidation
 
         // IMMEDIATE so parallel guesses queue on the attempt counter.
         conn.immediate_transaction(|conn| {
-            check_code(
+            check_session_code(
                 conn,
                 session_id,
                 code,
                 authorization_code,
                 authorization_code_expires,
+                second_factor,
+                second_factor_expires,
             )
         })
         .or_else(|e| {
@@ -86,43 +95,65 @@ impl HostedLoginSessionInvalidation
                 .as_error()
             })
     }
-}
 
-fn check_code(
-    conn: &mut SqliteConnection,
-    session_id: &str,
-    code: &str,
-    authorization_code: String,
-    authorization_code_expires: DateTime<Local>,
-) -> Result<HostedLoginCodeCheck, Rollback> {
-    let Some((id, mut session)) = find_active_session(conn, session_id)? else {
-        return Ok(HostedLoginCodeCheck::NotFound);
-    };
+    #[tracing::instrument(
+        name = "reserve_hosted_login_second_factor_attempt",
+        skip_all
+    )]
+    async fn reserve_second_factor_attempt(
+        &self,
+        session_id: &str,
+    ) -> Result<FetchResponseKind<HostedLoginSession, String>, MappedErrors>
+    {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            fetching_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
 
-    match session.check_code(code, authorization_code, None) {
-        HostedLoginCodeOutcome::Verified => {
-            save_session_with_expiration(
+        // IMMEDIATE so parallel guesses queue on the attempt counter.
+        conn.immediate_transaction(|conn| {
+            reserve_session_second_factor_attempt(conn, session_id)
+        })
+        .or_else(|e| {
+            fetching_err(format!(
+                "Unexpected error on reserving second factor attempt: {}",
+                e
+            ))
+            .as_error()
+        })
+    }
+
+    #[tracing::instrument(
+        name = "complete_hosted_login_second_factor",
+        skip_all
+    )]
+    async fn complete_second_factor(
+        &self,
+        session_id: &str,
+        authorization_code: String,
+        authorization_code_expires: DateTime<Local>,
+    ) -> Result<FetchResponseKind<HostedLoginSession, String>, MappedErrors>
+    {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            fetching_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        conn.immediate_transaction(|conn| {
+            complete_session_second_factor(
                 conn,
-                id,
-                &session,
+                session_id,
+                authorization_code,
                 authorization_code_expires,
-            )?;
-            Ok(HostedLoginCodeCheck::Verified(session))
-        }
-        HostedLoginCodeOutcome::Rejected => {
-            save_session(conn, id, &session)?;
-            Ok(HostedLoginCodeCheck::Rejected(session))
-        }
-        // Kept until it expires so it still counts against the per-email cap
-        HostedLoginCodeOutcome::Exhausted => {
-            save_session(conn, id, &session)?;
-            Ok(HostedLoginCodeCheck::NotFound)
-        }
-        // Not requested yet: no stage is passed to `check_code`
-        HostedLoginCodeOutcome::NoCodeSent
-        | HostedLoginCodeOutcome::SecondFactorRequired => {
-            Ok(HostedLoginCodeCheck::NotFound)
-        }
+            )
+        })
+        .or_else(|e| {
+            fetching_err(format!(
+                "Unexpected error on completing second factor: {}",
+                e
+            ))
+            .as_error()
+        })
     }
 }
 

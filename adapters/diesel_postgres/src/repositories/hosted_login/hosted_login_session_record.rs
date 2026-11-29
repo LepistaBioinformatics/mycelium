@@ -61,14 +61,17 @@ pub(super) fn lock_email(
     Ok(())
 }
 
-/// Active sessions holding an unused emailed code for `email`.
+/// Active sessions for `email` still pending: holding an unused emailed
+/// code or a second factor not yet passed (exhausted ones included).
 pub(super) fn count_pending_codes_for_email(
     conn: &mut PgConnection,
     email: &Email,
 ) -> Result<usize, Rollback> {
     let sql = "SELECT id, expiration, meta FROM token \
-         WHERE meta->'emailCode'->'email'->>'username' = $1 \
-         AND meta->'emailCode'->'email'->>'domain' = $2 \
+         WHERE ((meta->'emailCode'->'email'->>'username' = $1 \
+         AND meta->'emailCode'->'email'->>'domain' = $2) \
+         OR (meta->'secondFactor'->'email'->>'username' = $1 \
+         AND meta->'secondFactor'->'email'->>'domain' = $2)) \
          AND expiration > now()";
 
     let records = diesel::sql_query(sql)

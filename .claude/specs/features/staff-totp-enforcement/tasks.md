@@ -322,6 +322,8 @@ new native error code when covered (policy passed from the handler/dispatcher).
 
 ### T15: Hosted-login second-factor stage (DTO)
 
+**Status**: Done (d4f50a30)
+
 **What**: `HostedLoginSecondFactor` + `HostedLoginSecondFactorStage` DTO;
 `HostedLoginSession.second_factor` (`#[serde(default)]`); `check_code(.., second_factor)`;
 outcome `SecondFactorRequired`; `HostedLoginCodeCheck::SecondFactorRequired`; helpers
@@ -346,8 +348,8 @@ outcome `SecondFactorRequired`; `HostedLoginCodeCheck::SecondFactorRequired`; he
 **Depends on**: T15
 **Requirement**: TOTP-03, TOTP-04
 **Done when**:
-- [ ] Mock-based callers compile (existing `verify_hosted_login_code` tests updated)
-- [ ] Gate: full + `--features postgres-only` build
+- [x] Mock-based callers compile (existing `verify_hosted_login_code` tests updated)
+- [x] Gate: full + `--features postgres-only` build
 **Tests**: unit (updated mocks)
 **Gate**: full
 
