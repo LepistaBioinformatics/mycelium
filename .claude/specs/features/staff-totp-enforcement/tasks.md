@@ -139,7 +139,7 @@ otherwise); REST body drops `password`; adapters map `name IS NULL ⇒ Internal`
 
 ### T4: Postgres migration — drop `password_hash`
 
-**Status**: Done
+**Status**: Done (2d820a0c)
 
 **What**: `adapters/diesel_postgres/sql/migrations/2026MMDD_01_drop_identity_provider_password_hash.sql`
 (idempotent: `DROP CONSTRAINT IF EXISTS unique_user_password_hash`, `DROP COLUMN IF EXISTS
@@ -155,14 +155,16 @@ password_hash`), folded into `up.sql`; `schema.rs` and `IdentityProviderModel` u
 
 ### T5: SQLite migration — rebuild `identity_provider`
 
+**Status**: Done
+
 **What**: `adapters/diesel_sqlite/migrations/2026-MM-DD-000000_drop_identity_provider_password_hash/{up,down}.sql`
 (create new table, copy `user_id, name`, drop, rename; recreate constraints); `schema.rs`, model.
 **Depends on**: T4
 **Requirement**: TOTP-12
 **Done when**:
-- [ ] Unit test: DB migrated from the previous schema with a user holding a hash → user loads as
+- [x] Unit test: DB migrated from the previous schema with a user holding a hash → user loads as
       `Provider::Internal`
-- [ ] Gate: full + `--features standalone` build
+- [x] Gate: full + `--features standalone` build
 **Tests**: unit
 **Gate**: full
 

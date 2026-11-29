@@ -190,4 +190,97 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// A user that held a password hash before the
+    /// `drop_identity_provider_password_hash` migration (name NULL, hash
+    /// set) must load as `Provider::Internal` afterwards.
+    #[tokio::test]
+    async fn password_user_loads_as_internal_after_password_hash_drop() {
+        use crate::{
+            config::DieselSqliteDbPoolProvider,
+            repositories::user::UserFetchingSqlDbRepository,
+            types::naive_timestamp_to_text,
+        };
+        use myc_core::domain::{
+            dtos::{email::Email, user::Provider},
+            entities::UserFetching,
+        };
+        use mycelium_base::entities::FetchResponseKind;
+        use std::sync::Arc;
+
+        let path = std::env::temp_dir().join(format!(
+            "myc_sqlite_drop_pw_hash_{}_{}.db",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        let url = path.to_str().unwrap();
+        let mut conn = SqliteConnection::establish(url).unwrap();
+
+        // ? -------------------------------------------------------------------
+        // ? Bring the DB to the schema right before the drop
+        // ? -------------------------------------------------------------------
+
+        let pending = conn.pending_migrations(MIGRATIONS).unwrap();
+        for migration in pending.iter().take_while(|migration| {
+            !migration
+                .name()
+                .to_string()
+                .ends_with("drop_identity_provider_password_hash")
+        }) {
+            conn.run_migration(migration).unwrap();
+        }
+
+        let user_id = uuid::Uuid::new_v4().to_string();
+        let created =
+            naive_timestamp_to_text(&chrono::Local::now().naive_utc());
+
+        conn.batch_execute(&format!(
+            "INSERT INTO \"user\" (id, username, email, first_name, \
+             last_name, created) VALUES ('{user_id}', 'legacy', \
+             'legacy@acme.test', 'Leg', 'Acy', '{created}'); \
+             INSERT INTO identity_provider (user_id, name, password_hash) \
+             VALUES ('{user_id}', NULL, '$argon2id$legacy-hash');"
+        ))
+        .unwrap();
+
+        // ? -------------------------------------------------------------------
+        // ? Apply the drop and load the user through the repository
+        // ? -------------------------------------------------------------------
+
+        run_pending_migrations(&mut conn).unwrap();
+
+        let columns: Vec<TableName> = diesel::sql_query(
+            "SELECT name FROM pragma_table_info('identity_provider')",
+        )
+        .load(&mut conn)
+        .unwrap();
+        let columns: Vec<String> =
+            columns.into_iter().map(|column| column.name).collect();
+        assert_eq!(columns, vec!["user_id".to_string(), "name".to_string()]);
+        drop(conn);
+
+        let fetching = UserFetchingSqlDbRepository {
+            db_config: Arc::new(DieselSqliteDbPoolProvider {
+                pool: DieselSqliteDbPoolProvider::new(url),
+            }),
+        };
+
+        let user = match fetching
+            .get_user_by_email(
+                Email::from_string("legacy@acme.test".to_string()).unwrap(),
+            )
+            .await
+            .unwrap()
+        {
+            FetchResponseKind::Found(user) => user,
+            FetchResponseKind::NotFound(_) => {
+                panic!("expected the legacy user to survive the migration")
+            }
+        };
+
+        assert_eq!(user.id.map(|id| id.to_string()), Some(user_id));
+        assert_eq!(user.provider(), Some(Provider::Internal));
+
+        let _ = std::fs::remove_file(&path);
+    }
 }
