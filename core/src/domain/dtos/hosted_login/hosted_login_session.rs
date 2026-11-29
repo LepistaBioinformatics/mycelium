@@ -101,6 +101,13 @@ impl HostedLoginSession {
         true
     }
 
+    /// The second factor still to be passed, if attempts are left.
+    pub fn pending_second_factor(&self) -> Option<&HostedLoginSecondFactor> {
+        self.second_factor
+            .as_ref()
+            .filter(|second_factor| !second_factor.is_exhausted())
+    }
+
     /// Charge one second-factor attempt before the TOTP code is checked.
     /// Returns `false` when no second factor is pending or no attempt is
     /// left.
@@ -357,6 +364,19 @@ mod tests {
 
         // The last reserved attempt may still complete the login
         assert!(session.complete_second_factor("auth-code".to_string()));
+    }
+
+    #[test]
+    fn exhausted_second_factor_is_no_longer_pending() {
+        assert!(session_with_code().pending_second_factor().is_none());
+
+        let mut session =
+            session_in_stage(HostedLoginSecondFactorStage::Enrollment);
+        assert!(session.pending_second_factor().is_some());
+
+        while session.reserve_second_factor_attempt() {}
+
+        assert!(session.pending_second_factor().is_none());
     }
 
     #[test]

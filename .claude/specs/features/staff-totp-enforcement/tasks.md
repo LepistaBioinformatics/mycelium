@@ -371,14 +371,16 @@ outcome `SecondFactorRequired`; `HostedLoginCodeCheck::SecondFactorRequired`; he
 
 ### T18: `verify_hosted_login_code` decides the stage
 
+**Status**: Done (44ae48d3)
+
 **What**: Before the atomic check, load the pending user (not redacted) and call
 `evaluate_totp_requirement`; pass stage to repo; return `SecondFactorRequired`.
 **Depends on**: T11, T16
 **Requirement**: TOTP-03, TOTP-05
 **Done when**:
-- [ ] Unit tests: covered user ⇒ repo called with stage; unknown user ⇒ stage None; wrong CSRF ⇒
+- [x] Unit tests: covered user ⇒ repo called with stage; unknown user ⇒ stage None; wrong CSRF ⇒
       no lookup side effects; lookup error ⇒ Err (fail closed)
-- [ ] Gate: quick `cargo test -p myc-core verify_hosted_login_code`
+- [x] Gate: quick `cargo test -p myc-core verify_hosted_login_code`
 **Tests**: unit
 **Gate**: quick
 
