@@ -296,6 +296,7 @@ mod tests {
                 verified,
                 issuer,
                 secret,
+                last_verified_step: None,
             },
         });
         let plaintext = pending
@@ -378,6 +379,61 @@ mod tests {
         repo
     }
 
+    fn current_step() -> u64 {
+        chrono::Utc::now().timestamp() as u64 / 30
+    }
+
+    fn encrypted_secret(user: &User) -> Option<String> {
+        let Totp::Enabled { secret, .. } = user.mfa().totp else {
+            panic!("expected an enabled TOTP");
+        };
+        secret
+    }
+
+    fn with_last_verified_step(user: &mut User, step: u64) {
+        let Totp::Enabled {
+            verified,
+            issuer,
+            secret,
+            ..
+        } = user.mfa().totp
+        else {
+            panic!("expected an enabled TOTP");
+        };
+        user.with_mfa(MultiFactorAuthentication {
+            totp: Totp::Enabled {
+                verified,
+                issuer,
+                secret,
+                last_verified_step: Some(step),
+            },
+        });
+    }
+
+    /// The persisted TOTP is verified, keeps the stored (encrypted) secret
+    /// and records the step of the accepted code.
+    fn persists_step_of(
+        user: &User,
+    ) -> impl Fn(&MultiFactorAuthentication) -> bool {
+        let expected_secret = encrypted_secret(user);
+        let earliest = current_step() - 1;
+
+        move |mfa| match &mfa.totp {
+            Totp::Enabled {
+                verified: true,
+                secret,
+                last_verified_step: Some(step),
+                ..
+            } => {
+                *secret == expected_secret
+                    && secret.as_deref().is_some_and(|s| s.starts_with("v2:"))
+                    && *step >= earliest
+                    && *step <= current_step() + 1
+            }
+            _ => false,
+        }
+    }
+
     fn untouched_mfa() -> MockUserUpdating {
         let mut repo = MockUserUpdating::new();
         repo.expect_update_mfa().times(0);
@@ -415,13 +471,19 @@ mod tests {
     ) -> Result<(), MappedErrors> {
         let (user, secret, _) = user_with_secret(true).await;
         let session = session_in(HostedLoginSecondFactorStage::Challenge, None);
+        let persists_step = persists_step_of(&user);
+        let mut mfa = MockUserUpdating::new();
+        mfa.expect_update_mfa()
+            .times(1)
+            .withf(move |_, mfa| persists_step(mfa))
+            .returning(|_, _| Ok(UpdatingResponseKind::Updated(true)));
 
         let check = verify(
             session.clone(),
             current_code(&secret),
             &reserving(session, 1),
             user,
-            &untouched_mfa(),
+            &mfa,
             DEK,
         )
         .await?;
@@ -441,13 +503,12 @@ mod tests {
         let session =
             session_in(HostedLoginSecondFactorStage::Enrollment, Some(digest));
         let mut sequence = Sequence::new();
+        let persists_step = persists_step_of(&user);
         let mut mfa = MockUserUpdating::new();
         mfa.expect_update_mfa()
             .times(1)
             .in_sequence(&mut sequence)
-            .withf(|_, mfa| {
-                matches!(mfa.totp, Totp::Enabled { verified: true, .. })
-            })
+            .withf(move |_, mfa| persists_step(mfa))
             .returning(|_, _| Ok(UpdatingResponseKind::Updated(true)));
         let mut invalidation = MockHostedLoginSessionInvalidation::new();
         let reserved = session.clone();
@@ -487,6 +548,28 @@ mod tests {
         let check = verify(
             session.clone(),
             wrong_code(&secret),
+            &reserving(session, 0),
+            user,
+            &untouched_mfa(),
+            DEK,
+        )
+        .await?;
+
+        assert!(matches!(check, HostedLoginSecondFactorCheck::Rejected(_)));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn replayed_challenge_code_is_rejected_without_completing(
+    ) -> Result<(), MappedErrors> {
+        let (mut user, secret, _) = user_with_secret(true).await;
+        let code = current_code(&secret);
+        with_last_verified_step(&mut user, current_step());
+        let session = session_in(HostedLoginSecondFactorStage::Challenge, None);
+
+        let check = verify(
+            session.clone(),
+            code,
             &reserving(session, 0),
             user,
             &untouched_mfa(),

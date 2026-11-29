@@ -142,8 +142,10 @@ Staff bootstrap **stops issuing a session** (see D-3).
 
 - `core/src/use_cases/shared/totp/provision_pending_totp.rs` — body of `totp_start_activation`
   minus email lookup/notification; reuses unverified secret if present.
-- `core/src/use_cases/shared/totp/verify_totp_code.rs` — decrypt + `TOTP::check_current`, shared
-  by finish-activation, disable and hosted login.
+- `core/src/use_cases/shared/totp/verify_totp_code.rs` — decrypt + match the code against the
+  skew window (clock read once), shared by finish-activation, disable and hosted login. Returns
+  the matched time step; steps `<=` `Totp::Enabled.last_verified_step` are refused (replay
+  protection, T21b) and every accepted code persists its step.
 - Existing REST/RPC `totp_start_activation`, `totp_finish_activation`, `totp_disable` become thin
   wrappers. **IDOR fix**: REST + RPC take the email from the authenticated profile
   (`profile.owners` primary email); `params.email` removed from RPC params/OpenRPC.
@@ -265,5 +267,9 @@ Staff bootstrap **stops issuing a session** (see D-3).
 
 ### Known limitations (documented, not addressed)
 
-- TOTP code replay within its 30 s window across two sessions (needs last-used-step storage).
+- ~~TOTP code replay within its 30 s window across two sessions~~ — now prevented (T21b): the
+  last accepted time step is stored in `Totp::Enabled.last_verified_step` and codes of that step
+  or older are refused. Residual window: two parallel requests with the same code can both pass
+  before either persists its step (no compare-and-set on the `mfa` column); in hosted login this
+  is further bounded by the per-session attempt reservation.
 - Single staff who lost the authenticator: no peer to reset it → documented SQL procedure only.

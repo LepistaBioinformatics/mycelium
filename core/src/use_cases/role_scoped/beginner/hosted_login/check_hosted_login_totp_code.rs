@@ -21,7 +21,9 @@ use mycelium_base::utils::errors::{use_case_err, MappedErrors};
 ///
 /// A Challenge checks the user's verified secret. An Enrollment checks the
 /// user's unverified secret only when it is the one the session showed
-/// (same digest), and marks it verified on success.
+/// (same digest), and marks it verified on success. An accepted code's time
+/// step is persisted in both cases, so the code cannot be replayed in
+/// another session.
 pub(super) async fn check_hosted_login_totp_code(
     user: &User,
     code: &str,
@@ -36,6 +38,7 @@ pub(super) async fn check_hosted_login_totp_code(
                 user,
                 code,
                 life_cycle_settings,
+                user_updating_repo,
                 encryption_key_fetching_repo,
             )
             .await
@@ -58,6 +61,7 @@ async fn check_challenge_code(
     user: &User,
     code: &str,
     life_cycle_settings: &AccountLifeCycle,
+    user_updating_repo: Box<&dyn UserUpdating>,
     encryption_key_fetching_repo: Box<&dyn EncryptionKeyFetching>,
 ) -> Result<bool, MappedErrors> {
     if !matches!(user.mfa().totp, Totp::Enabled { verified: true, .. }) {
@@ -68,13 +72,20 @@ async fn check_challenge_code(
         .as_error();
     }
 
-    verify_totp_code(
+    let Some(step) = verify_totp_code(
         user,
         code,
         life_cycle_settings,
         encryption_key_fetching_repo,
     )
-    .await
+    .await?
+    else {
+        return Ok(false);
+    };
+
+    mark_totp_verified(user, step, user_updating_repo).await?;
+
+    Ok(true)
 }
 
 /// `false` (not an error) when the stored secret is not the one this
@@ -98,19 +109,19 @@ async fn check_enrollment_code(
         return Ok(false);
     }
 
-    if !verify_totp_code(
+    let Some(step) = verify_totp_code(
         user,
         code,
         life_cycle_settings,
         encryption_key_fetching_repo,
     )
     .await?
-    {
+    else {
         return Ok(false);
-    }
+    };
 
     // Writes back the secret held by `user`: the one just checked
-    mark_totp_verified(user, user_updating_repo).await?;
+    mark_totp_verified(user, step, user_updating_repo).await?;
 
     Ok(true)
 }

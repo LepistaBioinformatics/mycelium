@@ -85,6 +85,11 @@ pub enum Totp {
         verified: bool,
         issuer: String,
         secret: Option<String>,
+
+        /// Time step of the last accepted code; codes of this step or older
+        /// are refused (replay protection).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        last_verified_step: Option<u64>,
     },
 }
 
@@ -119,6 +124,7 @@ impl Totp {
                 _ => return use_case_err("Expected enabled Totp").as_error(),
             },
             secret: Some(encrypted_string),
+            last_verified_step: self.last_verified_step(),
         })
     }
 
@@ -163,7 +169,18 @@ impl Totp {
                 _ => return use_case_err("Expected enabled Totp").as_error(),
             },
             secret: Some(decrypted_secret),
+            last_verified_step: self.last_verified_step(),
         })
+    }
+
+    /// Time step of the last accepted code, if any.
+    pub fn last_verified_step(&self) -> Option<u64> {
+        match self {
+            Self::Enabled {
+                last_verified_step, ..
+            } => *last_verified_step,
+            _ => None,
+        }
     }
 }
 
@@ -180,13 +197,17 @@ pub struct MultiFactorAuthentication {
 impl MultiFactorAuthentication {
     pub fn redact_secrets(&mut self) -> Self {
         if let Totp::Enabled {
-            verified, issuer, ..
+            verified,
+            issuer,
+            last_verified_step,
+            ..
         } = &self.totp
         {
             self.totp = Totp::Enabled {
                 verified: *verified,
                 issuer: issuer.to_owned(),
                 secret: Some("REDACTED".to_string()),
+                last_verified_step: *last_verified_step,
             }
         }
 
@@ -494,6 +515,7 @@ mod tests {
             verified: true,
             issuer: issuer.to_string(),
             secret: Some(secret.to_string()),
+            last_verified_step: Some(42),
         };
 
         let config = make_config();
@@ -513,5 +535,55 @@ mod tests {
         let decrypted = enc.decrypt_me(&dek, &config, aad).await;
         assert!(decrypted.is_ok());
         assert_eq!(totp, decrypted.unwrap());
+    }
+
+    #[test]
+    fn totp_json_without_last_verified_step_deserializes() {
+        let json = r#"{"totp":{"enabled":{"verified":true,"issuer":"Mycelium","secret":"v2:abc"}}}"#;
+
+        let mfa: MultiFactorAuthentication =
+            serde_json::from_str(json).unwrap();
+
+        assert_eq!(mfa.totp.last_verified_step(), None);
+        assert!(matches!(mfa.totp, Totp::Enabled { verified: true, .. }));
+    }
+
+    #[test]
+    fn totp_last_verified_step_round_trips_and_is_omitted_when_none() {
+        let mut totp = Totp::Enabled {
+            verified: true,
+            issuer: "Mycelium".to_string(),
+            secret: Some("v2:abc".to_string()),
+            last_verified_step: Some(7),
+        };
+
+        let json = serde_json::to_string(&totp).unwrap();
+        assert!(json.contains(r#""lastVerifiedStep":7"#));
+        assert_eq!(serde_json::from_str::<Totp>(&json).unwrap(), totp);
+
+        if let Totp::Enabled {
+            last_verified_step, ..
+        } = &mut totp
+        {
+            *last_verified_step = None;
+        }
+        let json = serde_json::to_string(&totp).unwrap();
+        assert!(!json.contains("lastVerifiedStep"));
+    }
+
+    #[test]
+    fn redact_secrets_keeps_last_verified_step() {
+        let mut mfa = MultiFactorAuthentication {
+            totp: Totp::Enabled {
+                verified: true,
+                issuer: "Mycelium".to_string(),
+                secret: Some("v2:abc".to_string()),
+                last_verified_step: Some(7),
+            },
+        };
+
+        let redacted = mfa.redact_secrets();
+
+        assert_eq!(redacted.totp.last_verified_step(), Some(7));
     }
 }

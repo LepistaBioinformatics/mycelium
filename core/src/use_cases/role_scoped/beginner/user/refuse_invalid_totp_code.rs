@@ -9,14 +9,15 @@ use crate::{
 
 use mycelium_base::utils::errors::{use_case_err, MappedErrors};
 
-/// Refuse with `MYC00023` when `code` does not match the user's TOTP.
+/// Refuse with `MYC00023` when `code` does not match the user's TOTP or
+/// was already used; otherwise return the code's time step.
 pub(crate) async fn refuse_invalid_totp_code(
     user: &User,
     code: &str,
     life_cycle_settings: &AccountLifeCycle,
     encryption_key_fetching_repo: Box<&dyn EncryptionKeyFetching>,
-) -> Result<(), MappedErrors> {
-    if verify_totp_code(
+) -> Result<u64, MappedErrors> {
+    if let Some(step) = verify_totp_code(
         user,
         code,
         life_cycle_settings,
@@ -24,7 +25,7 @@ pub(crate) async fn refuse_invalid_totp_code(
     )
     .await?
     {
-        return Ok(());
+        return Ok(step);
     }
 
     use_case_err(format!("Invalid TOTP token: {}", user.email.email()))

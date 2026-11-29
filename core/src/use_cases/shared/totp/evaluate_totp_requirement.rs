@@ -84,6 +84,7 @@ mod tests {
                 verified: true,
                 issuer: "issuer".to_string(),
                 secret: Some("secret".to_string()),
+                last_verified_step: None,
             },
         })
     }

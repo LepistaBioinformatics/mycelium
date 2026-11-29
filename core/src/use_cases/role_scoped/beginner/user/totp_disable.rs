@@ -184,6 +184,7 @@ mod tests {
             verified: true,
             issuer: "Mycelium".to_string(),
             secret: Some(SECRET.to_string()),
+            last_verified_step: None,
         }
         .encrypt_me(&DEK, &build_aad(None, AAD_FIELD_TOTP_SECRET))
         .unwrap();

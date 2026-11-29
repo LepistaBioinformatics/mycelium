@@ -350,6 +350,7 @@ mod tests {
                 verified: true,
                 issuer: "issuer".to_string(),
                 secret: Some("encrypted".to_string()),
+                last_verified_step: None,
             },
         });
 

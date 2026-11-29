@@ -30,14 +30,14 @@ pub async fn totp_finish_activation(
     let user = fetch_registered_user(&email, user_fetching_repo).await?;
 
     refuse_verified_totp(&user)?;
-    refuse_invalid_totp_code(
+    let step = refuse_invalid_totp_code(
         &user,
         &token,
         &life_cycle_settings,
         encryption_key_fetching_repo,
     )
     .await?;
-    mark_totp_verified(&user, user_updating_repo).await?;
+    mark_totp_verified(&user, step, user_updating_repo).await?;
 
     notify_totp_change(
         "email/mfa-activation-validated",

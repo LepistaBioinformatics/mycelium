@@ -6,9 +6,18 @@ use crate::{
     models::AccountLifeCycle,
 };
 
+use chrono::Utc;
 use mycelium_base::utils::errors::{use_case_err, MappedErrors};
+use subtle::ConstantTimeEq;
+use totp_rs::TOTP;
 
 /// Check a TOTP code against the user's secret.
+///
+/// Returns the time step the code belongs to, or `None` when it does not
+/// match. A code of a step at or before the user's last accepted step is
+/// refused like a wrong code (replay protection); callers persist the
+/// returned step. Two parallel requests with the same code can both pass
+/// before either persists its step.
 ///
 /// The user must be loaded without redaction. A secret that cannot be
 /// decrypted is an error, never a match.
@@ -18,7 +27,7 @@ pub async fn verify_totp_code(
     code: &str,
     life_cycle_settings: &AccountLifeCycle,
     encryption_key_fetching_repo: Box<&dyn EncryptionKeyFetching>,
-) -> Result<bool, MappedErrors> {
+) -> Result<Option<u64>, MappedErrors> {
     let encryption = fetch_system_totp_encryption(
         life_cycle_settings,
         encryption_key_fetching_repo,
@@ -26,11 +35,41 @@ pub async fn verify_totp_code(
     .await?;
     let secret =
         decrypt_totp_secret(user, &encryption, life_cycle_settings).await?;
+    let generator = build_totp_generator(&secret, &user.email)?;
 
-    build_totp_generator(&secret, &user.email)?
-        .check_current(code)
-        .map_err(|err| {
-            use_case_err(format!("Unable to check TOTP code: {err}"))
+    Ok(matching_step(
+        &generator,
+        code,
+        unix_now()?,
+        user.mfa().totp.last_verified_step(),
+    ))
+}
+
+fn unix_now() -> Result<u64, MappedErrors> {
+    u64::try_from(Utc::now().timestamp())
+        .map_err(|err| use_case_err(format!("Invalid system time: {err}")))
+}
+
+/// Highest step of the skew window around `now` whose code is `code`,
+/// newer than `last_step`.
+pub(crate) fn matching_step(
+    generator: &TOTP,
+    code: &str,
+    now: u64,
+    last_step: Option<u64>,
+) -> Option<u64> {
+    let current = now / generator.step;
+    let skew = u64::from(generator.skew);
+
+    (current.saturating_sub(skew)..=current + skew)
+        .rev()
+        .filter(|step| last_step.is_none_or(|last| *step > last))
+        .find(|step| {
+            generator
+                .generate(step * generator.step)
+                .as_bytes()
+                .ct_eq(code.as_bytes())
+                .into()
         })
 }
 
@@ -196,7 +235,7 @@ mod tests {
         )
         .await?;
 
-        assert!(verified);
+        assert!(verified.is_some());
         assert!(matches!(
             user.mfa().totp,
             Totp::Enabled {
@@ -221,7 +260,7 @@ mod tests {
         )
         .await?;
 
-        assert!(!verified);
+        assert_eq!(verified, None);
         Ok(())
     }
 
@@ -266,6 +305,7 @@ mod tests {
                 verified: true,
                 issuer: "Mycelium".to_string(),
                 secret: Some("encrypted".to_string()),
+                last_verified_step: None,
             },
         });
         let mut user_repo = MockUserUpdating::new();
@@ -281,5 +321,134 @@ mod tests {
         .await;
 
         assert!(result.unwrap_err().has_str_code("MYC00021"));
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? Replay protection
+    // ? -----------------------------------------------------------------------
+
+    const SECRET: &str = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+    const NOW: u64 = 1_800_000_015;
+
+    fn generator() -> TOTP {
+        build_totp_generator(
+            SECRET,
+            &Email::from_string("user-01@example.com".to_string()).unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn code_of_step(step: u64) -> String {
+        generator().generate(step * 30)
+    }
+
+    #[test]
+    fn matching_step_returns_step_of_code_in_window() {
+        let current = NOW / 30;
+
+        for step in [current - 1, current, current + 1] {
+            assert_eq!(
+                matching_step(&generator(), &code_of_step(step), NOW, None),
+                Some(step)
+            );
+        }
+    }
+
+    #[test]
+    fn matching_step_refuses_code_outside_window() {
+        let current = NOW / 30;
+
+        assert_eq!(
+            matching_step(&generator(), &code_of_step(current - 2), NOW, None),
+            None
+        );
+    }
+
+    #[test]
+    fn matching_step_refuses_same_code_twice() {
+        let code = code_of_step(NOW / 30);
+
+        let first = matching_step(&generator(), &code, NOW, None);
+        let second = matching_step(&generator(), &code, NOW, first);
+
+        assert_eq!(first, Some(NOW / 30));
+        assert_eq!(second, None);
+    }
+
+    #[test]
+    fn matching_step_refuses_older_step() {
+        let current = NOW / 30;
+
+        assert_eq!(
+            matching_step(
+                &generator(),
+                &code_of_step(current - 1),
+                NOW,
+                Some(current)
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn matching_step_accepts_newer_step() {
+        let current = NOW / 30;
+
+        assert_eq!(
+            matching_step(
+                &generator(),
+                &code_of_step(current + 1),
+                NOW,
+                Some(current)
+            ),
+            Some(current + 1)
+        );
+    }
+
+    #[tokio::test]
+    async fn verify_totp_code_refuses_code_of_last_verified_step(
+    ) -> Result<(), MappedErrors> {
+        let config = life_cycle();
+        let (mut user, secret) = provisioned_user(&config).await;
+        let generator = build_totp_generator(&secret, &user.email)?;
+        let code = generator.generate_current().unwrap();
+
+        let step = verify_totp_code(
+            &user,
+            &code,
+            &config,
+            Box::new(&system_dek_repo(DEK)),
+        )
+        .await?
+        .unwrap();
+
+        let Totp::Enabled {
+            verified,
+            issuer,
+            secret,
+            ..
+        } = user.mfa().totp
+        else {
+            panic!("expected enabled totp");
+        };
+        user.with_mfa(MultiFactorAuthentication {
+            totp: Totp::Enabled {
+                verified,
+                issuer,
+                secret,
+                last_verified_step: Some(step),
+            },
+        });
+
+        let replayed = verify_totp_code(
+            &user,
+            &code,
+            &config,
+            Box::new(&system_dek_repo(DEK)),
+        )
+        .await?;
+
+        assert_eq!(replayed, None);
+        Ok(())
     }
 }

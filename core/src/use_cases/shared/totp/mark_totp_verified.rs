@@ -8,10 +8,15 @@ use crate::domain::{
 
 use mycelium_base::utils::errors::{use_case_err, MappedErrors};
 
-/// Mark the user's pending TOTP secret as verified, keeping it encrypted.
+/// Mark the user's TOTP secret as verified at `step`, keeping it encrypted.
+///
+/// `step` is the time step of the code just accepted; codes of that step or
+/// older are refused afterwards (replay protection). The secret written back
+/// is the one held by `user`, which must be loaded without redaction.
 #[tracing::instrument(name = "mark_totp_verified", skip_all)]
 pub async fn mark_totp_verified(
     user: &User,
+    step: u64,
     user_updating_repo: Box<&dyn UserUpdating>,
 ) -> Result<(), MappedErrors> {
     let Totp::Enabled { issuer, secret, .. } = user.mfa().totp else {
@@ -32,6 +37,7 @@ pub async fn mark_totp_verified(
         verified: true,
         issuer,
         secret,
+        last_verified_step: Some(step),
     };
 
     user_updating_repo

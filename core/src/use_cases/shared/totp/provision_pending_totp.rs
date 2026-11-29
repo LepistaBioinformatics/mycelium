@@ -45,6 +45,7 @@ pub async fn provision_pending_totp(
         verified: false,
         issuer: DEFAULT_TOTP_DOMAIN.to_string(),
         secret: Some(secret.to_owned()),
+        last_verified_step: None,
     }
     .encrypt_me(&encryption.dek, &encryption.aad)?;
 

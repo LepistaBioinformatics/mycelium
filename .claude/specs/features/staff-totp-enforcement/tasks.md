@@ -57,6 +57,7 @@ T15 → T16 → T17
 T11, T16 → T18
 T12, T16 → T19 → T20
 T18, T20 → T21
+T20 → T21b
 T10 → T22
 T12 → T23
 ```
@@ -70,7 +71,7 @@ T24 → T26
 ```
 
 Run order used in Execute: T1 T2 T3 T4 T5 T6 T7 T8 T9 T10 T11 T12 T13 T14 T15 T16 T17 T18 T19
-T20 T21 T22 T23 T25 T26, with T24 in parallel.
+T20 T21 T21b T22 T23 T25 T26, with T24 in parallel.
 
 ---
 
@@ -418,6 +419,8 @@ returns otpauth URL + QR base64.
 
 ### T21: Hosted-login TOTP pages and routes
 
+**Status**: Done (4df5b6c3)
+
 **What**: `submit_code_url` 303 → `GET /totp` keeping cookie; `second_factor_page_url.rs`
 (GET), `submit_totp_url.rs` (POST), `render_second_factor_page.rs`, `redirect_to_client.rs`
 (extracted); templates `web/hosted-login-totp.html`, `web/hosted-login-totp-enroll.html`; routes
@@ -425,8 +428,29 @@ registered in `hosted_login/mod.rs`; `AuthConfig.totp` passed as `web::Data`.
 **Depends on**: T18, T20
 **Requirement**: TOTP-03, TOTP-06
 **Done when**:
-- [ ] Gate: full (all three feature sets build)
+- [x] Gate: full (all three feature sets build)
 **Tests**: none (handlers) → UAT steps U2–U5
+**Gate**: full
+
+### T21b: TOTP replay protection
+
+**What**: `Totp::Enabled` gains `last_verified_step: Option<u64>` (inside the `mfa` JSON column,
+serde default → no migration; kept by `encrypt_me`/`decrypt_me`/`redact_secrets`).
+`verify_totp_code` returns the matched time step (`Option<u64>`) of the skew window, computed once
+from the clock, and refuses steps `<=` the stored one. Every accepted code persists its step:
+hosted-login challenge and enrollment, REST/RPC finish activation (`mark_totp_verified(user,
+step, ..)`); disable writes `Disabled` anyway. Residual: two parallel requests with the same code
+can both pass before either persists (hosted login is further bounded by the attempt reservation).
+**Where**: `core/src/domain/dtos/user.rs`, `core/src/use_cases/shared/totp/{verify_totp_code,
+mark_totp_verified,provision_pending_totp}.rs`, `hosted_login/check_hosted_login_totp_code.rs`,
+`user/{refuse_invalid_totp_code,totp_finish_activation}.rs`
+**Depends on**: T20
+**Requirement**: TOTP-03, TOTP-07
+**Done when**:
+- [ ] Unit tests: same code twice ⇒ second rejected; older step ⇒ rejected; newer step ⇒
+      accepted; old JSON (no `lastVerifiedStep`) deserializes; challenge persists the step
+- [ ] Gate: full
+**Tests**: unit
 **Gate**: full
 
 ### T22: Telegram refuses covered accounts
@@ -535,6 +559,7 @@ user.
 | T19 | 1 use-case | ✅ |
 | T20 | 1 use-case | ✅ |
 | T21 | 1 page flow (handlers + 2 templates) | ⚠️ OK — untestable apart |
+| T21b | 1 DTO field + 1 primitive rule | ✅ |
 | T22 | 1 rule | ✅ |
 | T23 | 1 use-case + RPC | ✅ |
 | T24 | 1 screen | ✅ |
@@ -566,6 +591,7 @@ user.
 | T19 | T12, T16 | T12, T16 → T19 | ✅ |
 | T20 | T19 | T19 → T20 | ✅ |
 | T21 | T18, T20 | T18, T20 → T21 | ✅ |
+| T21b | T20 | T20 → T21b (added after review) | ✅ |
 | T22 | T10 | T10 → T22 | ✅ |
 | T23 | T12 | T12 → T23 | ✅ |
 | T24 | None | [P] | ✅ |
@@ -594,6 +620,7 @@ user.
 | T16 | trait + PG | unit (mocks) | unit | ✅ |
 | T17 | sqlite repo | unit | unit | ✅ |
 | T18–T20 | core use-cases | unit | unit | ✅ |
+| T21b | core dto + primitive | unit | unit | ✅ |
 | T21 | handlers/templates | none | none + UAT | ✅ |
 | T22, T23 | core use-cases | unit | unit | ✅ |
 | T24 | webapp | build/lint + existing | updated tests | ✅ |
