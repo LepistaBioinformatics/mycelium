@@ -6,7 +6,7 @@ use crate::models::active_backend_modules::SqlAppModule;
 use actix_web::{get, post, web, HttpRequest, HttpResponse, Responder};
 use myc_core::{
     domain::dtos::user::User,
-    models::AccountLifeCycle,
+    models::{AccountLifeCycle, TotpPolicyConfig},
     use_cases::role_scoped::beginner::user::{
         check_token_and_activate_user, create_default_user, totp_disable,
         totp_finish_activation, totp_start_activation,
@@ -450,6 +450,7 @@ pub async fn totp_disable_url(
     req: HttpRequest,
     body: web::Json<TotpUpdatingValidationBody>,
     life_cycle_settings: web::Data<AccountLifeCycle>,
+    totp_policy: web::Data<TotpPolicyConfig>,
     sql_app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
     let (email, _) =
@@ -466,6 +467,8 @@ pub async fn totp_disable_url(
         email,
         body.token.to_owned(),
         life_cycle_settings.get_ref().to_owned(),
+        totp_policy.get_ref(),
+        Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),

@@ -354,6 +354,15 @@ pub enum NativeErrorCodes {
     /// is_native: true
     ///
     MYC00043,
+
+    ///
+    /// code: "MYC00044",
+    /// message: "TOTP is required for this account.",
+    /// details: "Dispatched when a user whose account type is listed in `[auth.totp] requiredFor` tries to disable TOTP. The account must keep a verified TOTP; a staff member can reset it instead.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00044,
 }
 
 impl NativeErrorCodes {
@@ -414,6 +423,7 @@ impl NativeErrorCodes {
             Self::MYC00041 => "MYC00041",
             Self::MYC00042 => "MYC00042",
             Self::MYC00043 => "MYC00043",
+            Self::MYC00044 => "MYC00044",
         }
     }
 
@@ -645,6 +655,12 @@ impl NativeErrorCodes {
                 "Invalid downstream profile signature verification configuration.".to_string(),
                 true,
             )?.with_details("Dispatched by a Rust downstream service (`GatewayProfileData`) when `MYCELIUM_JWKS_URL`, `MYCELIUM_JWKS_ALLOW_INSECURE_HTTP`, `MYC_PROFILE_SIGNATURE_TOLERANCE_SECONDS` or `MYC_PROFILE_SIGNATURE_AUDIENCE` is invalid, when the audience is missing while `MYCELIUM_JWKS_URL` is set, or when the gateway profile JWKS is unsafe or malformed. Requests fail closed instead of skipping verification.".to_string())),
+            Self::MYC00044 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                44,
+                "TOTP is required for this account.".to_string(),
+                true,
+            )?.with_details("Dispatched when a user whose account type is listed in `[auth.totp] requiredFor` tries to disable TOTP. The account must keep a verified TOTP; a staff member can reset it instead.".to_string())),
         }
     }
 

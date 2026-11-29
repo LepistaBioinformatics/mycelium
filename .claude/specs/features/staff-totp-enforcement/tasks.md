@@ -291,6 +291,8 @@ become thin wrappers.
 
 ### T13: Bind TOTP endpoints to the authenticated user (IDOR)
 
+**Status**: Done (4231b97a)
+
 **What**: RPC `totpStartActivation`, `totpFinishActivation`, `totpDisable` take the email from the
 authenticated profile; `email` removed from their params + OpenRPC; REST already uses the
 credential email — verify and keep.
@@ -298,8 +300,8 @@ credential email — verify and keep.
 **Depends on**: T12
 **Requirement**: TOTP-17
 **Done when**:
-- [ ] No `p.email` used in the TOTP dispatcher arms
-- [ ] Gate: full
+- [x] No `p.email` used in the TOTP dispatcher arms
+- [x] Gate: full
 **Tests**: none (dispatcher) → UAT step U6
 **Gate**: full
 

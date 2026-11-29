@@ -42,7 +42,7 @@ use myc_core::{
         profile::{LicensedResources, TenantsOwnership},
         security_group::PermissionedRole,
     },
-    models::{AccountLifeCycle, ServiceNotificationsConfig},
+    models::{AccountLifeCycle, ServiceNotificationsConfig, TotpPolicyConfig},
     use_cases::role_scoped::beginner::{
         account::{
             create_user_account, delete_my_account, get_my_account_details,
@@ -583,10 +583,19 @@ pub async fn dispatch_beginners(
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
             let email = authenticated_email(req).await?;
+            let totp_policy = req
+                .and_then(|req| req.app_data::<web::Data<TotpPolicyConfig>>())
+                .ok_or_else(|| JsonRpcError {
+                    code: types::codes::INTERNAL_ERROR,
+                    message: "TOTP policy config required".to_string(),
+                    data: None,
+                })?;
             let _ = totp_disable(
                 email,
                 p.token,
                 life_cycle.to_owned(),
+                totp_policy.get_ref(),
+                Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
