@@ -15,6 +15,7 @@ pub mod http_secret;
 pub mod identity_source;
 pub mod instance_settings;
 pub mod issuable_notification_service;
+pub mod login_tracking;
 pub mod message;
 pub mod message_header;
 pub mod native_error_codes;

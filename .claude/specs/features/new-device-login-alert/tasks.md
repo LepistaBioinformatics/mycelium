@@ -33,6 +33,7 @@ L3 ─┘                                                              L15 → L
 ## Task Breakdown
 
 ### L1: Trusted client IP resolution
+**Status**: Done (7c5726d6)
 **What**: `TrustedProxies` (ipnet CIDR list, strict parsing) in `ApiConfig` (`[api] trustedProxies`,
 default empty) and `[api] trustedProxyHeader` (`x-forwarded-for` default | `forwarded`); `ports/api/src/client_context/resolve_trusted_client_ip.rs`; move
 `parse_forwarded_for` to `client_context/parse_forwarded_for.rs` (router imports it).
