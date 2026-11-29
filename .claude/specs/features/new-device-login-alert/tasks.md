@@ -57,6 +57,7 @@ a UTF-8 boundary. Gate: quick.
 **Tests**: unit — **Gate**: quick
 
 ### L3: `LoginTrackingConfig`
+**Status**: Done (2546fd38)
 **What**: `core/src/models/login_tracking_config.rs` (+ geoIp sub-struct), defaults, validation,
 `#[serde(default)]` in `CoreConfig`; commented examples in the 3 `settings/*.example.toml`.
 **Depends on**: None — **Requirement**: NDL-08, NDL-10, NDL-15, NDL-17
