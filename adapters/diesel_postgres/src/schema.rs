@@ -265,8 +265,6 @@ diesel::table! {
     identity_provider (user_id) {
         #[max_length = 255]
         name -> Nullable<Varchar>,
-        #[max_length = 255]
-        password_hash -> Nullable<Varchar>,
         user_id -> Uuid,
     }
 }

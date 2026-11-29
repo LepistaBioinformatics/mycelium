@@ -119,7 +119,7 @@ codes kept, doc-commented as deprecated.
 
 ### T3: `Provider::Internal` without hash
 
-**Status**: Done
+**Status**: Done (b6f3c0b5)
 
 **What**: `enum Provider { External(String), Internal }`; `ensure_principal_user_by_email`
 creates `Internal`; `create_default_user` drops `password` and requires a provider name (error
@@ -139,15 +139,17 @@ otherwise); REST body drops `password`; adapters map `name IS NULL ⇒ Internal`
 
 ### T4: Postgres migration — drop `password_hash`
 
+**Status**: Done
+
 **What**: `adapters/diesel_postgres/sql/migrations/2026MMDD_01_drop_identity_provider_password_hash.sql`
 (idempotent: `DROP CONSTRAINT IF EXISTS unique_user_password_hash`, `DROP COLUMN IF EXISTS
 password_hash`), folded into `up.sql`; `schema.rs` and `IdentityProviderModel` updated.
 **Depends on**: T3
 **Requirement**: TOTP-12
 **Done when**:
-- [ ] Migration applied twice on a dev Postgres without error
-- [ ] Fresh `up.sql` install has no `password_hash`
-- [ ] Gate: full + `--features postgres-only` build
+- [x] Migration applied twice on a dev Postgres without error
+- [x] Fresh `up.sql` install has no `password_hash`
+- [x] Gate: full + `--features postgres-only` build
 **Tests**: none (no in-crate PG tests) — verified by applying the migration
 **Gate**: full
 

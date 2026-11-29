@@ -223,8 +223,7 @@ CREATE TABLE public.user (
 -- Identity provider table
 CREATE TABLE identity_provider (
     user_id UUID,
-    name VARCHAR(255) DEFAULT NULL,
-    password_hash VARCHAR(255) DEFAULT NULL
+    name VARCHAR(255) DEFAULT NULL
 );
 
 -- Owner on tenant table
@@ -451,7 +450,6 @@ ALTER TABLE public.user ADD CONSTRAINT fk_user_account FOREIGN KEY (account_id) 
 
 -- Identity provider table constraints
 ALTER TABLE identity_provider ADD CONSTRAINT identity_provider_pk PRIMARY KEY (user_id);
-ALTER TABLE identity_provider ADD CONSTRAINT unique_user_password_hash UNIQUE (user_id, password_hash);
 ALTER TABLE identity_provider ADD CONSTRAINT unique_user_name UNIQUE (user_id, name);
 ALTER TABLE identity_provider ADD CONSTRAINT fk_identity_user FOREIGN KEY (user_id) REFERENCES public.user(id) ON DELETE CASCADE;
 
