@@ -16,7 +16,7 @@ use actix_web::{
 };
 use myc_core::{
     domain::dtos::hosted_login::{HostedLoginCodeCheck, HostedLoginSession},
-    models::AccountLifeCycle,
+    models::{AccountLifeCycle, TotpPolicyConfig},
     use_cases::role_scoped::beginner::hosted_login::verify_hosted_login_code,
 };
 use serde::Deserialize;
@@ -37,6 +37,7 @@ pub async fn submit_code_url(
     req: HttpRequest,
     form: web::Form<CodeForm>,
     life_cycle_settings: web::Data<AccountLifeCycle>,
+    totp_policy: web::Data<TotpPolicyConfig>,
     sql_app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
     let domain_name = domain_name(&life_cycle_settings).await;
@@ -50,6 +51,9 @@ pub async fn submit_code_url(
         session_id,
         form.csrf_token,
         form.code.trim().to_owned(),
+        totp_policy.get_ref(),
+        Box::new(&*sql_app_module.resolve_ref()),
+        Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
     )

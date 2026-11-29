@@ -357,6 +357,8 @@ outcome `SecondFactorRequired`; `HostedLoginCodeCheck::SecondFactorRequired`; he
 
 ### T17: Session repo SQLite implementation
 
+**Status**: Done (27b8f2ce)
+
 **What**: Same methods in `adapters/diesel_sqlite/src/repositories/hosted_login/`.
 **Depends on**: T16
 **Requirement**: TOTP-03, TOTP-04
