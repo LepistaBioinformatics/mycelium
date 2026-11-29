@@ -83,6 +83,7 @@ CONSUMERS="$REPO_ROOT/test/profile-signature-consumers"
 
 case "$MODE" in standalone|postgres-only|full) ;; *) echo 'invalid mode' >&2; exit 2 ;; esac
 source "$REPO_ROOT/scripts/profile-signature-e2e-lib.sh"
+source "$REPO_ROOT/scripts/hosted-login-lib.sh"
 read -r API_PORT PY_PORT EXPRESS_PORT FASTIFY_PORT GO_PORT RUST_PORT < <("$PYTHON_BIN" - <<'PY'
 import socket
 sockets = [socket.socket() for _ in range(6)]
@@ -293,6 +294,11 @@ jwtExpiresIn = 43200
 tmpExpiresIn = 300
 jwtSecret = { env = "MYC_E2E_JWT_SECRET" }
 
+[auth.hostedLogin.define]
+clients = [
+  { clientId = "psig-e2e", redirectUris = ["http://127.0.0.1:$API_PORT/e2e-callback"] },
+]
+
 [api]
 serviceIp = "127.0.0.1"
 servicePort = $API_PORT
@@ -379,34 +385,24 @@ restart_gateway() {
 }
 
 # ? ---------------------------------------------------------------------------
-# ? Identity: magic link -> JWT -> account -> profile
+# ? Identity: hosted login -> JWT -> account -> profile
 # ? ---------------------------------------------------------------------------
+
+# Standalone: the stub transport prints each email to api.log (the sign-in
+# code is in the subject). Full/postgres-only: the private Mailpit API.
+login_code_reader() {
+    case "$1:$MODE" in
+        mark:standalone) wc -c <"$WORKDIR/api.log" ;;
+        read:standalone) "$PYTHON_BIN" "$CONSUMERS/extract_login_code.py" "$WORKDIR/api.log" --to "$2" --offset "$3" ;;
+        mark:*) "$PYTHON_BIN" "$CONSUMERS/read_test_mail.py" --latest-id ;;
+        read:*) "$PYTHON_BIN" "$CONSUMERS/read_test_mail.py" "$2" "$3" ;;
+    esac
+}
 
 authenticate() {
     local base="http://127.0.0.1:$API_PORT/_adm/beginners"
-    curl -fsS -X POST "$base/users/magic-link/request" -H 'Content-Type: application/json' \
-        -d "{\"email\":\"$EMAIL\"}" >/dev/null || fail "magic-link/request failed"
-
-    # The stub transport prints the email as wrapped plain text (ANSI colors,
-    # URL split across indented lines): unwrap it before matching.
-    local display_url=""
-    for _ in $(seq 1 40); do
-        if [ "$MODE" = standalone ]; then
-            display_url="$("$PYTHON_BIN" "$CONSUMERS/extract_magic_link.py" "$WORKDIR/api.log" --expected-origin "http://127.0.0.1:$API_PORT")"
-        else
-            display_url="$("$PYTHON_BIN" "$CONSUMERS/read_test_mail.py" "http://127.0.0.1:$API_PORT" "$EMAIL")"
-        fi
-        [ -n "$display_url" ] && break
-        sleep 0.5
-    done
-    [ -n "$display_url" ] || fail "no magic-link display URL in the stub transport log"
-
-    local code verify
-    code="$(curl -fsS "$display_url" | "$PYTHON_BIN" "$CONSUMERS/extract_magic_link.py" --code)"
-    [ -n "$code" ] || fail "no login code on the display page"
-    verify="$(curl -fsS -X POST "$base/users/magic-link/verify" -H 'Content-Type: application/json' \
-        -d "{\"email\":\"$EMAIL\",\"code\":\"$code\"}")" || fail "magic-link/verify failed"
-    JWT="$(printf '%s' "$verify" | json_field token)"
+    JWT="$(hosted_login_jwt "http://127.0.0.1:$API_PORT" "$EMAIL" psig-e2e \
+        "http://127.0.0.1:$API_PORT/e2e-callback" login_code_reader)" || fail "hosted login failed"
     [ -n "$JWT" ] || fail "no JWT issued"
 
     local created

@@ -8,40 +8,65 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
-from extract_magic_link import extract_code, extract_display_url
+from extract_login_code import extract_input_value, extract_login_code, extract_subject_code
+from read_test_mail import latest_code
 from collect_evidence import export
 from write_test_config import adapter_config
 from run_step import run
 from derive_profile_signing_key import pem_pair
 
 
-class MagicLinkParsingTests(unittest.TestCase):
-    def test_wrapped_stub_url(self):
-        text = "\x1b[32mhttp://127.0.0.1:1234/_adm/beginners/users/magic-link/display?token=abc\n    &email=test%40localhost\x1b[0m"
-        self.assertEqual(
-            extract_display_url(text, "http://127.0.0.1:1234"),
-            "http://127.0.0.1:1234/_adm/beginners/users/magic-link/display?token=abc&email=test%40localhost",
+class LoginCodeParsingTests(unittest.TestCase):
+    STUB = (
+        "\x1b[32m  STUB EMAIL \u2014 not actually delivered\x1b[0m\n"
+        "  To:      {to}\n"
+        "  Subject: {subject}\n"
+        "  Links:\n"
+    )
+
+    def stub(self, to, subject):
+        return self.STUB.format(to=to, subject=subject)
+
+    def test_last_code_of_the_recipient(self):
+        text = (
+            self.stub("a@localhost", "Your Mycelium sign-in code: 111111")
+            + self.stub("b@localhost", "Your Mycelium sign-in code: 222222")
+            + self.stub("a@localhost", "Your Mycelium sign-in code: 333333")
         )
+        self.assertEqual(extract_login_code(text, "a@localhost"), "333333")
+        self.assertEqual(extract_login_code(text, "B@localhost"), "222222")
+        self.assertEqual(extract_login_code(text, "c@localhost"), "")
 
-    def test_html_entities(self):
-        value = '<a href="http://localhost:1234/magic-link&#x2F;display?token=abc&amp;email=a">'
-        self.assertEqual(extract_display_url(value), "http://localhost:1234/magic-link/display?token=abc&email=a")
+    def test_other_locales(self):
+        text = self.stub("a@localhost", "Seu código de acesso ao Mycelium: 123456")
+        self.assertEqual(extract_login_code(text, "a@localhost"), "123456")
 
-    def test_wrapped_stub_footer_does_not_join_the_url(self):
-        text = "http://localhost:12/magic-link/display?token=x&email=a\n    [2]: footer"
-        self.assertEqual(extract_display_url(text), "http://localhost:12/magic-link/display?token=x&email=a")
+    def test_bootstrap_and_malformed_codes_are_ignored(self):
+        for subject in [
+            "Your Mycelium bootstrap code: 123456",
+            "Your Mycelium sign-in code: 12345",
+            "Your Mycelium sign-in code: 1234567",
+            "Welcome to Mycelium",
+        ]:
+            self.assertEqual(extract_subject_code(subject), "")
 
-    def test_rejects_external_or_wrong_port(self):
-        self.assertEqual(extract_display_url("https://example.com/magic-link/display?token=x"), "")
-        self.assertEqual(extract_display_url("http://localhost:99/magic-link/display?token=x", "http://localhost:98"), "")
+    def test_form_input_value(self):
+        page = '<form><input type="hidden" name="csrf_token" value="abc-123"><input name="code"></form>'
+        self.assertEqual(extract_input_value(page, "csrf_token"), "abc-123")
+        self.assertEqual(extract_input_value(page, "missing"), "")
 
-    def test_code_accepts_extra_attributes(self):
-        self.assertEqual(extract_code('<div class="code" id="login-code">123456</div>'), "123456")
-        self.assertEqual(extract_code('<div id="code" class="large code">\n 123456\n</div>'), "123456")
+    def test_mailpit_reader_stops_at_the_marker(self):
+        def message(id, to, subject):
+            return {"ID": id, "To": [{"Address": to}], "Subject": subject}
 
-    def test_invalid_codes_fail_closed(self):
-        for value in ["12345", "abc123", "1234567", "<script>123456</script>"]:
-            self.assertEqual(extract_code(f'<div class="code">{value}</div>'), "")
+        messages = [
+            message("3", "a@localhost", "Welcome"),
+            message("2", "a@localhost", "Your Mycelium sign-in code: 222222"),
+            message("1", "a@localhost", "Your Mycelium sign-in code: 111111"),
+        ]
+        self.assertEqual(latest_code(messages, "a@localhost"), "222222")
+        self.assertEqual(latest_code(messages, "a@localhost", "2"), "")
+        self.assertEqual(latest_code(messages, "b@localhost"), "")
 
 
 class EvidenceAndConfigTests(unittest.TestCase):

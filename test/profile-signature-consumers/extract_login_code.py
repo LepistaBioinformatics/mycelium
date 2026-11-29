@@ -1,70 +1,76 @@
-"""Parse test magic links/codes from stub logs or message HTML.
+"""Parse hosted-login test values: sign-in codes from mail, form fields from pages.
 
-Pure helpers shared by smoke runners. Only loopback URLs are returned.
+Pure helpers shared by smoke runners.
 """
 import argparse
-import html
 import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-WRAPPED_LINE = re.compile(r"\r?\n +")
-DISPLAY_URL = re.compile(r"""https?://[^\s\[\]<>"']+/magic-link/display\?[^\s\[\]<>"']+""")
+STUB_HEADER = re.compile(r"^\s*To:\s*(\S+)\s*\r?\n\s*Subject:\s*(.*?)\s*$", re.MULTILINE)
+SUBJECT_CODE = re.compile(r":\s*([0-9]{6})$")
 
 
-def extract_display_url(text: str, expected_origin: str | None = None) -> str:
-    clean = html.unescape(WRAPPED_LINE.sub("", ANSI.sub("", text)))
-    for candidate in reversed(DISPLAY_URL.findall(clean)):
-        candidate = candidate.rstrip(".,)")
-        parsed = urlsplit(candidate)
-        if parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+def extract_subject_code(subject: str) -> str:
+    """The 6-digit sign-in code at the end of a hosted-login email subject."""
+    if "bootstrap" in subject.lower():
+        return ""
+    match = SUBJECT_CODE.search(subject.strip())
+    return match.group(1) if match else ""
+
+
+def extract_login_code(text: str, recipient: str) -> str:
+    """The last sign-in code sent to `recipient` in a stub transport log."""
+    clean = ANSI.sub("", text)
+    for to, subject in reversed(STUB_HEADER.findall(clean)):
+        if to.lower() != recipient.lower():
             continue
-        if expected_origin is not None and f"{parsed.scheme}://{parsed.netloc}" != expected_origin:
-            continue
-        return candidate
+        code = extract_subject_code(subject)
+        if code:
+            return code
     return ""
 
 
-class _CodeParser(HTMLParser):
-    def __init__(self):
+class _HiddenParser(HTMLParser):
+    def __init__(self, name: str):
         super().__init__()
-        self.in_code = False
-        self.invalid = False
-        self.values: list[str] = []
+        self.name = name
+        self.value = ""
 
     def handle_starttag(self, tag, attrs):
-        if self.in_code and tag in {"script", "style"}:
-            self.invalid = True
-        if tag == "div" and "code" in dict(attrs).get("class", "").split():
-            self.in_code = True
-
-    def handle_endtag(self, tag):
-        if tag == "div":
-            self.in_code = False
-
-    def handle_data(self, value):
-        if self.in_code:
-            self.values.append(value)
+        values = dict(attrs)
+        if tag == "input" and values.get("name") == self.name:
+            self.value = values.get("value") or ""
 
 
-def extract_code(page: str) -> str:
-    parser = _CodeParser()
+def extract_input_value(page: str, name: str) -> str:
+    """Value of the `<input name=...>` field of an HTML form."""
+    parser = _HiddenParser(name)
     parser.feed(page)
-    candidate = "".join(parser.values).strip()
-    return candidate if not parser.invalid and re.fullmatch(r"[0-9]{6}", candidate) else ""
+    return parser.value
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", nargs="?")
-    parser.add_argument("--code", action="store_true")
-    parser.add_argument("--expected-origin")
+    parser.add_argument("--to", help="recipient whose sign-in code to read from a stub log")
+    parser.add_argument("--offset", type=int, default=0, help="ignore the log bytes before this offset")
+    parser.add_argument("--input", help="print the value of this form field of the page")
     args = parser.parse_args()
-    text = Path(args.path).read_text(encoding="utf-8", errors="replace") if args.path else sys.stdin.read()
-    print(extract_code(text) if args.code else extract_display_url(text, args.expected_origin))
+    if args.path:
+        with Path(args.path).open("rb") as handle:
+            handle.seek(args.offset)
+            text = handle.read().decode("utf-8", errors="replace")
+    else:
+        text = sys.stdin.read()
+    if args.input:
+        print(extract_input_value(text, args.input))
+        return
+    if not args.to:
+        parser.error("--to or --input is required")
+    print(extract_login_code(text, args.to))
 
 
 if __name__ == "__main__":
