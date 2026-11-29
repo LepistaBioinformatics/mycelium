@@ -358,7 +358,7 @@ pub enum NativeErrorCodes {
     ///
     /// code: "MYC00044",
     /// message: "TOTP is required for this account.",
-    /// details: "Dispatched when a user whose account type is listed in `[auth.totp] requiredFor` tries to disable TOTP. The account must keep a verified TOTP; a staff member can reset it instead.",
+    /// details: "Dispatched when a user whose account type is listed in `[auth.totp] requiredFor` tries to disable TOTP, or tries to log in through Telegram (which has no TOTP step). The account must keep a verified TOTP; a staff member can reset it instead.",
     /// is_internal: false,
     /// is_native: true
     ///
@@ -660,7 +660,7 @@ impl NativeErrorCodes {
                 44,
                 "TOTP is required for this account.".to_string(),
                 true,
-            )?.with_details("Dispatched when a user whose account type is listed in `[auth.totp] requiredFor` tries to disable TOTP. The account must keep a verified TOTP; a staff member can reset it instead.".to_string())),
+            )?.with_details("Dispatched when a user whose account type is listed in `[auth.totp] requiredFor` tries to disable TOTP, or tries to log in through Telegram (which has no TOTP step). The account must keep a verified TOTP; a staff member can reset it instead.".to_string())),
         }
     }
 

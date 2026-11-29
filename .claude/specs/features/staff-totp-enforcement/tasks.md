@@ -434,6 +434,8 @@ registered in `hosted_login/mod.rs`; `AuthConfig.totp` passed as `web::Data`.
 
 ### T21b: TOTP replay protection
 
+**Status**: Done (1ff3230a)
+
 **What**: `Totp::Enabled` gains `last_verified_step: Option<u64>` (inside the `mfa` JSON column,
 serde default → no migration; kept by `encrypt_me`/`decrypt_me`/`redact_secrets`).
 `verify_totp_code` returns the matched time step (`Option<u64>`) of the skew window, computed once
@@ -447,9 +449,9 @@ mark_totp_verified,provision_pending_totp}.rs`, `hosted_login/check_hosted_login
 **Depends on**: T20
 **Requirement**: TOTP-03, TOTP-07
 **Done when**:
-- [ ] Unit tests: same code twice ⇒ second rejected; older step ⇒ rejected; newer step ⇒
+- [x] Unit tests: same code twice ⇒ second rejected; older step ⇒ rejected; newer step ⇒
       accepted; old JSON (no `lastVerifiedStep`) deserializes; challenge persists the step
-- [ ] Gate: full
+- [x] Gate: full
 **Tests**: unit
 **Gate**: full
 
