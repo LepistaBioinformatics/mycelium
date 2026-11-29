@@ -220,18 +220,20 @@
       </div>
       <label for="email">Email</label>
       <input type="email" id="email" name="email" autocomplete="off" required />
-      <button type="submit" id="request-button">Send login code</button>
+      <button type="submit" id="request-button">Send verification code</button>
     </form>
 
     <form id="complete-form" class="hidden">
-      <label for="code">Login code</label>
+      <label for="code">Verification code</label>
       <input type="text" id="code" name="code" inputmode="numeric" maxlength="6" autocomplete="off" required />
       <button type="submit" id="complete-button">Claim staff account</button>
     </form>
 
     <p class="note">
-      After submitting, check the inbox for {{ domain_name }} and open the
-      login link — it shows a 6-digit code. Enter that code above to finish.
+      After submitting, check the inbox of that email address: it receives a
+      6-digit code from {{ domain_name }}. Enter the code from the email above
+      to finish. No session is opened here — once the account is claimed, log
+      in normally.
     </p>
   </div>
 
@@ -284,7 +286,7 @@
           })
           .then(function () {
             setFeedback(
-              'Code requested. Check your email, then enter the code below.',
+              'Code requested. Enter the 6-digit code from your email below.',
               'info'
             );
             requestForm.classList.add('hidden');
@@ -325,7 +327,7 @@
           .then(function () {
             completeForm.classList.add('hidden');
             setFeedback(
-              'Staff account claimed. You can now log in normally.',
+              'Staff account claimed. Now log in normally with this email.',
               'info'
             );
           })

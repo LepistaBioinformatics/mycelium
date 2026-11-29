@@ -188,6 +188,8 @@ password_hash`), folded into `up.sql`; `schema.rs` and `IdentityProviderModel` u
 
 ### T7: Bootstrap email code (rename magic-link token)
 
+**Status**: Done (2af2c758)
+
 **What**: Rename `MagicLinkToken` → `EmailOwnershipToken` (dto, `TokenRegistration`/
 `TokenInvalidation` methods, 2 adapters); move `request_magic_link`/`verify_magic_link` to
 `core/src/use_cases/super_users/staff/bootstrap/{request_bootstrap_email_code,verify_bootstrap_email_code}.rs`
@@ -195,9 +197,9 @@ without the display URL; new templates `email/bootstrap-email-code.{jinja,subjec
 **Depends on**: T2
 **Requirement**: TOTP-08
 **Done when**:
-- [ ] Unit tests: request creates token + dispatches `email/bootstrap-email-code`; verify accepts
+- [x] Unit tests: request creates token + dispatches `email/bootstrap-email-code`; verify accepts
       right code once, rejects wrong/expired/reused
-- [ ] Gate: full
+- [x] Gate: full
 **Tests**: unit
 **Gate**: full
 
@@ -210,9 +212,9 @@ verify code → `claim_staff_bootstrap` → `200 {}` (no `encode_jwt`); update
 **Depends on**: T7
 **Requirement**: TOTP-08, TOTP-09
 **Done when**:
-- [ ] `bootstrap_complete.rs` no longer imports `encode_jwt` / `MyceliumLoginResponse`
-- [ ] OpenAPI response for complete is `200` empty object
-- [ ] Gate: full
+- [x] `bootstrap_complete.rs` no longer imports `encode_jwt` / `MyceliumLoginResponse`
+- [x] OpenAPI response for complete is `200` empty object
+- [x] Gate: full
 **Tests**: none (handler) → UAT step U1
 **Gate**: full
 
