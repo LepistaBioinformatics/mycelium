@@ -228,7 +228,7 @@ pub fn methods() -> Vec<serde_json::Value> {
         serde_json::json!({
             "name": method_names::BEGINNERS_USERS_TOTP_START_ACTIVATION,
             "summary": "TOTP start activation",
-            "description": "Starts TOTP activation for the user. Optional qrCode to get QR code URL.",
+            "description": "Starts TOTP activation for the authenticated user. Optional qrCode to get QR code URL.",
             "tags": [{ "name": "beginners" }, { "name": "users" }],
             "params": [{ "name": "params", "required": true, "schema": totp_start_activation_schema }],
             "result": { "name": "result", "description": "totpUrl and totpSecret", "schema": { "type": "object" } },
@@ -237,7 +237,7 @@ pub fn methods() -> Vec<serde_json::Value> {
         serde_json::json!({
             "name": method_names::BEGINNERS_USERS_TOTP_FINISH_ACTIVATION,
             "summary": "TOTP finish activation",
-            "description": "Finishes TOTP activation with the token from the authenticator app.",
+            "description": "Finishes TOTP activation of the authenticated user with the token from the authenticator app.",
             "tags": [{ "name": "beginners" }, { "name": "users" }],
             "params": [{ "name": "params", "required": true, "schema": totp_finish_activation_schema }],
             "result": { "name": "result", "description": "finished: true", "schema": { "type": "object" } },
@@ -246,7 +246,7 @@ pub fn methods() -> Vec<serde_json::Value> {
         serde_json::json!({
             "name": method_names::BEGINNERS_USERS_TOTP_DISABLE,
             "summary": "TOTP disable",
-            "description": "Disables TOTP for the user.",
+            "description": "Disables TOTP for the authenticated user.",
             "tags": [{ "name": "beginners" }, { "name": "users" }],
             "params": [{ "name": "params", "required": true, "schema": totp_disable_schema }],
             "result": { "name": "result", "description": "Empty object on success", "schema": { "type": "object" } },

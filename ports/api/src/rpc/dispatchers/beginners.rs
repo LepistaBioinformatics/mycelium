@@ -22,6 +22,7 @@ use super::super::{
     },
     types::{self, JsonRpcError},
 };
+use super::authenticated_email::authenticated_email;
 use crate::revoke_federated_access::FederatedAccessRevocation;
 use crate::{
     dtos::MyceliumProfileData,
@@ -524,8 +525,7 @@ pub async fn dispatch_beginners(
             let p: TotpStartActivationParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
+            let email = authenticated_email(req).await?;
             let (totp_url, totp_secret) = totp_start_activation(
                 email,
                 p.qr_code,
@@ -555,8 +555,7 @@ pub async fn dispatch_beginners(
             let p: TotpFinishActivationParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
+            let email = authenticated_email(req).await?;
             let _ = totp_finish_activation(
                 email,
                 p.token,
@@ -583,8 +582,7 @@ pub async fn dispatch_beginners(
             let p: TotpDisableParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
+            let email = authenticated_email(req).await?;
             let _ = totp_disable(
                 email,
                 p.token,

@@ -5439,7 +5439,7 @@
             ]
         },
         {
-            "description": "Starts TOTP activation for the user. Optional qrCode to get QR code URL.",
+            "description": "Starts TOTP activation for the authenticated user. Optional qrCode to get QR code URL.",
             "errors": [
                 {
                     "code": -32602,
@@ -5458,10 +5458,6 @@
                     "schema": {
                         "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
                         "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
                             "qrCode": {
                                 "description": "If true, return QR code URL",
                                 "nullable": true,
@@ -5469,9 +5465,6 @@
                                 "type": "boolean"
                             }
                         },
-                        "required": [
-                            "email"
-                        ],
                         "title": "TotpStartActivationParams",
                         "type": "object"
                     }
@@ -5496,7 +5489,7 @@
             ]
         },
         {
-            "description": "Finishes TOTP activation with the token from the authenticator app.",
+            "description": "Finishes TOTP activation of the authenticated user with the token from the authenticator app.",
             "errors": [
                 {
                     "code": -32602,
@@ -5515,17 +5508,12 @@
                     "schema": {
                         "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
                         "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
                             "token": {
                                 "properties": {},
                                 "type": "string"
                             }
                         },
                         "required": [
-                            "email",
                             "token"
                         ],
                         "title": "TotpFinishActivationParams",
@@ -5552,7 +5540,7 @@
             ]
         },
         {
-            "description": "Disables TOTP for the user.",
+            "description": "Disables TOTP for the authenticated user.",
             "errors": [
                 {
                     "code": -32602,
@@ -5571,17 +5559,12 @@
                     "schema": {
                         "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
                         "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
                             "token": {
                                 "properties": {},
                                 "type": "string"
                             }
                         },
                         "required": [
-                            "email",
                             "token"
                         ],
                         "title": "TotpDisableParams",

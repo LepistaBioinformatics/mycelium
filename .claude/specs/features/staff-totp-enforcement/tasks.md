@@ -275,15 +275,17 @@ use-case `totp_check_token`; `MyceliumLoginResponse`; OpenAPI/OpenRPC entries.
 
 ### T12: Extract TOTP primitives
 
+**Status**: Done (268255d5)
+
 **What**: `core/src/use_cases/shared/totp/{provision_pending_totp,verify_totp_code}.rs` (system
 DEK, no `tenant_id` param); `totp_start_activation`, `totp_finish_activation`, `totp_disable`
 become thin wrappers.
 **Depends on**: T9
 **Requirement**: TOTP-06, TOTP-07
 **Done when**:
-- [ ] Unit tests: provisioned secret round-trips through `verify_totp_code` with a code generated
+- [x] Unit tests: provisioned secret round-trips through `verify_totp_code` with a code generated
       from it; wrong code ⇒ false; undecryptable secret ⇒ Err (never `true`)
-- [ ] Gate: quick `cargo test -p myc-core totp`
+- [x] Gate: quick `cargo test -p myc-core totp`
 **Tests**: unit
 **Gate**: quick
 
