@@ -1,23 +1,14 @@
-use crate::domain::dtos::{email::Email, token::EmailConfirmationTokenMeta};
+use crate::domain::dtos::email::Email;
 
 use async_trait::async_trait;
 #[cfg(test)]
 use mockall::automock;
 use mycelium_base::{entities::FetchResponseKind, utils::errors::MappedErrors};
 use shaku::Interface;
-use uuid::Uuid;
 
 #[cfg_attr(test, automock)]
 #[async_trait]
 pub trait TokenInvalidation: Interface + Send + Sync {
-    /// Get the token and invalidate it on remove it from the store
-    ///
-    /// This should be used to get the email confirmation token
-    async fn get_and_invalidate_email_confirmation_token(
-        &self,
-        meta: EmailConfirmationTokenMeta,
-    ) -> Result<FetchResponseKind<Uuid, String>, MappedErrors>;
-
     /// Consume an email ownership code, delete the record
     ///
     /// Looks at the active records of the email that carry a code and no

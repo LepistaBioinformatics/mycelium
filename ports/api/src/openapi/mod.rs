@@ -267,7 +267,6 @@ struct BeginnersProfileApiDoc;
     paths(
         Beginners__User::check_email_registration_status_url,
         Beginners__User::create_default_user_url,
-        Beginners__User::check_user_token_url,
         Beginners__User::totp_start_activation_url,
         Beginners__User::totp_finish_activation_url,
         Beginners__User::totp_disable_url,
@@ -806,7 +805,6 @@ struct UsersManagerAccountApiDoc;
             Beginners__Meta::DeleteAccountMetaParams,
             Beginners__User::TotpUpdatingValidationBody,
             Beginners__User::CreateDefaultUserBody,
-            Beginners__User::CheckTokenBody,
             Beginners__Token::CreateTokenBody,
             Beginners__Token::CreateNotificationTokenBody,
 

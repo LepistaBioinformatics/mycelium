@@ -5438,62 +5438,6 @@
             ]
         },
         {
-            "description": "Validates activation token and activates the user.",
-            "errors": [
-                {
-                    "code": -32602,
-                    "message": "Invalid params"
-                },
-                {
-                    "code": -32401,
-                    "message": "Forbidden"
-                }
-            ],
-            "name": "beginners.users.checkTokenAndActivateUser",
-            "params": [
-                {
-                    "name": "params",
-                    "required": true,
-                    "schema": {
-                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
-                        "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
-                            "token": {
-                                "properties": {},
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "token",
-                            "email"
-                        ],
-                        "title": "CheckTokenAndActivateUserParams",
-                        "type": "object"
-                    }
-                }
-            ],
-            "result": {
-                "description": "Activated user (User)",
-                "name": "result",
-                "schema": {
-                    "properties": {},
-                    "type": "object"
-                }
-            },
-            "summary": "Check token and activate user",
-            "tags": [
-                {
-                    "name": "beginners"
-                },
-                {
-                    "name": "users"
-                }
-            ]
-        },
-        {
             "description": "Starts TOTP activation for the authenticated user. Optional qrCode to get QR code URL.",
             "errors": [
                 {

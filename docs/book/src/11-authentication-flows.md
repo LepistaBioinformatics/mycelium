@@ -223,6 +223,9 @@ These flows no longer exist; clients must use the hosted login:
   `beginners.users.checkEmailPasswordValidity`, `beginners.users.startPasswordRedefinition`,
   `beginners.users.checkTokenAndResetPassword`.
 - Magic link (`/_adm/beginners/users/magic-link/request`, `/display`, `/verify`).
+- Email-confirmation activation: REST `POST /_adm/beginners/users/validate-activation-token`
+  and RPC `beginners.users.checkTokenAndActivateUser`. Users are created active by the hosted
+  login or with an external identity provider.
 - TOTP check of the old temporary password token: REST `/totp/check-token` and RPC
   `beginners.users.totpCheckToken`.
 - The `email` parameter of the RPC `beginners.users.totp*` methods.

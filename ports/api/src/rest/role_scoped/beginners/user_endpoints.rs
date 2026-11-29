@@ -8,13 +8,13 @@ use myc_core::{
     domain::dtos::user::User,
     models::{AccountLifeCycle, TotpPolicyConfig},
     use_cases::role_scoped::beginner::user::{
-        check_token_and_activate_user, create_default_user, totp_disable,
-        totp_finish_activation, totp_start_activation,
+        create_default_user, totp_disable, totp_finish_activation,
+        totp_start_activation,
     },
 };
 use myc_http_tools::{
     responses::GatewayError, utils::HttpJsonResponse,
-    wrappers::default_response_to_http_response::handle_mapped_error, Email,
+    wrappers::default_response_to_http_response::handle_mapped_error,
 };
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
@@ -31,7 +31,6 @@ pub fn configure(config: &mut web::ServiceConfig) {
     config
         .service(check_email_registration_status_url)
         .service(create_default_user_url)
-        .service(check_user_token_url)
         .service(totp_start_activation_url)
         .service(totp_finish_activation_url)
         .service(totp_disable_url);
@@ -83,13 +82,6 @@ pub struct CreateDefaultUserBody {
     email: String,
     first_name: Option<String>,
     last_name: Option<String>,
-}
-
-#[derive(Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct CheckTokenBody {
-    token: String,
-    email: String,
 }
 
 // ? ---------------------------------------------------------------------------
@@ -201,69 +193,6 @@ pub async fn create_default_user_url(
     {
         Ok(_) => HttpResponse::Created()
             .json(json!({"message": "User created successfully"})),
-        Err(err) => handle_mapped_error(err),
-    }
-}
-
-/// Check token and activate user
-///
-/// This route should be used to check the token and activate the user.
-///
-#[utoipa::path(
-    post,
-    operation_id = "check_user_token",
-    request_body = CheckTokenBody,
-    responses(
-        (
-            status = 500,
-            description = "Unknown internal server error.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 403,
-            description = "Forbidden.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 401,
-            description = "Unauthorized.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 200,
-            description = "Activation token is valid.",
-            body = bool,
-        ),
-    ),
-    security(()),
-)]
-#[post("/validate-activation-token")]
-pub async fn check_user_token_url(
-    body: web::Json<CheckTokenBody>,
-    app_module: web::Data<SqlAppModule>,
-) -> impl Responder {
-    let email = match Email::from_string(body.email.to_owned()) {
-        Err(err) => {
-            warn!("Invalid email: {}", err);
-            return HttpResponse::BadRequest().json(
-                HttpJsonResponse::new_message(
-                    "Invalid email address.".to_string(),
-                ),
-            );
-        }
-        Ok(email) => email,
-    };
-
-    match check_token_and_activate_user(
-        body.token.to_owned(),
-        email,
-        Box::new(&*app_module.resolve_ref()),
-        Box::new(&*app_module.resolve_ref()),
-        Box::new(&*app_module.resolve_ref()),
-    )
-    .await
-    {
-        Ok(_) => HttpResponse::Ok().finish(),
         Err(err) => handle_mapped_error(err),
     }
 }

@@ -6,17 +6,12 @@ use crate::{
 use async_trait::async_trait;
 use chrono::Utc;
 use diesel::{
-    sql_types::Text, Connection, ExpressionMethods, QueryDsl, RunQueryDsl,
-    SqliteConnection,
+    sql_types::Text, ExpressionMethods, QueryDsl, RunQueryDsl, SqliteConnection,
 };
 use myc_core::domain::{
     dtos::{
-        email::Email,
-        native_error_codes::NativeErrorCodes,
-        token::{
-            EmailConfirmationTokenMeta, EmailOwnershipTokenMeta,
-            UserRelatedMeta,
-        },
+        email::Email, native_error_codes::NativeErrorCodes,
+        token::EmailOwnershipTokenMeta,
     },
     entities::TokenInvalidation,
 };
@@ -27,7 +22,6 @@ use mycelium_base::{
 use shaku::Component;
 use std::sync::Arc;
 use tracing::error;
-use uuid::Uuid;
 
 #[derive(Component)]
 #[shaku(interface = TokenInvalidation)]
@@ -38,17 +32,6 @@ pub struct TokenInvalidationSqlDbRepository {
 
 #[async_trait]
 impl TokenInvalidation for TokenInvalidationSqlDbRepository {
-    #[tracing::instrument(
-        name = "get_and_invalidate_email_confirmation_token",
-        skip_all
-    )]
-    async fn get_and_invalidate_email_confirmation_token(
-        &self,
-        meta: EmailConfirmationTokenMeta,
-    ) -> Result<FetchResponseKind<Uuid, String>, MappedErrors> {
-        self.get_and_invalidate_user_related_token(meta)
-    }
-
     #[tracing::instrument(
         name = "get_and_invalidate_email_ownership_code",
         skip_all
@@ -113,103 +96,6 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
             ))),
             Err(e) => fetching_err(format!(
                 "Unexpected error on fetching email ownership code: {}",
-                e
-            ))
-            .as_error(),
-        }
-    }
-}
-
-impl TokenInvalidationSqlDbRepository {
-    fn get_and_invalidate_user_related_token(
-        &self,
-        meta: UserRelatedMeta<String>,
-    ) -> Result<FetchResponseKind<Uuid, String>, MappedErrors> {
-        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
-            fetching_err(format!("Failed to get DB connection: {}", e))
-                .with_code(NativeErrorCodes::MYC00001)
-        })?;
-
-        let username = meta.email.username.clone();
-        let domain = meta.email.domain.clone();
-        let user_id = meta.user_id.to_string();
-
-        let result: Result<(Option<Uuid>, bool), diesel::result::Error> = conn
-            .transaction(|conn| {
-                let sql = r#"
-                    SELECT id, expiration, meta
-                    FROM token
-                    WHERE json_extract(meta, '$.email.username') = ?
-                    AND json_extract(meta, '$.email.domain') = ?
-                    AND json_extract(meta, '$.userId') = ?
-                "#;
-
-                let tokens = diesel::sql_query(sql)
-                    .bind::<Text, _>(&username)
-                    .bind::<Text, _>(&domain)
-                    .bind::<Text, _>(&user_id)
-                    .load::<TokenModel>(conn)
-                    .map_err(|e| {
-                        error!("Error fetching token: {}", e);
-                        diesel::result::Error::RollbackTransaction
-                    })?;
-
-                if tokens.is_empty() {
-                    return Ok((None, false));
-                }
-
-                // Get token with earliest expiration
-                let mut tokens = tokens;
-                tokens.sort_by(|a, b| a.expiration.cmp(&b.expiration));
-
-                let Some(token) = tokens.first() else {
-                    return Ok((None, false));
-                };
-
-                let now = naive_timestamp_to_text(&Utc::now().naive_utc());
-                if token.expiration < now {
-                    return Ok((None, false));
-                }
-
-                let token_meta: UserRelatedMeta<String> =
-                    serde_json::from_str(&token.meta).map_err(|_| {
-                        diesel::result::Error::RollbackTransaction
-                    })?;
-
-                if let Err(e) =
-                    token_meta.check_token(meta.get_token().as_bytes())
-                {
-                    error!("Invalid token: {}", e);
-                    return Ok((None, false));
-                };
-
-                // Delete token
-                let deleted = diesel::delete(token::table.find(token.id))
-                    .execute(conn)
-                    .map_err(|_| diesel::result::Error::RollbackTransaction)?;
-
-                if deleted == 0 {
-                    return Ok((None, false));
-                }
-
-                let token_meta: EmailConfirmationTokenMeta =
-                    serde_json::from_str(&token.meta).map_err(|_| {
-                        diesel::result::Error::RollbackTransaction
-                    })?;
-
-                Ok((Some(token_meta.user_id), true))
-            });
-
-        match result {
-            Ok((Some(user_id), true)) => Ok(FetchResponseKind::Found(user_id)),
-            Ok((None, false)) => Ok(FetchResponseKind::NotFound(Some(
-                "Invalid token".to_string(),
-            ))),
-            Ok(_) => Ok(FetchResponseKind::NotFound(Some(
-                "Invalid operation".to_string(),
-            ))),
-            Err(e) => fetching_err(format!(
-                "Unexpected error detected on fetching token: {}",
                 e
             ))
             .as_error(),

@@ -152,7 +152,6 @@ Requires: **authenticated** (any logged-in user). No admin role needed.
 | Method | Params | Description |
 |---|---|---|
 | `beginners.users.create` | `email`, `firstName?`, `lastName?` | Register a user bound to an external identity provider (requires a Bearer token from that provider) |
-| `beginners.users.checkTokenAndActivateUser` | `token`, `email` | Activate user via email token |
 | `beginners.users.totpStartActivation` | `qrCode?` | Begin TOTP 2FA setup for the authenticated user |
 | `beginners.users.totpFinishActivation` | `token` | Complete TOTP 2FA setup for the authenticated user |
 | `beginners.users.totpDisable` | `token` | Disable TOTP 2FA for the authenticated user; refused with `MYC00044` when the account is covered by `[auth.totp] requiredFor` |
@@ -160,8 +159,8 @@ Requires: **authenticated** (any logged-in user). No admin role needed.
 The `totp*` methods act on the authenticated user; they take no `email`. There is no login
 method: sessions come from the hosted login (see
 [Authentication Flows](./11-authentication-flows.md)). The password methods
-(`checkEmailPasswordValidity`, `startPasswordRedefinition`, `checkTokenAndResetPassword`) and
-`totpCheckToken` were removed in 10.0.0.
+(`checkEmailPasswordValidity`, `startPasswordRedefinition`, `checkTokenAndResetPassword`),
+`totpCheckToken` and `checkTokenAndActivateUser` were removed in 10.0.0.
 
 ---
 

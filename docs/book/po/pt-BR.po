@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Mycelium API Gateway Documentation\n"
-"POT-Creation-Date: 2026-11-29T19:41:23-03:00\n"
+"POT-Creation-Date: 2026-11-29T20:17:40-03:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -993,12 +993,12 @@ msgstr "Campo"
 #: src/14-json-rpc.md:80 src/14-json-rpc.md:92 src/14-json-rpc.md:106
 #: src/14-json-rpc.md:115 src/14-json-rpc.md:121 src/14-json-rpc.md:127
 #: src/14-json-rpc.md:133 src/14-json-rpc.md:144 src/14-json-rpc.md:152
-#: src/14-json-rpc.md:172 src/14-json-rpc.md:190 src/14-json-rpc.md:200
-#: src/14-json-rpc.md:215 src/14-json-rpc.md:226 src/14-json-rpc.md:236
-#: src/14-json-rpc.md:243 src/14-json-rpc.md:257 src/14-json-rpc.md:264
-#: src/14-json-rpc.md:271 src/14-json-rpc.md:279 src/14-json-rpc.md:291
-#: src/14-json-rpc.md:298 src/14-json-rpc.md:305 src/14-json-rpc.md:312
-#: src/14-json-rpc.md:325 src/14-json-rpc.md:340 src/14-json-rpc.md:350
+#: src/14-json-rpc.md:171 src/14-json-rpc.md:189 src/14-json-rpc.md:199
+#: src/14-json-rpc.md:214 src/14-json-rpc.md:225 src/14-json-rpc.md:235
+#: src/14-json-rpc.md:242 src/14-json-rpc.md:256 src/14-json-rpc.md:263
+#: src/14-json-rpc.md:270 src/14-json-rpc.md:278 src/14-json-rpc.md:290
+#: src/14-json-rpc.md:297 src/14-json-rpc.md:304 src/14-json-rpc.md:311
+#: src/14-json-rpc.md:324 src/14-json-rpc.md:339 src/14-json-rpc.md:349
 #: src/20-encryption-inventory.md:34 src/08-release-process.md:196
 msgid "Description"
 msgstr "Descrição"
@@ -1019,7 +1019,7 @@ msgstr "`versionWithNamespace`"
 msgid "API version and KV path prefix (e.g. `v1/kv`)"
 msgstr "Versão da API e prefixo do caminho KV (ex.: `v1/kv`)"
 
-#: src/04-configuration.md:63 src/14-json-rpc.md:157 src/14-json-rpc.md:158
+#: src/04-configuration.md:63 src/14-json-rpc.md:156 src/14-json-rpc.md:157
 msgid "`token`"
 msgstr "`token`"
 
@@ -3424,7 +3424,7 @@ msgstr "Habilitando o 2FA (jornada do usuário)"
 msgid "**Step 1 — Start activation:**"
 msgstr "**Passo 1 — Inicie a ativação:**"
 
-#: src/11-authentication-flows.md:90 src/11-authentication-flows.md:263
+#: src/11-authentication-flows.md:90 src/11-authentication-flows.md:266
 msgid "Response:"
 msgstr "Resposta:"
 
@@ -3736,17 +3736,28 @@ msgstr ""
 
 #: src/11-authentication-flows.md:226
 msgid ""
+"Email-confirmation activation: REST `POST /_adm/beginners/users/validate-"
+"activation-token` and RPC `beginners.users.checkTokenAndActivateUser`. Users "
+"are created active by the hosted login or with an external identity provider."
+msgstr ""
+"Ativação por confirmação de e-mail: REST `POST /_adm/beginners/users/"
+"validate-activation-token` e RPC "
+"`beginners.users.checkTokenAndActivateUser`. Os usuários são criados ativos "
+"pelo login hospedado ou com um provedor de identidade externo."
+
+#: src/11-authentication-flows.md:229
+msgid ""
 "TOTP check of the old temporary password token: REST `/totp/check-token` and "
 "RPC `beginners.users.totpCheckToken`."
 msgstr ""
 "Verificação TOTP do antigo token temporário de senha: REST `/totp/check-"
 "token` e RPC `beginners.users.totpCheckToken`."
 
-#: src/11-authentication-flows.md:228
+#: src/11-authentication-flows.md:231
 msgid "The `email` parameter of the RPC `beginners.users.totp*` methods."
 msgstr "O parâmetro `email` dos métodos RPC `beginners.users.totp*`."
 
-#: src/11-authentication-flows.md:229
+#: src/11-authentication-flows.md:232
 msgid ""
 "The `password` field of `beginners.users.create`, which now requires a "
 "Bearer token from an external identity provider."
@@ -3754,7 +3765,7 @@ msgstr ""
 "O campo `password` de `beginners.users.create`, que agora exige um token "
 "Bearer de um provedor de identidade externo."
 
-#: src/11-authentication-flows.md:231
+#: src/11-authentication-flows.md:234
 msgid ""
 "The CLI command `myc-cli accounts create-seed-account` (replaced by the "
 "[staff bootstrap](./15-account-types.md#first-staff-account))."
@@ -3762,7 +3773,7 @@ msgstr ""
 "O comando de CLI `myc-cli accounts create-seed-account` (substituído pelo "
 "[bootstrap de staff](./15-account-types.md#first-staff-account))."
 
-#: src/11-authentication-flows.md:233
+#: src/11-authentication-flows.md:236
 msgid ""
 "The staff bootstrap no longer returns a session token (`200 {}`); sign in "
 "through the hosted login afterwards."
@@ -3770,11 +3781,11 @@ msgstr ""
 "O bootstrap de staff não retorna mais um token de sessão (`200 {}`); depois "
 "dele, entre pelo login hospedado."
 
-#: src/11-authentication-flows.md:238
+#: src/11-authentication-flows.md:241
 msgid "Connection strings (service tokens)"
 msgstr "Strings de conexão (tokens de serviço)"
 
-#: src/11-authentication-flows.md:240
+#: src/11-authentication-flows.md:243
 msgid ""
 "A connection string is a long-lived API token tied to a specific account, "
 "tenant, and role. Use them for:"
@@ -3782,7 +3793,7 @@ msgstr ""
 "Uma connection string é um token de API de longa duração vinculado a uma "
 "conta, tenant e papel específicos. Use-as para:"
 
-#: src/11-authentication-flows.md:243
+#: src/11-authentication-flows.md:246
 msgid ""
 "**Machine-to-machine calls** — scripts, cron jobs, or services that don't "
 "have a user session."
@@ -3790,7 +3801,7 @@ msgstr ""
 "**Chamadas de máquina a máquina** — scripts, cron jobs ou serviços que não "
 "têm uma sessão de usuário."
 
-#: src/11-authentication-flows.md:244
+#: src/11-authentication-flows.md:247
 msgid ""
 "**Telegram Mini Apps** — the gateway issues a connection string when a user "
 "logs in via Telegram (see [Alternative Identity Providers](./10-alternative-"
@@ -3800,17 +3811,17 @@ msgstr ""
 "usuário faz login via Telegram (veja [Provedores de Identidade Alternativos]"
 "(./10-alternative-idps.md))."
 
-#: src/11-authentication-flows.md:246
+#: src/11-authentication-flows.md:249
 msgid "**Long-running sessions** — when the standard JWT expiry is too short."
 msgstr ""
 "**Sessões de longa duração** — quando o prazo padrão de expiração do JWT é "
 "muito curto."
 
-#: src/11-authentication-flows.md:248
+#: src/11-authentication-flows.md:251
 msgid "Creating a connection string"
 msgstr "Criando uma string de conexão"
 
-#: src/11-authentication-flows.md:250
+#: src/11-authentication-flows.md:253
 msgid ""
 "```http\n"
 "POST /_adm/beginners/tokens\n"
@@ -3826,31 +3837,31 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/11-authentication-flows.md:266 src/10-alternative-idps.md:283
+#: src/11-authentication-flows.md:269 src/10-alternative-idps.md:283
 msgid "\"connectionString\""
 msgstr ""
 
-#: src/11-authentication-flows.md:266
+#: src/11-authentication-flows.md:269
 msgid "\"acc=<uuid>;tid=<uuid>;r=manager;edt=2027-01-01T00:00:00Z;sig=<hmac>\""
 msgstr ""
 
-#: src/11-authentication-flows.md:267 src/10-alternative-idps.md:284
+#: src/11-authentication-flows.md:270 src/10-alternative-idps.md:284
 msgid "\"expiresAt\""
 msgstr ""
 
-#: src/11-authentication-flows.md:267
+#: src/11-authentication-flows.md:270
 msgid "\"2027-01-01T00:00:00Z\""
 msgstr ""
 
-#: src/11-authentication-flows.md:271
+#: src/11-authentication-flows.md:274
 msgid "Listing your connection strings"
 msgstr "Listando suas strings de conexão"
 
-#: src/11-authentication-flows.md:278
+#: src/11-authentication-flows.md:281
 msgid "Using a connection string"
 msgstr "Usando uma string de conexão"
 
-#: src/11-authentication-flows.md:280
+#: src/11-authentication-flows.md:283
 msgid ""
 "Instead of `Authorization: Bearer`, send the connection string in its own "
 "header:"
@@ -3858,7 +3869,7 @@ msgstr ""
 "Em vez de `Authorization: Bearer`, envie a connection string em seu próprio "
 "cabeçalho:"
 
-#: src/11-authentication-flows.md:286
+#: src/11-authentication-flows.md:289
 msgid ""
 "The gateway checks `x-mycelium-connection-string` first. If absent, it falls "
 "back to `Authorization: Bearer`. Do not mix them — a connection string sent "
@@ -3868,11 +3879,11 @@ msgstr ""
 "recorre a `Authorization: Bearer`. Não os misture — uma connection string "
 "enviada como `Authorization: Bearer` falhará na validação JWT."
 
-#: src/11-authentication-flows.md:292
+#: src/11-authentication-flows.md:295
 msgid "OAuth2 / external providers"
 msgstr "OAuth2 / provedores externos"
 
-#: src/11-authentication-flows.md:294
+#: src/11-authentication-flows.md:297
 msgid ""
 "If you configure external OAuth2 providers (Google, Microsoft, Auth0), users "
 "authenticate directly with the provider and present the provider's JWT to "
@@ -3884,7 +3895,7 @@ msgstr ""
 "provedor ao Mycelium. O Mycelium valida a assinatura do token usando o "
 "endpoint JWKS do provedor."
 
-#: src/11-authentication-flows.md:298
+#: src/11-authentication-flows.md:301
 msgid ""
 "See [Configuration → External Authentication](./04-configuration.md#external-"
 "oauth2-providers) for setup instructions."
@@ -3892,15 +3903,15 @@ msgstr ""
 "Veja [Configuração → Autenticação Externa](./04-configuration.md#external-"
 "oauth2-providers) para instruções de configuração."
 
-#: src/11-authentication-flows.md:303
+#: src/11-authentication-flows.md:306
 msgid "Fetching your own profile"
 msgstr "Buscando seu próprio perfil"
 
-#: src/11-authentication-flows.md:305
+#: src/11-authentication-flows.md:308
 msgid "Any authenticated user can fetch their full profile:"
 msgstr "Qualquer usuário autenticado pode buscar seu perfil completo:"
 
-#: src/11-authentication-flows.md:312
+#: src/11-authentication-flows.md:315
 msgid ""
 "This is the same profile that Mycelium injects as `x-mycelium-profile` into "
 "downstream requests. Useful for debugging or displaying account/tenant "
@@ -5973,7 +5984,7 @@ msgstr "Variável"
 
 #: src/27-downstream-profile-signature.md:140 src/28-identity-linking.md:92
 #: src/29-federated-grants.md:42 src/29-federated-grants.md:246
-#: src/17-error-codes.md:41 src/17-error-codes.md:50 src/14-json-rpc.md:375
+#: src/17-error-codes.md:41 src/17-error-codes.md:50 src/14-json-rpc.md:374
 #: src/22-hmac-key-rotation.md:122
 msgid "Meaning"
 msgstr "Significado"
@@ -6798,13 +6809,13 @@ msgstr ""
 #: src/29-federated-grants.md:237 src/14-json-rpc.md:64 src/14-json-rpc.md:80
 #: src/14-json-rpc.md:92 src/14-json-rpc.md:106 src/14-json-rpc.md:115
 #: src/14-json-rpc.md:121 src/14-json-rpc.md:127 src/14-json-rpc.md:133
-#: src/14-json-rpc.md:144 src/14-json-rpc.md:152 src/14-json-rpc.md:172
-#: src/14-json-rpc.md:190 src/14-json-rpc.md:200 src/14-json-rpc.md:215
-#: src/14-json-rpc.md:226 src/14-json-rpc.md:236 src/14-json-rpc.md:243
-#: src/14-json-rpc.md:257 src/14-json-rpc.md:264 src/14-json-rpc.md:271
-#: src/14-json-rpc.md:279 src/14-json-rpc.md:291 src/14-json-rpc.md:298
-#: src/14-json-rpc.md:305 src/14-json-rpc.md:312 src/14-json-rpc.md:325
-#: src/14-json-rpc.md:340 src/14-json-rpc.md:350 src/19-sdk.md:89
+#: src/14-json-rpc.md:144 src/14-json-rpc.md:152 src/14-json-rpc.md:171
+#: src/14-json-rpc.md:189 src/14-json-rpc.md:199 src/14-json-rpc.md:214
+#: src/14-json-rpc.md:225 src/14-json-rpc.md:235 src/14-json-rpc.md:242
+#: src/14-json-rpc.md:256 src/14-json-rpc.md:263 src/14-json-rpc.md:270
+#: src/14-json-rpc.md:278 src/14-json-rpc.md:290 src/14-json-rpc.md:297
+#: src/14-json-rpc.md:304 src/14-json-rpc.md:311 src/14-json-rpc.md:324
+#: src/14-json-rpc.md:339 src/14-json-rpc.md:349 src/19-sdk.md:89
 msgid "Method"
 msgstr "Método"
 
@@ -9369,13 +9380,13 @@ msgstr "Via JSON-RPC"
 
 #: src/16-webhooks.md:56 src/17-error-codes.md:76 src/17-error-codes.md:91
 #: src/14-json-rpc.md:24 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50 src/14-json-rpc.md:364
+#: src/14-json-rpc.md:50 src/14-json-rpc.md:363
 msgid "\"jsonrpc\""
 msgstr ""
 
 #: src/16-webhooks.md:56 src/17-error-codes.md:76 src/17-error-codes.md:91
 #: src/14-json-rpc.md:24 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50 src/14-json-rpc.md:364
+#: src/14-json-rpc.md:50 src/14-json-rpc.md:363
 msgid "\"2.0\""
 msgstr ""
 
@@ -9417,7 +9428,7 @@ msgstr ""
 
 #: src/16-webhooks.md:63 src/17-error-codes.md:83 src/17-error-codes.md:94
 #: src/14-json-rpc.md:27 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50 src/14-json-rpc.md:369
+#: src/14-json-rpc.md:50 src/14-json-rpc.md:368
 msgid "\"id\""
 msgstr ""
 
@@ -9512,7 +9523,7 @@ msgstr "Método JSON-RPC"
 msgid "REST path"
 msgstr "Caminho REST"
 
-#: src/16-webhooks.md:100 src/14-json-rpc.md:202
+#: src/16-webhooks.md:100 src/14-json-rpc.md:201
 msgid "`systemManager.webhooks.create`"
 msgstr ""
 
@@ -9524,7 +9535,7 @@ msgstr ""
 msgid "Register a new webhook"
 msgstr "Registrar um novo webhook"
 
-#: src/16-webhooks.md:101 src/14-json-rpc.md:203
+#: src/16-webhooks.md:101 src/14-json-rpc.md:202
 msgid "`systemManager.webhooks.list`"
 msgstr ""
 
@@ -9532,11 +9543,11 @@ msgstr ""
 msgid "`GET /_adm/system-manager/webhooks`"
 msgstr ""
 
-#: src/16-webhooks.md:101 src/14-json-rpc.md:203
+#: src/16-webhooks.md:101 src/14-json-rpc.md:202
 msgid "List registered webhooks"
 msgstr "Listar webhooks registrados"
 
-#: src/16-webhooks.md:102 src/14-json-rpc.md:204
+#: src/16-webhooks.md:102 src/14-json-rpc.md:203
 msgid "`systemManager.webhooks.update`"
 msgstr ""
 
@@ -9548,7 +9559,7 @@ msgstr ""
 msgid "Update URL, trigger, or active status"
 msgstr "Atualizar URL, gatilho ou status ativo"
 
-#: src/16-webhooks.md:103 src/14-json-rpc.md:205
+#: src/16-webhooks.md:103 src/14-json-rpc.md:204
 msgid "`systemManager.webhooks.delete`"
 msgstr ""
 
@@ -9666,7 +9677,7 @@ msgstr ""
 "Quando um caso de uso retorna um erro de domínio com um código, o Mycelium "
 "inclui esse código no corpo da resposta HTTP:"
 
-#: src/17-error-codes.md:16 src/17-error-codes.md:80 src/14-json-rpc.md:367
+#: src/17-error-codes.md:16 src/17-error-codes.md:80 src/14-json-rpc.md:366
 msgid "\"message\""
 msgstr "\"message\""
 
@@ -9674,7 +9685,7 @@ msgstr "\"message\""
 msgid "\"Account not found.\""
 msgstr "\"Conta não encontrada.\""
 
-#: src/17-error-codes.md:17 src/17-error-codes.md:79 src/14-json-rpc.md:366
+#: src/17-error-codes.md:17 src/17-error-codes.md:79 src/14-json-rpc.md:365
 msgid "\"code\""
 msgstr "\"code\""
 
@@ -9737,7 +9748,7 @@ msgstr ""
 "Profile Downstream](./27-downstream-profile-signature.md)):"
 
 #: src/17-error-codes.md:41 src/17-error-codes.md:50 src/17-error-codes.md:57
-#: src/14-json-rpc.md:375 src/22-hmac-key-rotation.md:122
+#: src/14-json-rpc.md:374 src/22-hmac-key-rotation.md:122
 msgid "Code"
 msgstr "Código"
 
@@ -9865,7 +9876,7 @@ msgstr ""
 "`systemManager.errorCodes.*` ou pelas rotas REST equivalentes. Requer o "
 "papel **system-manager**."
 
-#: src/17-error-codes.md:72 src/14-json-rpc.md:192
+#: src/17-error-codes.md:72 src/14-json-rpc.md:191
 msgid "Create a custom error code"
 msgstr "Criar um código de erro personalizado"
 
@@ -9886,7 +9897,7 @@ msgid ""
 "\"The account has made more requests than allowed in the current window.\""
 msgstr "\"A conta fez mais requisições do que o permitido na janela atual.\""
 
-#: src/17-error-codes.md:87 src/14-json-rpc.md:193
+#: src/17-error-codes.md:87 src/14-json-rpc.md:192
 msgid "List all error codes"
 msgstr "Listar todos os códigos de erro"
 
@@ -9961,7 +9972,7 @@ msgstr ""
 msgid "Error code API reference"
 msgstr "Referência da API de códigos de erro"
 
-#: src/17-error-codes.md:126 src/14-json-rpc.md:192
+#: src/17-error-codes.md:126 src/14-json-rpc.md:191
 msgid "`systemManager.errorCodes.create`"
 msgstr "`systemManager.errorCodes.create`"
 
@@ -9969,7 +9980,7 @@ msgstr "`systemManager.errorCodes.create`"
 msgid "Register a new error code"
 msgstr "Registrar um novo código de erro"
 
-#: src/17-error-codes.md:127 src/14-json-rpc.md:193
+#: src/17-error-codes.md:127 src/14-json-rpc.md:192
 msgid "`systemManager.errorCodes.list`"
 msgstr "`systemManager.errorCodes.list`"
 
@@ -9977,7 +9988,7 @@ msgstr "`systemManager.errorCodes.list`"
 msgid "List all error codes (native + custom)"
 msgstr "Listar todos os códigos de erro (nativos + personalizados)"
 
-#: src/17-error-codes.md:128 src/14-json-rpc.md:194
+#: src/17-error-codes.md:128 src/14-json-rpc.md:193
 msgid "`systemManager.errorCodes.get`"
 msgstr "`systemManager.errorCodes.get`"
 
@@ -9985,7 +9996,7 @@ msgstr "`systemManager.errorCodes.get`"
 msgid "Get a single error code by code string"
 msgstr "Obter um único código de erro pela string do código"
 
-#: src/17-error-codes.md:129 src/14-json-rpc.md:195
+#: src/17-error-codes.md:129 src/14-json-rpc.md:194
 msgid "`systemManager.errorCodes.updateMessageAndDetails`"
 msgstr "`systemManager.errorCodes.updateMessageAndDetails`"
 
@@ -9993,7 +10004,7 @@ msgstr "`systemManager.errorCodes.updateMessageAndDetails`"
 msgid "Update an existing code's message and details"
 msgstr "Atualizar a mensagem e detalhes de um código existente"
 
-#: src/17-error-codes.md:130 src/14-json-rpc.md:196
+#: src/17-error-codes.md:130 src/14-json-rpc.md:195
 msgid "`systemManager.errorCodes.delete`"
 msgstr "`systemManager.errorCodes.delete`"
 
@@ -10484,8 +10495,8 @@ msgstr ""
 "Requer: **autenticado** (qualquer usuário conectado). Nenhum papel de "
 "administrador necessário."
 
-#: src/14-json-rpc.md:104 src/14-json-rpc.md:213 src/14-json-rpc.md:255
-#: src/14-json-rpc.md:289
+#: src/14-json-rpc.md:104 src/14-json-rpc.md:212 src/14-json-rpc.md:254
+#: src/14-json-rpc.md:288
 msgid "**Accounts**"
 msgstr "**Contas**"
 
@@ -10545,7 +10556,7 @@ msgstr ""
 msgid "Get public metadata for a tenant"
 msgstr "Obter metadados públicos de um tenant"
 
-#: src/14-json-rpc.md:125 src/14-json-rpc.md:224 src/14-json-rpc.md:262
+#: src/14-json-rpc.md:125 src/14-json-rpc.md:223 src/14-json-rpc.md:261
 msgid "**Guests**"
 msgstr "**Convidados**"
 
@@ -10614,7 +10625,7 @@ msgstr ""
 msgid "Delete a token"
 msgstr "Excluir um token"
 
-#: src/14-json-rpc.md:142 src/14-json-rpc.md:296
+#: src/14-json-rpc.md:142 src/14-json-rpc.md:295
 msgid "**Metadata**"
 msgstr "**Metadados**"
 
@@ -10667,42 +10678,30 @@ msgstr ""
 "token Bearer desse provedor)"
 
 #: src/14-json-rpc.md:155
-msgid "`beginners.users.checkTokenAndActivateUser`"
-msgstr ""
-
-#: src/14-json-rpc.md:155
-msgid "`token`, `email`"
-msgstr ""
-
-#: src/14-json-rpc.md:155
-msgid "Activate user via email token"
-msgstr "Ativar usuário via token de e-mail"
-
-#: src/14-json-rpc.md:156
 msgid "`beginners.users.totpStartActivation`"
 msgstr ""
 
-#: src/14-json-rpc.md:156
+#: src/14-json-rpc.md:155
 msgid "`qrCode?`"
 msgstr ""
 
-#: src/14-json-rpc.md:156
+#: src/14-json-rpc.md:155
 msgid "Begin TOTP 2FA setup for the authenticated user"
 msgstr "Inicia a configuração do TOTP 2FA para o usuário autenticado"
 
-#: src/14-json-rpc.md:157
+#: src/14-json-rpc.md:156
 msgid "`beginners.users.totpFinishActivation`"
 msgstr ""
 
-#: src/14-json-rpc.md:157
+#: src/14-json-rpc.md:156
 msgid "Complete TOTP 2FA setup for the authenticated user"
 msgstr "Conclui a configuração do TOTP 2FA para o usuário autenticado"
 
-#: src/14-json-rpc.md:158
+#: src/14-json-rpc.md:157
 msgid "`beginners.users.totpDisable`"
 msgstr ""
 
-#: src/14-json-rpc.md:158
+#: src/14-json-rpc.md:157
 msgid ""
 "Disable TOTP 2FA for the authenticated user; refused with `MYC00044` when "
 "the account is covered by `[auth.totp] requiredFor`"
@@ -10710,539 +10709,541 @@ msgstr ""
 "Desativa o TOTP 2FA do usuário autenticado; recusado com `MYC00044` quando a "
 "conta é coberta por `[auth.totp] requiredFor`"
 
-#: src/14-json-rpc.md:160
+#: src/14-json-rpc.md:159
 msgid ""
 "The `totp*` methods act on the authenticated user; they take no `email`. "
 "There is no login method: sessions come from the hosted login (see "
 "[Authentication Flows](./11-authentication-flows.md)). The password methods "
 "(`checkEmailPasswordValidity`, `startPasswordRedefinition`, "
-"`checkTokenAndResetPassword`) and `totpCheckToken` were removed in 10.0.0."
+"`checkTokenAndResetPassword`), `totpCheckToken` and "
+"`checkTokenAndActivateUser` were removed in 10.0.0."
 msgstr ""
 "Os métodos `totp*` agem sobre o usuário autenticado; eles não recebem "
 "`email`. Não há método de login: as sessões vêm do login hospedado (veja "
 "[Fluxos de Autenticação](./11-authentication-flows.md)). Os métodos de senha "
 "(`checkEmailPasswordValidity`, `startPasswordRedefinition`, "
-"`checkTokenAndResetPassword`) e `totpCheckToken` foram removidos na 10.0.0."
+"`checkTokenAndResetPassword`), `totpCheckToken` e "
+"`checkTokenAndActivateUser` foram removidos na 10.0.0."
 
-#: src/14-json-rpc.md:168
+#: src/14-json-rpc.md:167
 msgid "`guestManager` — Guest role management"
 msgstr ""
 
-#: src/14-json-rpc.md:170
+#: src/14-json-rpc.md:169
 msgid "Requires: **guests-manager** role."
 msgstr "Requer: papel de **guests-manager**."
 
-#: src/14-json-rpc.md:174
+#: src/14-json-rpc.md:173
 msgid "`guestManager.guestRoles.create`"
 msgstr ""
 
-#: src/14-json-rpc.md:174
+#: src/14-json-rpc.md:173
 msgid "Create a guest role"
 msgstr "Criar um papel de convidado"
 
-#: src/14-json-rpc.md:175
+#: src/14-json-rpc.md:174
 msgid "`guestManager.guestRoles.list`"
 msgstr ""
 
-#: src/14-json-rpc.md:175
+#: src/14-json-rpc.md:174
 msgid "List guest roles"
 msgstr "Listar papéis de convidado"
 
-#: src/14-json-rpc.md:176
+#: src/14-json-rpc.md:175
 msgid "`guestManager.guestRoles.delete`"
 msgstr ""
 
-#: src/14-json-rpc.md:176
+#: src/14-json-rpc.md:175
 msgid "Delete a guest role"
 msgstr "Excluir um papel de convidado"
 
-#: src/14-json-rpc.md:177
+#: src/14-json-rpc.md:176
 msgid "`guestManager.guestRoles.updateNameAndDescription`"
 msgstr ""
 
-#: src/14-json-rpc.md:177
+#: src/14-json-rpc.md:176
 msgid "Update role name and description"
 msgstr "Atualizar nome e descrição do papel"
 
-#: src/14-json-rpc.md:178
+#: src/14-json-rpc.md:177
 msgid "`guestManager.guestRoles.updatePermission`"
 msgstr ""
 
-#: src/14-json-rpc.md:178
+#: src/14-json-rpc.md:177
 msgid "Update role permission level"
 msgstr "Atualizar nível de permissão do papel"
 
-#: src/14-json-rpc.md:179
+#: src/14-json-rpc.md:178
 msgid "`guestManager.guestRoles.insertRoleChild`"
 msgstr ""
 
-#: src/14-json-rpc.md:179
+#: src/14-json-rpc.md:178
 msgid "Add a child role to a parent"
 msgstr "Adicionar um papel filho a um pai"
 
-#: src/14-json-rpc.md:180
+#: src/14-json-rpc.md:179
 msgid "`guestManager.guestRoles.removeRoleChild`"
 msgstr ""
 
-#: src/14-json-rpc.md:180
+#: src/14-json-rpc.md:179
 msgid "Remove a child role"
 msgstr "Remover um papel filho"
 
-#: src/14-json-rpc.md:184
+#: src/14-json-rpc.md:183
 msgid "`systemManager` — System-level management"
 msgstr ""
 
-#: src/14-json-rpc.md:186
+#: src/14-json-rpc.md:185
 msgid "Requires: **system-manager** role."
 msgstr "Requer: papel de **system-manager**."
 
-#: src/14-json-rpc.md:188
+#: src/14-json-rpc.md:187
 msgid "**Error codes**"
 msgstr "**Códigos de erro**"
 
-#: src/14-json-rpc.md:194
+#: src/14-json-rpc.md:193
 msgid "Get a specific error code"
 msgstr "Obter um código de erro específico"
 
-#: src/14-json-rpc.md:195
+#: src/14-json-rpc.md:194
 msgid "Update error code message and details"
 msgstr "Atualizar mensagem e detalhes do código de erro"
 
-#: src/14-json-rpc.md:196
+#: src/14-json-rpc.md:195
 msgid "Delete an error code"
 msgstr "Excluir um código de erro"
 
-#: src/14-json-rpc.md:198
+#: src/14-json-rpc.md:197
 msgid "**Webhooks**"
 msgstr "**Webhooks**"
 
-#: src/14-json-rpc.md:202
+#: src/14-json-rpc.md:201
 msgid "Register an outbound webhook"
 msgstr "Registrar um webhook de saída"
 
-#: src/14-json-rpc.md:204
+#: src/14-json-rpc.md:203
 msgid "Update a webhook"
 msgstr "Atualizar um webhook"
 
-#: src/14-json-rpc.md:205
+#: src/14-json-rpc.md:204
 msgid "Delete a webhook"
 msgstr "Excluir um webhook"
 
-#: src/14-json-rpc.md:209
+#: src/14-json-rpc.md:208
 msgid "`subscriptionsManager` — Subscription account management"
 msgstr ""
 
-#: src/14-json-rpc.md:211
+#: src/14-json-rpc.md:210
 msgid "Requires: **subscriptions-manager** role."
 msgstr "Requer: papel de **subscriptions-manager**."
 
-#: src/14-json-rpc.md:217
+#: src/14-json-rpc.md:216
 msgid "`subscriptionsManager.accounts.createSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:217
+#: src/14-json-rpc.md:216
 msgid "Create a subscription account"
 msgstr "Criar uma conta de assinatura"
 
-#: src/14-json-rpc.md:218
+#: src/14-json-rpc.md:217
 msgid "`subscriptionsManager.accounts.createRoleAssociatedAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:218
+#: src/14-json-rpc.md:217
 msgid "Create a role-associated account"
 msgstr "Criar uma conta associada a papel"
 
-#: src/14-json-rpc.md:219
+#: src/14-json-rpc.md:218
 msgid "`subscriptionsManager.accounts.list`"
 msgstr ""
 
-#: src/14-json-rpc.md:219
+#: src/14-json-rpc.md:218
 msgid "List subscription accounts"
 msgstr "Listar contas de assinatura"
 
-#: src/14-json-rpc.md:220
+#: src/14-json-rpc.md:219
 msgid "`subscriptionsManager.accounts.get`"
 msgstr ""
 
-#: src/14-json-rpc.md:220
+#: src/14-json-rpc.md:219
 msgid "Get a specific subscription account"
 msgstr "Obter uma conta de assinatura específica"
 
-#: src/14-json-rpc.md:221
+#: src/14-json-rpc.md:220
 msgid "`subscriptionsManager.accounts.updateNameAndFlags`"
 msgstr ""
 
-#: src/14-json-rpc.md:221
+#: src/14-json-rpc.md:220
 msgid "Update account name and flags"
 msgstr "Atualizar nome e flags da conta"
 
-#: src/14-json-rpc.md:222
+#: src/14-json-rpc.md:221
 msgid "`subscriptionsManager.accounts.propagateSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:222
+#: src/14-json-rpc.md:221
 msgid "Propagate account across tenants"
 msgstr "Propagar conta entre tenants"
 
-#: src/14-json-rpc.md:228
+#: src/14-json-rpc.md:227
 msgid "`subscriptionsManager.guests.listLicensedAccountsOfEmail`"
 msgstr ""
 
-#: src/14-json-rpc.md:228
+#: src/14-json-rpc.md:227
 msgid "List licensed accounts for an email"
 msgstr "Listar contas licenciadas para um e-mail"
 
-#: src/14-json-rpc.md:229
+#: src/14-json-rpc.md:228
 msgid "`subscriptionsManager.guests.guestUserToSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:229
+#: src/14-json-rpc.md:228
 msgid "Invite a user to a subscription account"
 msgstr "Convidar um usuário para uma conta de assinatura"
 
-#: src/14-json-rpc.md:230
+#: src/14-json-rpc.md:229
 msgid "`subscriptionsManager.guests.updateFlagsFromSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:230
+#: src/14-json-rpc.md:229
 msgid "Update guest flags"
 msgstr "Atualizar flags de convidado"
 
-#: src/14-json-rpc.md:231
+#: src/14-json-rpc.md:230
 msgid "`subscriptionsManager.guests.revokeUserGuestToSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:231
+#: src/14-json-rpc.md:230
 msgid "Revoke a guest invitation"
 msgstr "Revogar convite de convidado"
 
-#: src/14-json-rpc.md:232
+#: src/14-json-rpc.md:231
 msgid "`subscriptionsManager.guests.listGuestOnSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:232
+#: src/14-json-rpc.md:231
 msgid "List guests on a subscription account"
 msgstr "Listar convidados em uma conta de assinatura"
 
-#: src/14-json-rpc.md:234
+#: src/14-json-rpc.md:233
 msgid "**Guest roles**"
 msgstr "**Papéis de convidado**"
 
-#: src/14-json-rpc.md:238
+#: src/14-json-rpc.md:237
 msgid "`subscriptionsManager.guestRoles.list`"
 msgstr ""
 
-#: src/14-json-rpc.md:238
+#: src/14-json-rpc.md:237
 msgid "List guest roles for a subscription"
 msgstr "Listar papéis de convidado para uma assinatura"
 
-#: src/14-json-rpc.md:239
+#: src/14-json-rpc.md:238
 msgid "`subscriptionsManager.guestRoles.get`"
 msgstr ""
 
-#: src/14-json-rpc.md:239
+#: src/14-json-rpc.md:238
 msgid "Get a specific guest role"
 msgstr "Obter um papel de convidado específico"
 
-#: src/14-json-rpc.md:241 src/14-json-rpc.md:269
+#: src/14-json-rpc.md:240 src/14-json-rpc.md:268
 msgid "**Tags**"
 msgstr "**Tags**"
 
-#: src/14-json-rpc.md:245
+#: src/14-json-rpc.md:244
 msgid "`subscriptionsManager.tags.create`"
 msgstr ""
 
-#: src/14-json-rpc.md:245
+#: src/14-json-rpc.md:244
 msgid "Create a tag"
 msgstr "Criar uma tag"
 
-#: src/14-json-rpc.md:246
+#: src/14-json-rpc.md:245
 msgid "`subscriptionsManager.tags.update`"
 msgstr ""
 
-#: src/14-json-rpc.md:246
+#: src/14-json-rpc.md:245
 msgid "Update a tag"
 msgstr "Atualizar uma tag"
 
-#: src/14-json-rpc.md:247
+#: src/14-json-rpc.md:246
 msgid "`subscriptionsManager.tags.delete`"
 msgstr ""
 
-#: src/14-json-rpc.md:247
+#: src/14-json-rpc.md:246
 msgid "Delete a tag"
 msgstr "Excluir uma tag"
 
-#: src/14-json-rpc.md:251
+#: src/14-json-rpc.md:250
 msgid "`tenantManager` — Tenant internal management"
 msgstr ""
 
-#: src/14-json-rpc.md:253
+#: src/14-json-rpc.md:252
 msgid "Requires: **tenant-manager** role."
 msgstr "Requer: papel de **tenant-manager**."
 
-#: src/14-json-rpc.md:259
+#: src/14-json-rpc.md:258
 msgid "`tenantManager.accounts.createSubscriptionManagerAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:259
+#: src/14-json-rpc.md:258
 msgid "Create a subscription manager account within the tenant"
 msgstr "Criar uma conta de gerente de assinatura dentro do tenant"
 
-#: src/14-json-rpc.md:260
+#: src/14-json-rpc.md:259
 msgid "`tenantManager.accounts.deleteSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:260
+#: src/14-json-rpc.md:259
 msgid "Delete a subscription account"
 msgstr "Excluir uma conta de assinatura"
 
-#: src/14-json-rpc.md:266
+#: src/14-json-rpc.md:265
 msgid "`tenantManager.guests.guestUserToSubscriptionManagerAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:266
+#: src/14-json-rpc.md:265
 msgid "Invite a user as subscription manager"
 msgstr "Convidar um usuário como gerente de assinatura"
 
-#: src/14-json-rpc.md:267
+#: src/14-json-rpc.md:266
 msgid "`tenantManager.guests.revokeUserGuestToSubscriptionManagerAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:267
+#: src/14-json-rpc.md:266
 msgid "Revoke subscription manager invitation"
 msgstr "Revogar convite de gerente de assinatura"
 
-#: src/14-json-rpc.md:273
+#: src/14-json-rpc.md:272
 msgid "`tenantManager.tags.create`"
 msgstr ""
 
-#: src/14-json-rpc.md:273
+#: src/14-json-rpc.md:272
 msgid "Create a tenant tag"
 msgstr "Criar uma tag de tenant"
 
-#: src/14-json-rpc.md:274
+#: src/14-json-rpc.md:273
 msgid "`tenantManager.tags.update`"
 msgstr ""
 
-#: src/14-json-rpc.md:274
+#: src/14-json-rpc.md:273
 msgid "Update a tenant tag"
 msgstr "Atualizar uma tag de tenant"
 
-#: src/14-json-rpc.md:275
+#: src/14-json-rpc.md:274
 msgid "`tenantManager.tags.delete`"
 msgstr ""
 
-#: src/14-json-rpc.md:275
+#: src/14-json-rpc.md:274
 msgid "Delete a tenant tag"
 msgstr "Excluir uma tag de tenant"
 
-#: src/14-json-rpc.md:277 src/14-json-rpc.md:310
+#: src/14-json-rpc.md:276 src/14-json-rpc.md:309
 msgid "**Tenant**"
 msgstr "**Tenant**"
 
-#: src/14-json-rpc.md:281
+#: src/14-json-rpc.md:280
 msgid "`tenantManager.tenant.get`"
 msgstr ""
 
-#: src/14-json-rpc.md:281
+#: src/14-json-rpc.md:280
 msgid "Get tenant details"
 msgstr "Obter detalhes do tenant"
 
-#: src/14-json-rpc.md:285
+#: src/14-json-rpc.md:284
 msgid "`tenantOwner` — Tenant ownership operations"
 msgstr ""
 
-#: src/14-json-rpc.md:287
+#: src/14-json-rpc.md:286
 msgid "Requires: **tenant-owner** role."
 msgstr "Requer: papel de **tenant-owner**."
 
-#: src/14-json-rpc.md:293
+#: src/14-json-rpc.md:292
 msgid "`tenantOwner.accounts.createManagementAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:293
+#: src/14-json-rpc.md:292
 msgid "Create a management account for the tenant"
 msgstr "Criar uma conta de gerenciamento para o tenant"
 
-#: src/14-json-rpc.md:294
+#: src/14-json-rpc.md:293
 msgid "`tenantOwner.accounts.deleteTenantManagerAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:294
+#: src/14-json-rpc.md:293
 msgid "Delete a tenant manager account"
 msgstr "Excluir uma conta de gerente de tenant"
 
-#: src/14-json-rpc.md:300
+#: src/14-json-rpc.md:299
 msgid "`tenantOwner.meta.create`"
 msgstr ""
 
-#: src/14-json-rpc.md:300
+#: src/14-json-rpc.md:299
 msgid "Create tenant metadata"
 msgstr "Criar metadados de tenant"
 
-#: src/14-json-rpc.md:301
+#: src/14-json-rpc.md:300
 msgid "`tenantOwner.meta.delete`"
 msgstr ""
 
-#: src/14-json-rpc.md:301
+#: src/14-json-rpc.md:300
 msgid "Delete tenant metadata"
 msgstr "Excluir metadados de tenant"
 
-#: src/14-json-rpc.md:303
+#: src/14-json-rpc.md:302
 msgid "**Ownership**"
 msgstr "**Propriedade**"
 
-#: src/14-json-rpc.md:307
+#: src/14-json-rpc.md:306
 msgid "`tenantOwner.owner.guest`"
 msgstr ""
 
-#: src/14-json-rpc.md:307
+#: src/14-json-rpc.md:306
 msgid "Add a co-owner to the tenant"
 msgstr "Adicionar um coproprietário ao tenant"
 
-#: src/14-json-rpc.md:308
+#: src/14-json-rpc.md:307
 msgid "`tenantOwner.owner.revoke`"
 msgstr ""
 
-#: src/14-json-rpc.md:308
+#: src/14-json-rpc.md:307
 msgid "Remove a co-owner from the tenant"
 msgstr "Remover um coproprietário do tenant"
 
-#: src/14-json-rpc.md:314
+#: src/14-json-rpc.md:313
 msgid "`tenantOwner.tenant.updateNameAndDescription`"
 msgstr ""
 
-#: src/14-json-rpc.md:314
+#: src/14-json-rpc.md:313
 msgid "Update tenant name and description"
 msgstr "Atualizar nome e descrição do tenant"
 
-#: src/14-json-rpc.md:315
+#: src/14-json-rpc.md:314
 msgid "`tenantOwner.tenant.updateArchivingStatus`"
 msgstr ""
 
-#: src/14-json-rpc.md:315
+#: src/14-json-rpc.md:314
 msgid "Archive or unarchive the tenant"
 msgstr "Arquivar ou desarquivar o tenant"
 
-#: src/14-json-rpc.md:316
+#: src/14-json-rpc.md:315
 msgid "`tenantOwner.tenant.updateTrashingStatus`"
 msgstr ""
 
-#: src/14-json-rpc.md:316
+#: src/14-json-rpc.md:315
 msgid "Trash or restore the tenant"
 msgstr "Mover para lixeira ou restaurar o tenant"
 
-#: src/14-json-rpc.md:317
+#: src/14-json-rpc.md:316
 msgid "`tenantOwner.tenant.updateVerifyingStatus`"
 msgstr ""
 
-#: src/14-json-rpc.md:317
+#: src/14-json-rpc.md:316
 msgid "Mark the tenant as verified or unverified"
 msgstr "Marcar o tenant como verificado ou não verificado"
 
-#: src/14-json-rpc.md:321
+#: src/14-json-rpc.md:320
 msgid "`userManager` — User account lifecycle (platform admins)"
 msgstr ""
 
-#: src/14-json-rpc.md:323
+#: src/14-json-rpc.md:322
 msgid "Requires: **users-manager** role."
 msgstr "Requer: papel de **users-manager**."
 
-#: src/14-json-rpc.md:327
+#: src/14-json-rpc.md:326
 msgid "`userManager.account.approve`"
 msgstr ""
 
-#: src/14-json-rpc.md:327
+#: src/14-json-rpc.md:326
 msgid "Approve a user account registration"
 msgstr "Aprovar o registro de uma conta de usuário"
 
-#: src/14-json-rpc.md:328
+#: src/14-json-rpc.md:327
 msgid "`userManager.account.disapprove`"
 msgstr ""
 
-#: src/14-json-rpc.md:328
+#: src/14-json-rpc.md:327
 msgid "Disapprove a user account registration"
 msgstr "Reprovar o registro de uma conta de usuário"
 
-#: src/14-json-rpc.md:329
+#: src/14-json-rpc.md:328
 msgid "`userManager.account.activate`"
 msgstr ""
 
-#: src/14-json-rpc.md:329
+#: src/14-json-rpc.md:328
 msgid "Re-activate a suspended user account"
 msgstr "Reativar uma conta de usuário suspensa"
 
-#: src/14-json-rpc.md:330
+#: src/14-json-rpc.md:329
 msgid "`userManager.account.deactivate`"
 msgstr ""
 
-#: src/14-json-rpc.md:330
+#: src/14-json-rpc.md:329
 msgid "Suspend a user account"
 msgstr "Suspender uma conta de usuário"
 
-#: src/14-json-rpc.md:331
+#: src/14-json-rpc.md:330
 msgid "`userManager.account.archive`"
 msgstr ""
 
-#: src/14-json-rpc.md:331
+#: src/14-json-rpc.md:330
 msgid "Archive a user account"
 msgstr "Arquivar uma conta de usuário"
 
-#: src/14-json-rpc.md:332
+#: src/14-json-rpc.md:331
 msgid "`userManager.account.unarchive`"
 msgstr ""
 
-#: src/14-json-rpc.md:332
+#: src/14-json-rpc.md:331
 msgid "Restore an archived user account"
 msgstr "Restaurar uma conta de usuário arquivada"
 
-#: src/14-json-rpc.md:336
+#: src/14-json-rpc.md:335
 msgid "`service` — Service discovery"
 msgstr ""
 
-#: src/14-json-rpc.md:338
+#: src/14-json-rpc.md:337
 msgid "Requires: authenticated."
 msgstr "Requer: autenticado."
 
-#: src/14-json-rpc.md:342
+#: src/14-json-rpc.md:341
 msgid "`service.listDiscoverableServices`"
 msgstr ""
 
-#: src/14-json-rpc.md:342
+#: src/14-json-rpc.md:341
 msgid "List all services marked as discoverable for AI agent use"
 msgstr ""
 "Listar todos os serviços marcados como descobríveis para uso por agentes de "
 "IA"
 
-#: src/14-json-rpc.md:346
+#: src/14-json-rpc.md:345
 msgid "`staff` — Privilege escalation and user recovery"
 msgstr "`staff` — Escalonamento de privilégios e recuperação de usuários"
 
-#: src/14-json-rpc.md:348
+#: src/14-json-rpc.md:347
 msgid "Requires: **staff** role."
 msgstr "Requer: papel de **staff**."
 
-#: src/14-json-rpc.md:352
+#: src/14-json-rpc.md:351
 msgid "`staff.accounts.upgradePrivileges`"
 msgstr ""
 
-#: src/14-json-rpc.md:352
+#: src/14-json-rpc.md:351
 msgid "Upgrade an account to staff privileges"
 msgstr "Elevar uma conta a privilégios de staff"
 
-#: src/14-json-rpc.md:353
+#: src/14-json-rpc.md:352
 msgid "`staff.accounts.downgradePrivileges`"
 msgstr ""
 
-#: src/14-json-rpc.md:353
+#: src/14-json-rpc.md:352
 msgid "Downgrade a staff account to standard privileges"
 msgstr "Rebaixar uma conta de staff para privilégios padrão"
 
-#: src/14-json-rpc.md:354
+#: src/14-json-rpc.md:353
 msgid "`staff.users.resetTotp`"
 msgstr ""
 
-#: src/14-json-rpc.md:354
+#: src/14-json-rpc.md:353
 msgid ""
 "Reset another user's TOTP (`{ \"email\": \"...\" }`); the user enrolls again "
 "at the next login. Audited and notified by email"
@@ -11250,67 +11251,67 @@ msgstr ""
 "Redefine o TOTP de outro usuário (`{ \"email\": \"...\" }`); o usuário se "
 "cadastra de novo no próximo login. Auditado e avisado por e-mail"
 
-#: src/14-json-rpc.md:358
+#: src/14-json-rpc.md:357
 msgid "Error responses"
 msgstr "Respostas de erro"
 
-#: src/14-json-rpc.md:360
+#: src/14-json-rpc.md:359
 msgid "JSON-RPC errors follow the standard format:"
 msgstr "Os erros JSON-RPC seguem o formato padrão:"
 
-#: src/14-json-rpc.md:365
+#: src/14-json-rpc.md:364
 msgid "\"error\""
 msgstr ""
 
-#: src/14-json-rpc.md:367
+#: src/14-json-rpc.md:366
 msgid "\"Invalid request\""
 msgstr ""
 
-#: src/14-json-rpc.md:373
+#: src/14-json-rpc.md:372
 msgid "Standard error codes:"
 msgstr "Códigos de erro padrão:"
 
-#: src/14-json-rpc.md:377
+#: src/14-json-rpc.md:376
 msgid "`-32700`"
 msgstr ""
 
-#: src/14-json-rpc.md:377
+#: src/14-json-rpc.md:376
 msgid "Parse error — invalid JSON"
 msgstr "Erro de análise — JSON inválido"
 
-#: src/14-json-rpc.md:378
+#: src/14-json-rpc.md:377
 msgid "`-32600`"
 msgstr ""
 
-#: src/14-json-rpc.md:378
+#: src/14-json-rpc.md:377
 msgid "Invalid request — not a valid JSON-RPC 2.0 object"
 msgstr "Requisição inválida — não é um objeto JSON-RPC 2.0 válido"
 
-#: src/14-json-rpc.md:379
+#: src/14-json-rpc.md:378
 msgid "`-32601`"
 msgstr ""
 
-#: src/14-json-rpc.md:379
+#: src/14-json-rpc.md:378
 msgid "Method not found"
 msgstr "Método não encontrado"
 
-#: src/14-json-rpc.md:380
+#: src/14-json-rpc.md:379
 msgid "`-32602`"
 msgstr ""
 
-#: src/14-json-rpc.md:380
+#: src/14-json-rpc.md:379
 msgid "Invalid params"
 msgstr "Parâmetros inválidos"
 
-#: src/14-json-rpc.md:381
+#: src/14-json-rpc.md:380
 msgid "`-32603`"
 msgstr ""
 
-#: src/14-json-rpc.md:381
+#: src/14-json-rpc.md:380
 msgid "Internal error"
 msgstr "Erro interno"
 
-#: src/14-json-rpc.md:383
+#: src/14-json-rpc.md:382
 msgid ""
 "Authentication failures return HTTP 401 before the JSON-RPC layer is "
 "reached. Authorization failures (wrong role) return a JSON-RPC error with "
@@ -12059,226 +12060,214 @@ msgstr "Provedores de Identidade Alternativos"
 msgid "Argon2id — verification only, no decryption"
 msgstr ""
 
-#: src/20-encryption-inventory.md:52
-msgid "Email confirmation token"
-msgstr ""
-
-#: src/20-encryption-inventory.md:52
-msgid "`UserRelatedMeta.token` (logical)"
-msgstr ""
-
-#: src/20-encryption-inventory.md:52
-msgid "Argon2 one-way hash"
-msgstr ""
-
-#: src/20-encryption-inventory.md:56
+#: src/20-encryption-inventory.md:55
 #, fuzzy
 msgid "Ciphertext format versions"
 msgstr "A versão resumida"
 
-#: src/20-encryption-inventory.md:58
+#: src/20-encryption-inventory.md:57
 #, fuzzy
 msgid "Version"
 msgstr "Tipo de Versão"
 
-#: src/20-encryption-inventory.md:58 src/08-release-process.md:28
+#: src/20-encryption-inventory.md:57 src/08-release-process.md:28
 msgid "Format"
 msgstr ""
 
-#: src/20-encryption-inventory.md:58
+#: src/20-encryption-inventory.md:57
 #, fuzzy
 msgid "When written"
 msgstr "Quando injetado"
 
-#: src/20-encryption-inventory.md:58
+#: src/20-encryption-inventory.md:57
 msgid "How detected"
 msgstr ""
 
-#: src/20-encryption-inventory.md:60
+#: src/20-encryption-inventory.md:59
 msgid "v1 (legacy)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:60
+#: src/20-encryption-inventory.md:59
 msgid "`base64(nonce₁₂ ‖ ciphertext ‖ tag₁₆)`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:60
+#: src/20-encryption-inventory.md:59
 msgid "Before Phase 1"
 msgstr ""
 
-#: src/20-encryption-inventory.md:60
+#: src/20-encryption-inventory.md:59
 msgid "No prefix"
 msgstr ""
 
-#: src/20-encryption-inventory.md:61
+#: src/20-encryption-inventory.md:60
 msgid "v2 (envelope)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:61
+#: src/20-encryption-inventory.md:60
 msgid "`v2:base64(nonce₁₂ ‖ ciphertext ‖ tag₁₆)`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:61
+#: src/20-encryption-inventory.md:60
 msgid "After Phase 1"
 msgstr ""
 
-#: src/20-encryption-inventory.md:61
+#: src/20-encryption-inventory.md:60
 msgid "Starts with `v2:`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:63
+#: src/20-encryption-inventory.md:62
 msgid ""
 "Decrypt functions detect the prefix automatically and route to the correct "
 "decryption path, so v1 and v2 data can coexist in the same deployment "
 "without downtime."
 msgstr ""
 
-#: src/20-encryption-inventory.md:69
+#: src/20-encryption-inventory.md:68
 msgid "AAD (Authenticated Additional Data)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:71
+#: src/20-encryption-inventory.md:70
 msgid ""
 "AAD prevents ciphertexts from being transplanted between tenants or between "
 "fields. The AAD scheme is:"
 msgstr ""
 
-#: src/20-encryption-inventory.md:78
+#: src/20-encryption-inventory.md:77
 #, fuzzy
 msgid "Field constant"
 msgstr "Constantes de cabeçalho"
 
-#: src/20-encryption-inventory.md:78
+#: src/20-encryption-inventory.md:77
 msgid "Bytes"
 msgstr ""
 
-#: src/20-encryption-inventory.md:80
+#: src/20-encryption-inventory.md:79
 msgid "`AAD_FIELD_TOTP_SECRET`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:80
+#: src/20-encryption-inventory.md:79
 #, fuzzy
 msgid "`b\"totp_secret\"`"
 msgstr "`tokenSecret`"
 
-#: src/20-encryption-inventory.md:81
+#: src/20-encryption-inventory.md:80
 msgid "`AAD_FIELD_TELEGRAM_BOT_TOKEN`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:81
+#: src/20-encryption-inventory.md:80
 msgid "`b\"telegram_bot_token\"`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:82
+#: src/20-encryption-inventory.md:81
 msgid "`AAD_FIELD_TELEGRAM_WEBHOOK_SECRET`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:82
+#: src/20-encryption-inventory.md:81
 msgid "`b\"telegram_webhook_secret\"`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:83
+#: src/20-encryption-inventory.md:82
 msgid "`AAD_FIELD_HTTP_SECRET`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:83
+#: src/20-encryption-inventory.md:82
 msgid "`b\"http_secret\"`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:85
+#: src/20-encryption-inventory.md:84
 msgid ""
 "DEK wrap/unwrap uses only `tenant_id.as_bytes()` as AAD (no field suffix)."
 msgstr ""
 
-#: src/20-encryption-inventory.md:89
+#: src/20-encryption-inventory.md:88
 msgid "`token_secret` is multi-purpose — rotation has side-effects"
 msgstr ""
 
-#: src/20-encryption-inventory.md:91
+#: src/20-encryption-inventory.md:90
 msgid ""
 "The `token_secret` configured in `AccountLifeCycle` is **not only** the KEK "
 "source. Its bytes are also consumed directly by non-envelope code paths:"
 msgstr ""
 
-#: src/20-encryption-inventory.md:94
+#: src/20-encryption-inventory.md:93
 msgid "Consumer"
 msgstr ""
 
-#: src/20-encryption-inventory.md:94
+#: src/20-encryption-inventory.md:93
 msgid "Role"
 msgstr ""
 
-#: src/20-encryption-inventory.md:94
+#: src/20-encryption-inventory.md:93
 msgid "Rotation impact"
 msgstr ""
 
-#: src/20-encryption-inventory.md:96
+#: src/20-encryption-inventory.md:95
 msgid "`AccountLifeCycle::derive_kek_bytes`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:96
+#: src/20-encryption-inventory.md:95
 msgid "KEK for wrap/unwrap of all DEKs"
 msgstr ""
 
-#: src/20-encryption-inventory.md:96
+#: src/20-encryption-inventory.md:95
 msgid "Re-wrap DEKs via `myc-cli rotate-kek` (TODO)."
 msgstr ""
 
-#: src/20-encryption-inventory.md:97
+#: src/20-encryption-inventory.md:96
 msgid "`encrypt_string::build_aes_key` (v1 legacy path)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:97
+#: src/20-encryption-inventory.md:96
 msgid "KEK for ciphertexts written before Phase 1"
 msgstr ""
 
-#: src/20-encryption-inventory.md:97
+#: src/20-encryption-inventory.md:96
 msgid ""
 "Stays readable only while `token_secret` is unchanged; migrate to v2 before "
 "rotating."
 msgstr ""
 
-#: src/20-encryption-inventory.md:98
+#: src/20-encryption-inventory.md:97
 msgid "`HttpSecret::decrypt_me` (v1 branch)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:98 src/20-encryption-inventory.md:99
+#: src/20-encryption-inventory.md:97 src/20-encryption-inventory.md:98
 msgid "Indirect — routes through the legacy path"
 msgstr ""
 
-#: src/20-encryption-inventory.md:98 src/20-encryption-inventory.md:99
+#: src/20-encryption-inventory.md:97 src/20-encryption-inventory.md:98
 msgid "Same as above."
 msgstr ""
 
-#: src/20-encryption-inventory.md:99
+#: src/20-encryption-inventory.md:98
 msgid "`Totp::decrypt_me` (v1 branch)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:100
+#: src/20-encryption-inventory.md:99
 msgid "`UserAccountScope::sign_token`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:100
+#: src/20-encryption-inventory.md:99
 msgid ""
 "Independent — consumes `hmacSecrets[hmacPrimaryVersion]`, no longer routes "
 "through `token_secret`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:100
+#: src/20-encryption-inventory.md:99
 msgid ""
 "Decoupled from KEK rotation. Rotate via the separate versioned procedure "
 "documented in [HMAC Key Rotation](./22-hmac-key-rotation.md)."
 msgstr ""
 
-#: src/20-encryption-inventory.md:102
+#: src/20-encryption-inventory.md:101
 msgid "Rotate `token_secret` only after:"
 msgstr ""
 
-#: src/20-encryption-inventory.md:104
+#: src/20-encryption-inventory.md:103
 msgid "`migrate-dek --dry-run` reports zero `v1` fields remaining, **and**"
 msgstr ""
 
-#: src/20-encryption-inventory.md:105
+#: src/20-encryption-inventory.md:104
 msgid ""
 "A `rotate-kek` pass (see the Envelope Encryption Migration Guide) has re-"
 "wrapped every tenant's DEK under the new KEK. HMAC-protected connection "
@@ -12287,7 +12276,7 @@ msgid ""
 "rotation.md))."
 msgstr ""
 
-#: src/20-encryption-inventory.md:113
+#: src/20-encryption-inventory.md:112
 msgid ""
 "See [Envelope Encryption Migration Guide](./21-envelope-encryption-"
 "migration.md) for step-by-step operator instructions on KEK rotation. See "
@@ -14446,6 +14435,9 @@ msgstr ""
 "ciclo é o fluxo de identidade/perfil de uma requisição; use-os para comparar "
 "a primeira requisição (geralmente mais `resolved`) vs. requisições "
 "posteriores (geralmente mais `from_cache`)."
+
+#~ msgid "Activate user via email token"
+#~ msgstr "Ativar usuário via token de e-mail"
 
 #~ msgid ""
 #~ "Mycelium ships with built-in email + magic-link login. No passwords "

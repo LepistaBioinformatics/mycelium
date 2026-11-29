@@ -177,13 +177,6 @@ pub struct CreateDefaultUserParams {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct CheckTokenAndActivateUserParams {
-    pub token: String,
-    pub email: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct TotpStartActivationParams {
     #[schemars(description = "If true, return QR code URL")]
     pub qr_code: Option<bool>,

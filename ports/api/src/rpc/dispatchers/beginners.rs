@@ -5,15 +5,15 @@ use super::super::{
     },
     method_names,
     params::{
-        AcceptInvitationParams, CheckTokenAndActivateUserParams,
-        CreateAccountMetaParams, CreateConnectionStringParams,
-        CreateDefaultAccountParams, CreateDefaultUserParams,
-        CreateNotificationConnectionStringParams, DeleteAccountMetaParams,
-        DeleteConnectionStringParams, DeleteMyAccountParams,
-        FetchMyProfileParams, FetchTenantPublicInfoParams,
-        RevokeConnectionStringParams, TotpDisableParams,
-        TotpFinishActivationParams, TotpStartActivationParams,
-        UpdateAccountMetaParams, UpdateOwnAccountNameParams,
+        AcceptInvitationParams, CreateAccountMetaParams,
+        CreateConnectionStringParams, CreateDefaultAccountParams,
+        CreateDefaultUserParams, CreateNotificationConnectionStringParams,
+        DeleteAccountMetaParams, DeleteConnectionStringParams,
+        DeleteMyAccountParams, FetchMyProfileParams,
+        FetchTenantPublicInfoParams, RevokeConnectionStringParams,
+        TotpDisableParams, TotpFinishActivationParams,
+        TotpStartActivationParams, UpdateAccountMetaParams,
+        UpdateOwnAccountNameParams,
     },
     response_kind::{
         create_response_kind_to_result, delete_response_kind_to_result,
@@ -37,7 +37,6 @@ use actix_web::{web, HttpRequest};
 use myc_core::{
     domain::dtos::{
         account::AccountMetaKey,
-        email::Email,
         guest_role::Permission,
         profile::{LicensedResources, TenantsOwnership},
         security_group::PermissionedRole,
@@ -57,8 +56,8 @@ use myc_core::{
             list_notification_issuance_options, revoke_connection_string,
         },
         user::{
-            check_token_and_activate_user, create_default_user, totp_disable,
-            totp_finish_activation, totp_start_activation,
+            create_default_user, totp_disable, totp_finish_activation,
+            totp_start_activation,
         },
     },
 };
@@ -492,27 +491,6 @@ pub async fn dispatch_beginners(
                 serde_json::json!({"message": "User created successfully"}),
             )
             .map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
-        }
-        method_names::BEGINNERS_USERS_CHECK_TOKEN_AND_ACTIVATE_USER => {
-            let p: CheckTokenAndActivateUserParams =
-                serde_json::from_value(params.ok_or_else(params_required)?)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
-            let result = check_token_and_activate_user(
-                p.token,
-                email,
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-            )
-            .await
-            .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(result).map_err(|e| JsonRpcError {
                 code: types::codes::INTERNAL_ERROR,
                 message: e.to_string(),
                 data: None,

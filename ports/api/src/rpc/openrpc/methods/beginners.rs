@@ -32,8 +32,6 @@ pub fn methods() -> Vec<serde_json::Value> {
         schema::param_schema_value::<params::DeleteConnectionStringParams>();
     let create_default_user_schema =
         schema::param_schema_value::<params::CreateDefaultUserParams>();
-    let check_token_and_activate_user_schema =
-        schema::param_schema_value::<params::CheckTokenAndActivateUserParams>();
     let totp_start_activation_schema =
         schema::param_schema_value::<params::TotpStartActivationParams>();
     let totp_finish_activation_schema =
@@ -215,15 +213,6 @@ pub fn methods() -> Vec<serde_json::Value> {
             "params": [{ "name": "params", "required": true, "schema": create_default_user_schema }],
             "result": { "name": "result", "description": "Success message", "schema": { "type": "object" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32600, "message": "Invalid request" }, { "code": -32401, "message": "Forbidden" }]
-        }),
-        serde_json::json!({
-            "name": method_names::BEGINNERS_USERS_CHECK_TOKEN_AND_ACTIVATE_USER,
-            "summary": "Check token and activate user",
-            "description": "Validates activation token and activates the user.",
-            "tags": [{ "name": "beginners" }, { "name": "users" }],
-            "params": [{ "name": "params", "required": true, "schema": check_token_and_activate_user_schema }],
-            "result": { "name": "result", "description": "Activated user (User)", "schema": { "type": "object" } },
-            "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
             "name": method_names::BEGINNERS_USERS_TOTP_START_ACTIVATION,

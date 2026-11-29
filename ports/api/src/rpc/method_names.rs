@@ -55,8 +55,6 @@ pub const BEGINNERS_TOKENS_LIST_NOTIFICATION_SERVICES: &str =
     "beginners.tokens.listNotificationServices";
 pub const BEGINNERS_TOKENS_REVOKE: &str = "beginners.tokens.revoke";
 pub const BEGINNERS_USERS: &str = "beginners.users.create";
-pub const BEGINNERS_USERS_CHECK_TOKEN_AND_ACTIVATE_USER: &str =
-    "beginners.users.checkTokenAndActivateUser";
 pub const BEGINNERS_USERS_TOTP_START_ACTIVATION: &str =
     "beginners.users.totpStartActivation";
 pub const BEGINNERS_USERS_TOTP_FINISH_ACTIVATION: &str =

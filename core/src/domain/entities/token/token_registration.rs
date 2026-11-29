@@ -1,6 +1,5 @@
 use crate::domain::dtos::token::{
-    EmailConfirmationTokenMeta, EmailOwnershipTokenMeta, Token,
-    UserAccountConnectionString,
+    EmailOwnershipTokenMeta, Token, UserAccountConnectionString,
 };
 
 use async_trait::async_trait;
@@ -15,12 +14,6 @@ use shaku::Interface;
 #[cfg_attr(test, automock)]
 #[async_trait]
 pub trait TokenRegistration: Interface + Send + Sync {
-    async fn create_email_confirmation_token(
-        &self,
-        meta: EmailConfirmationTokenMeta,
-        expires: DateTime<Local>,
-    ) -> Result<CreateResponseKind<Token>, MappedErrors>;
-
     async fn create_connection_string(
         &self,
         meta: UserAccountConnectionString,

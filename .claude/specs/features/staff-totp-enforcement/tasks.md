@@ -681,3 +681,21 @@ Gateway `feat/staff-totp-enforcement` → PR into `develop`, one commit per phas
 
 Webapp `feat/hosted-login-only` → PR into `develop` (T24), merged before the gateway release.
 Monorepo pointer PR after both merge.
+
+---
+
+## Follow-ups (2026-11-29)
+
+Cleanups approved after T26, one local commit each.
+
+| # | Change | Status |
+|---|---|---|
+| C1 | Remove email-confirmation activation (`check_token_and_activate_user`, REST `validate-activation-token`, RPC `beginners.users.checkTokenAndActivateUser`, `EmailConfirmationTokenMeta`, `UserRelatedMeta`, `activation-code` templates) | In progress |
+| C2 | Remove temporary JWT support (`encode_jwt` `is_temporary`, `tmpExpiresIn`) | Pending |
+| C3 | Register the staff bootstrap endpoints in the OpenAPI | Pending |
+
+Note (C1): users left with `is_active = false` by an unfinished email confirmation can still
+sign in through the hosted login, but `beginners.accounts.create` refuses them (`MYC00018`, inactive
+`Provider::Internal` user) and nothing can activate them any more. Needs a product decision
+(one-off SQL activation, or activate on proven email ownership in
+`ensure_principal_user_by_email`).

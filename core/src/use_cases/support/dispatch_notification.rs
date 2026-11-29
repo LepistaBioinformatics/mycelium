@@ -502,9 +502,9 @@ mod tests {
         let result = dispatch_notification(
             vec![
                 (DEFAULT_TENANT_ID_KEY, tenant_id.to_string()),
-                ("verification_code", "123456".to_string()),
+                ("code", "123456".to_string()),
             ],
-            "email/activation-code",
+            "email/hosted-login-code",
             config,
             email,
             None,
@@ -530,8 +530,8 @@ mod tests {
         let tenant_repo = MockTenantFetching::not_found();
 
         let result = dispatch_notification(
-            vec![("verification_code", "123456".to_string())],
-            "email/activation-code",
+            vec![("code", "123456".to_string())],
+            "email/hosted-login-code",
             config,
             email,
             None,
@@ -560,9 +560,9 @@ mod tests {
         let result = dispatch_notification(
             vec![
                 (DEFAULT_TENANT_ID_KEY, tenant_id.to_string()),
-                ("verification_code", "123456".to_string()),
+                ("code", "123456".to_string()),
             ],
-            "email/activation-code",
+            "email/hosted-login-code",
             config,
             email,
             None,
@@ -596,9 +596,9 @@ mod tests {
         let result = dispatch_notification(
             vec![
                 (DEFAULT_TENANT_ID_KEY, tenant_id.to_string()),
-                ("verification_code", "123456".to_string()),
+                ("code", "123456".to_string()),
             ],
-            "email/activation-code",
+            "email/hosted-login-code",
             config,
             email,
             None,
@@ -632,9 +632,9 @@ mod tests {
         let result = dispatch_notification(
             vec![
                 (DEFAULT_TENANT_ID_KEY, tenant_id.to_string()),
-                ("verification_code", "123456".to_string()),
+                ("code", "123456".to_string()),
             ],
-            "email/activation-code",
+            "email/hosted-login-code",
             config,
             email,
             None,
@@ -665,9 +665,9 @@ mod tests {
         let result = dispatch_notification(
             vec![
                 (DEFAULT_TENANT_ID_KEY, tenant_id.to_string()),
-                ("verification_code", "123456".to_string()),
+                ("code", "123456".to_string()),
             ],
-            "email/activation-code",
+            "email/hosted-login-code",
             config,
             email,
             None,
@@ -693,8 +693,8 @@ mod tests {
         let tenant_repo = MockTenantFetching::not_found();
 
         let result = dispatch_notification(
-            vec![("verification_code", "123456".to_string())],
-            "email/activation-code",
+            vec![("code", "123456".to_string())],
+            "email/hosted-login-code",
             config,
             email,
             None,
@@ -718,8 +718,8 @@ mod tests {
         let tenant_repo = MockTenantFetching::not_found();
 
         let result = dispatch_notification(
-            vec![("verification_code", "123456".to_string())],
-            "email/activation-code",
+            vec![("code", "123456".to_string())],
+            "email/hosted-login-code",
             config,
             email,
             Some(cc_email),
@@ -746,8 +746,8 @@ mod tests {
         let tenant_repo = MockTenantFetching::not_found();
 
         let result = dispatch_notification(
-            vec![("verification_code", "123456".to_string())],
-            "email/activation-code",
+            vec![("code", "123456".to_string())],
+            "email/hosted-login-code",
             config,
             email,
             None,
@@ -775,7 +775,7 @@ mod tests {
 
         let result = dispatch_notification(
             vec![(DEFAULT_TENANT_ID_KEY, tenant_id.to_string())],
-            "email/activation-code",
+            "email/hosted-login-code",
             config,
             email,
             None,
@@ -808,9 +808,9 @@ mod tests {
         let result = dispatch_notification(
             vec![
                 (DEFAULT_TENANT_ID_KEY, tenant_id.to_string()),
-                ("verification_code", "123456".to_string()),
+                ("code", "123456".to_string()),
             ],
-            "email/activation-code",
+            "email/hosted-login-code",
             config,
             email,
             None,

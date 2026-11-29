@@ -40,8 +40,8 @@ Contains the core domain models, data transfer objects (DTOs), entities, and uti
   - **`tenant/`**: Tenant-related DTOs including `Tenant`, `TenantMetaKey`, and `TenantStatus`
   - **`token/`**: Token-related DTOs organized in sub-modules:
     - **`connection_string/`**: Connection string DTOs including `ConnectionStringBeans`, `PublicConnectionStringInfo`, and `UserAccountConnectionString`
-    - **`meta/`**: Token metadata DTOs including `AccountRelatedMeta` and `UserRelatedMeta`
-    - **`token/`**: Token DTOs including `EmailConfirmationToken` and `EmailOwnershipToken`
+    - **`meta/`**: Token metadata DTOs (`AccountRelatedMeta`)
+    - **`token/`**: Token DTOs including `EmailOwnershipToken`
     - `Token` and `MultiTypeMeta`: Main token DTOs
   - **`user.rs`**: User DTOs
   - **`webhook/`**: Webhook-related DTOs including `WebHook`, `WebHookTrigger`, and webhook response DTOs

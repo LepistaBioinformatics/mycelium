@@ -19,9 +19,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "PascalCase")]
 pub enum MultiTypeMeta {
-    /// This is the email confirmation token
-    EmailConfirmation(EmailConfirmationTokenMeta),
-
     /// This is the user account token
     UserAccountConnectionString(UserAccountConnectionString),
 
@@ -59,30 +56,5 @@ impl Token {
             expiration,
             meta,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::domain::dtos::email::Email;
-
-    use uuid::Uuid;
-
-    #[test]
-    fn test_get_encrypted_token_new() {
-        let token = "123456".to_string();
-        let mut confirmation_token = EmailConfirmationTokenMeta::new(
-            Uuid::new_v4(),
-            Email {
-                username: "test".to_string(),
-                domain: "test.com".to_string(),
-            },
-            token.to_owned(),
-        );
-
-        let encryption_res = confirmation_token.encrypted_token();
-
-        assert!(encryption_res.is_ok());
     }
 }

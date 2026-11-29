@@ -10,8 +10,8 @@ use myc_core::domain::{
     dtos::{
         native_error_codes::NativeErrorCodes,
         token::{
-            EmailConfirmationTokenMeta, EmailOwnershipTokenMeta, MultiTypeMeta,
-            Token, UserAccountConnectionString,
+            EmailOwnershipTokenMeta, MultiTypeMeta, Token,
+            UserAccountConnectionString,
         },
     },
     entities::TokenRegistration,
@@ -32,32 +32,6 @@ pub struct TokenRegistrationSqlDbRepository {
 
 #[async_trait]
 impl TokenRegistration for TokenRegistrationSqlDbRepository {
-    #[tracing::instrument(name = "create_email_confirmation_token", skip_all)]
-    async fn create_email_confirmation_token(
-        &self,
-        meta: EmailConfirmationTokenMeta,
-        expires: DateTime<Local>,
-    ) -> Result<CreateResponseKind<Token>, MappedErrors> {
-        let mut meta_clone = meta.clone();
-        if let Err(err) = meta_clone.encrypted_token() {
-            return creation_err(format!(
-                "Unexpected error detected on token processing: {}",
-                err
-            ))
-            .as_error();
-        }
-
-        let token = self.insert(meta_clone, expires)?;
-        let meta: EmailConfirmationTokenMeta =
-            serde_json::from_str(&token.meta).unwrap();
-
-        Ok(CreateResponseKind::Created(Token::new(
-            Some(token.id),
-            self.expiration_to_local(&token.expiration),
-            MultiTypeMeta::EmailConfirmation(meta),
-        )))
-    }
-
     #[tracing::instrument(name = "create_connection_string", skip_all)]
     async fn create_connection_string(
         &self,
@@ -165,80 +139,6 @@ mod tests {
         },
         entities::TokenInvalidation,
     };
-    use uuid::Uuid;
-
-    fn email_confirmation_meta(
-        user_id: Uuid,
-        email: &Email,
-        raw_token: &str,
-    ) -> EmailConfirmationTokenMeta {
-        serde_json::from_value(serde_json::json!({
-            "userId": user_id,
-            "email": { "username": email.username, "domain": email.domain },
-            "token": raw_token,
-        }))
-        .unwrap()
-    }
-
-    #[tokio::test]
-    async fn email_confirmation_token_round_trips_through_sqlite(
-    ) -> Result<(), MappedErrors> {
-        let db = setup_temp_db();
-        let registration = TokenRegistrationSqlDbRepository {
-            db_config: db.provider.clone(),
-        };
-        let invalidation = TokenInvalidationSqlDbRepository {
-            db_config: db.provider.clone(),
-        };
-
-        let user_id = Uuid::new_v4();
-        let email = Email::from_string("owner@acme.test".into())?;
-        let raw_token = "raw-confirmation-token";
-        let meta = email_confirmation_meta(user_id, &email, raw_token);
-
-        registration
-            .create_email_confirmation_token(
-                meta.clone(),
-                Local::now() + Duration::hours(1),
-            )
-            .await?;
-
-        // Wrong token must not match
-        let wrong_lookup =
-            email_confirmation_meta(user_id, &email, "wrong-token-value");
-        let not_found = invalidation
-            .get_and_invalidate_email_confirmation_token(wrong_lookup)
-            .await?;
-        assert!(matches!(
-            not_found,
-            mycelium_base::entities::FetchResponseKind::NotFound(_)
-        ));
-
-        // Correct token invalidates and returns the user id
-        let lookup = email_confirmation_meta(user_id, &email, raw_token);
-        let found = invalidation
-            .get_and_invalidate_email_confirmation_token(lookup.clone())
-            .await?;
-        match found {
-            mycelium_base::entities::FetchResponseKind::Found(id) => {
-                assert_eq!(id, user_id)
-            }
-            mycelium_base::entities::FetchResponseKind::NotFound(_) => {
-                panic!("expected the token to be found and invalidated")
-            }
-        }
-
-        // Token is single-use: the same lookup must now fail
-        let consumed = invalidation
-            .get_and_invalidate_email_confirmation_token(lookup)
-            .await?;
-        assert!(matches!(
-            consumed,
-            mycelium_base::entities::FetchResponseKind::NotFound(_)
-        ));
-
-        Ok(())
-    }
 
     async fn create_code(
         registration: &TokenRegistrationSqlDbRepository,
