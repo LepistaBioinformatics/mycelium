@@ -39,7 +39,7 @@ default empty) and `[api] trustedProxyHeader` (`x-forwarded-for` default | `forw
 `parse_forwarded_for` to `client_context/parse_forwarded_for.rs` (router imports it).
 **Depends on**: None — **Requirement**: NDL-01, NDL-02
 **Done when**: unit tests for: empty list → peer; untrusted peer with spoofed XFF → peer; trusted
-peer → right-most untrusted hop; all trusted → left-most; `Forwarded` preferred over XFF;
+peer → right-most untrusted hop; all trusted → left-most; `trustedProxyHeader = "forwarded"` reads only `Forwarded`;
 malformed hop → last valid; IPv6; invalid CIDR → config error; trusted peer forwarding an
 attacker-supplied `Forwarded` header with `trustedProxyHeader = "x-forwarded-for"` → the XFF hop
 wins (the other header is never read). Gate: full.
@@ -66,6 +66,7 @@ key rejected. Gate: quick.
 **Tests**: unit — **Gate**: quick
 
 ### L4: Ports
+**Status**: Done (c3a51c68)
 **What**: `core/src/domain/entities/login_tracking/` traits `KnownDeviceFetching`,
 `KnownDeviceRegistration`, `LoginEventRegistration`, `LoginEventFetching`,
 `LoginLocationResolving` (automock).

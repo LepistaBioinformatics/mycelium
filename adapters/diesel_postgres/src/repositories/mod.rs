@@ -18,6 +18,7 @@ mod guest_user;
 mod hosted_login;
 mod instance_settings;
 mod licensed_resources;
+mod login_tracking;
 mod message;
 mod notification_dispatch;
 mod optional_written_by_parser;
@@ -46,6 +47,7 @@ use guest_user::*;
 use hosted_login::*;
 use instance_settings::*;
 use licensed_resources::*;
+use login_tracking::*;
 pub use message::*;
 use optional_written_by_parser::*;
 use profile::*;
@@ -114,10 +116,14 @@ module! {
             InstanceSettingsFetchingSqlDbRepository,
             InstanceSettingsRegistrationSqlDbRepository,
             InstanceSettingsUpdatingSqlDbRepository,
+            KnownDeviceFetchingSqlDbRepository,
+            KnownDeviceRegistrationSqlDbRepository,
             ProfileFetchingSqlDbRepository,
             LicensedResourcesFetchingSqlDbRepository,
             LocalMessageReadSqlDbRepository,
             LocalMessageWriteSqlDbRepository,
+            LoginEventFetchingSqlDbRepository,
+            LoginEventRegistrationSqlDbRepository,
             NotificationDispatchRegistrationSqlDbRepository,
             ResourceAuditLogFetchingSqlDbRepository,
             ResourceAuditLogRegistrationSqlDbRepository,

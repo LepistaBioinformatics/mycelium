@@ -19,8 +19,12 @@ pub trait KnownDeviceFetching: Interface + Send + Sync {
         device_id_digest: &DeviceIdDigest,
     ) -> Result<Option<KnownDevice>, MappedErrors>;
 
-    /// The user's device seen with this fingerprint on this channel
-    /// (logins without a device cookie)
+    /// The user's device without a cookie digest seen with this fingerprint
+    /// on this channel (logins without a device cookie), the most recently
+    /// seen one when several match
+    ///
+    /// Devices with a digest never match: a login that drops the cookie must
+    /// not pass for the cookie-bearing device of the same browser family.
     async fn find_by_fingerprint(
         &self,
         user_id: Uuid,

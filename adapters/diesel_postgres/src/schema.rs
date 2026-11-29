@@ -453,6 +453,36 @@ diesel::table! {
     }
 }
 
+diesel::table! {
+    known_device (id) {
+        id -> Uuid,
+        user_id -> Uuid,
+        device_id_digest -> Nullable<Text>,
+        fingerprint -> Text,
+        channel -> Text,
+        first_seen_at -> Timestamptz,
+        last_seen_at -> Timestamptz,
+        last_country_code -> Nullable<Text>,
+    }
+}
+
+diesel::table! {
+    login_event (id) {
+        id -> Uuid,
+        user_id -> Uuid,
+        device_id_digest -> Nullable<Text>,
+        fingerprint -> Text,
+        ip -> Nullable<Text>,
+        user_agent -> Nullable<Text>,
+        channel -> Text,
+        country_code -> Nullable<Text>,
+        city -> Nullable<Text>,
+        is_new_device -> Bool,
+        alert_sent -> Bool,
+        created_at -> Timestamptz,
+    }
+}
+
 diesel::joinable!(account -> tenant (tenant_id));
 diesel::joinable!(account_tag -> account (account_id));
 diesel::joinable!(federation_assertion_cache -> federation_identity_link (link_id));

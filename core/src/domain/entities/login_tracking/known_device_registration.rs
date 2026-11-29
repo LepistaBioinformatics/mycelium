@@ -13,7 +13,7 @@ pub trait KnownDeviceRegistration: Interface + Send + Sync {
     /// Insert the device, or refresh the existing one
     ///
     /// The existing row is the user's row with the same device cookie
-    /// digest or, without a digest, with the same fingerprint and channel.
+    /// digest or, without a digest, the row `find_by_fingerprint` returns.
     /// A refresh keeps its `id` and `first_seen_at` and takes the
     /// fingerprint, `last_seen_at` and `last_country_code` of `device`.
     async fn upsert(
