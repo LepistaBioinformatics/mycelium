@@ -341,6 +341,8 @@ outcome `SecondFactorRequired`; `HostedLoginCodeCheck::SecondFactorRequired`; he
 
 ### T16: Session repo trait + Postgres implementation
 
+**Status**: Done (98aa7820)
+
 **What**: `HostedLoginSessionInvalidation::check_code_and_issue_authorization_code(.., second_factor, second_factor_expires)`,
 `reserve_second_factor_attempt`, `complete_second_factor`, plus
 `HostedLoginSessionUpdating::set_enrollment_secret_digest`; Postgres impl with `FOR UPDATE`.
@@ -359,9 +361,9 @@ outcome `SecondFactorRequired`; `HostedLoginCodeCheck::SecondFactorRequired`; he
 **Depends on**: T16
 **Requirement**: TOTP-03, TOTP-04
 **Done when**:
-- [ ] `tests.rs`: second-factor stage persists; reserve counts and exhausts; complete issues
+- [x] `tests.rs`: second-factor stage persists; reserve counts and exhausts; complete issues
       authorization and clears stage; expiration moved to 600 s then to auth TTL
-- [ ] Gate: full + `--features standalone` build
+- [x] Gate: full + `--features standalone` build
 **Tests**: unit
 **Gate**: full
 
