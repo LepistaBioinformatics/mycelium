@@ -9,6 +9,7 @@ use crate::{
 use async_trait::async_trait;
 use chrono::Local;
 use diesel::prelude::*;
+use diesel::SqliteConnection;
 use myc_core::domain::{
     dtos::{
         email::Email,
@@ -115,5 +116,160 @@ impl UserUpdating for UserUpdatingSqlDbRepository {
             }
             .as_error(),
         }
+    }
+
+    #[tracing::instrument(name = "compare_and_update_mfa", skip_all)]
+    async fn compare_and_update_mfa(
+        &self,
+        user_id: Uuid,
+        expected: MultiFactorAuthentication,
+        mfa: MultiFactorAuthentication,
+    ) -> Result<bool, MappedErrors> {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            updating_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        let mfa_text = serde_json::to_string(&mfa).map_err(|e| {
+            updating_err(format!("Failed to serialize MFA: {}", e))
+        })?;
+
+        // IMMEDIATE so the read and the write are one atomic step.
+        conn.immediate_transaction(|conn| {
+            compare_and_set_mfa(conn, &user_id, &expected, mfa_text)
+        })
+        .or_else(|e| {
+            updating_err(format!("Failed to update MFA: {}", e)).as_error()
+        })
+    }
+}
+
+/// The stored text is parsed and compared structurally, so a value written
+/// with another key order or formatting still matches.
+fn compare_and_set_mfa(
+    conn: &mut SqliteConnection,
+    user_id: &Uuid,
+    expected: &MultiFactorAuthentication,
+    mfa_text: String,
+) -> Result<bool, diesel::result::Error> {
+    let id = uuid_to_text(user_id);
+
+    let stored: Option<String> = user::table
+        .find(&id)
+        .select(user::mfa)
+        .first(conn)
+        .optional()?
+        .flatten();
+
+    let matches = stored
+        .and_then(|text| {
+            serde_json::from_str::<MultiFactorAuthentication>(&text).ok()
+        })
+        .is_some_and(|stored| stored == *expected);
+
+    if !matches {
+        return Ok(false);
+    }
+
+    diesel::update(user::table.find(&id))
+        .set(user::mfa.eq(Some(mfa_text)))
+        .execute(conn)
+        .map(|rows| rows == 1)
+}
+
+// * ---------------------------------------------------------------------------
+// * TESTS
+// * ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        repositories::user::UserRegistrationSqlDbRepository,
+        test_support::setup_temp_db,
+    };
+    use myc_core::domain::{
+        dtos::user::{Provider, Totp},
+        entities::UserRegistration,
+    };
+    use mycelium_base::entities::GetOrCreateResponseKind;
+
+    fn totp(verified: bool, step: Option<u64>) -> MultiFactorAuthentication {
+        MultiFactorAuthentication {
+            totp: Totp::Enabled {
+                verified,
+                issuer: "Mycelium".to_string(),
+                secret: Some("v2:encrypted".to_string()),
+                last_verified_step: step,
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn compare_and_update_mfa_writes_only_over_the_expected_value(
+    ) -> Result<(), MappedErrors> {
+        let db = setup_temp_db();
+        let registration = UserRegistrationSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+        let updating = UserUpdatingSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+
+        let user = User::new(
+            None,
+            "owner".into(),
+            Email::from_string("owner@acme.test".into())?,
+            None,
+            None,
+            true,
+            Local::now(),
+            None,
+            None,
+            Some(Provider::Internal),
+        );
+        let GetOrCreateResponseKind::Created(created) =
+            registration.get_or_create(user).await?
+        else {
+            panic!("expected the user to be created");
+        };
+        let user_id = created.id.expect("created user must have an id");
+
+        updating.update_mfa(user_id, totp(false, None)).await?;
+
+        // The stored value matches: written
+        assert!(
+            updating
+                .compare_and_update_mfa(
+                    user_id,
+                    totp(false, None),
+                    totp(true, Some(10)),
+                )
+                .await?
+        );
+
+        // A second writer holding the old snapshot loses
+        assert!(
+            !updating
+                .compare_and_update_mfa(
+                    user_id,
+                    totp(false, None),
+                    totp(true, Some(10)),
+                )
+                .await?
+        );
+
+        // The newer snapshot still wins
+        assert!(
+            updating
+                .compare_and_update_mfa(
+                    user_id,
+                    totp(true, Some(10)),
+                    totp(true, Some(11)),
+                )
+                .await?
+        );
+
+        Ok(())
     }
 }

@@ -441,9 +441,16 @@ serde default → no migration; kept by `encrypt_me`/`decrypt_me`/`redact_secret
 `verify_totp_code` returns the matched time step (`Option<u64>`) of the skew window, computed once
 from the clock, and refuses steps `<=` the stored one. Every accepted code persists its step:
 hosted-login challenge and enrollment, REST/RPC finish activation (`mark_totp_verified(user,
-step, ..)`); disable writes `Disabled` anyway. Residual: two parallel requests with the same code
-can both pass before either persists (hosted login is further bounded by the attempt reservation).
-**Where**: `core/src/domain/dtos/user.rs`, `core/src/use_cases/shared/totp/{verify_totp_code,
+step, ..)`); disable writes `Disabled` anyway.
+**Follow-up (review)**: every TOTP success write is conditional —
+`UserUpdating::compare_and_update_mfa(user_id, expected, new) -> bool` (Postgres: `UPDATE … WHERE
+mfa = $expected` with JSONB semantic equality; SQLite: IMMEDIATE transaction, stored text parsed and
+compared structurally). `false` fails closed (hosted login `Rejected`, REST/RPC finish `MYC00023`).
+This prevents a stale write-back restoring an old secret over a concurrent reset/disable, and only
+one of two parallel requests with the same code wins.
+**Where**: `core/src/domain/entities/user/user_updating.rs`, `adapters/diesel_{postgres,sqlite}/
+src/repositories/user/user_updating.rs`, `core/src/domain/dtos/user.rs`,
+`core/src/use_cases/shared/totp/{verify_totp_code,
 mark_totp_verified,provision_pending_totp}.rs`, `hosted_login/check_hosted_login_totp_code.rs`,
 `user/{refuse_invalid_totp_code,totp_finish_activation}.rs`
 **Depends on**: T20
@@ -451,11 +458,15 @@ mark_totp_verified,provision_pending_totp}.rs`, `hosted_login/check_hosted_login
 **Done when**:
 - [x] Unit tests: same code twice ⇒ second rejected; older step ⇒ rejected; newer step ⇒
       accepted; old JSON (no `lastVerifiedStep`) deserializes; challenge persists the step
+- [x] Follow-up: conditional write; unit tests for the `false` path (hosted challenge, hosted
+      enrollment, finish activation) and SQLite compare-and-set
 - [x] Gate: full
 **Tests**: unit
 **Gate**: full
 
 ### T22: Telegram refuses covered accounts
+
+**Status**: Done (ac728d93)
 
 **What**: `login_via_telegram` receives the policy and refuses covered `account_type` with a coded
 error.
@@ -463,8 +474,8 @@ error.
 **Depends on**: T10
 **Requirement**: TOTP-21
 **Done when**:
-- [ ] Unit tests: Staff account + `["manager"]` ⇒ refused; uncovered ⇒ connection string issued
-- [ ] Gate: quick `cargo test -p myc-core telegram`
+- [x] Unit tests: Staff account + `["manager"]` ⇒ refused; uncovered ⇒ connection string issued
+- [x] Gate: quick `cargo test -p myc-core telegram`
 **Tests**: unit
 **Gate**: quick
 

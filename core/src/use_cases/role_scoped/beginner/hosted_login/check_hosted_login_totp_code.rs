@@ -23,7 +23,8 @@ use mycelium_base::utils::errors::{use_case_err, MappedErrors};
 /// user's unverified secret only when it is the one the session showed
 /// (same digest), and marks it verified on success. An accepted code's time
 /// step is persisted in both cases, so the code cannot be replayed in
-/// another session.
+/// another session. The write is conditional on the stored MFA being
+/// unchanged; when it changed meanwhile the code is rejected.
 pub(super) async fn check_hosted_login_totp_code(
     user: &User,
     code: &str,
@@ -83,9 +84,7 @@ async fn check_challenge_code(
         return Ok(false);
     };
 
-    mark_totp_verified(user, step, user_updating_repo).await?;
-
-    Ok(true)
+    mark_totp_verified(user, step, user_updating_repo).await
 }
 
 /// `false` (not an error) when the stored secret is not the one this
@@ -121,9 +120,7 @@ async fn check_enrollment_code(
     };
 
     // Writes back the secret held by `user`: the one just checked
-    mark_totp_verified(user, step, user_updating_repo).await?;
-
-    Ok(true)
+    mark_totp_verified(user, step, user_updating_repo).await
 }
 
 async fn is_secret_shown_by_session(

@@ -13,12 +13,17 @@ use mycelium_base::utils::errors::{use_case_err, MappedErrors};
 /// `step` is the time step of the code just accepted; codes of that step or
 /// older are refused afterwards (replay protection). The secret written back
 /// is the one held by `user`, which must be loaded without redaction.
+///
+/// The write is conditional on the stored MFA still being the one `user`
+/// holds: `false` (nothing written) when it changed meanwhile — a staff
+/// reset, a disable, or another request accepting the same code. Callers
+/// must then fail closed.
 #[tracing::instrument(name = "mark_totp_verified", skip_all)]
 pub async fn mark_totp_verified(
     user: &User,
     step: u64,
     user_updating_repo: Box<&dyn UserUpdating>,
-) -> Result<(), MappedErrors> {
+) -> Result<bool, MappedErrors> {
     let Totp::Enabled { issuer, secret, .. } = user.mfa().totp else {
         return use_case_err(format!(
             "User does not have TOTP enabled: {}",
@@ -41,8 +46,10 @@ pub async fn mark_totp_verified(
     };
 
     user_updating_repo
-        .update_mfa(user_id, MultiFactorAuthentication { totp })
-        .await?;
-
-    Ok(())
+        .compare_and_update_mfa(
+            user_id,
+            user.mfa(),
+            MultiFactorAuthentication { totp },
+        )
+        .await
 }

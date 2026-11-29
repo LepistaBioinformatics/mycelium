@@ -110,4 +110,39 @@ impl UserUpdating for UserUpdatingSqlDbRepository {
             .as_error(),
         }
     }
+
+    #[tracing::instrument(name = "compare_and_update_mfa", skip_all)]
+    async fn compare_and_update_mfa(
+        &self,
+        user_id: Uuid,
+        expected: MultiFactorAuthentication,
+        mfa: MultiFactorAuthentication,
+    ) -> Result<bool, MappedErrors> {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            updating_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        let serialize = |value: &MultiFactorAuthentication| {
+            to_value(value).map_err(|e| {
+                updating_err(format!("Failed to serialize MFA: {}", e))
+            })
+        };
+
+        //
+        // JSONB equality is semantic (key order does not matter), so the
+        // row is written only when its MFA still equals what was read.
+        //
+        diesel::update(
+            user_model::table
+                .find(user_id)
+                .filter(user_model::mfa.eq(Some(serialize(&expected)?))),
+        )
+        .set(user_model::mfa.eq(Some(serialize(&mfa)?)))
+        .execute(conn)
+        .map(|rows| rows == 1)
+        .or_else(|e| {
+            updating_err(format!("Failed to update MFA: {}", e)).as_error()
+        })
+    }
 }

@@ -434,9 +434,26 @@ mod tests {
         }
     }
 
+    /// Expects one conditional write of the accepted step, conditioned on
+    /// the MFA `user` holds; `written` is what the store answers.
+    fn persisting_step_of(user: &User, written: bool) -> MockUserUpdating {
+        let persists_step = persists_step_of(user);
+        let read_mfa = user.mfa();
+        let mut repo = MockUserUpdating::new();
+        repo.expect_update_mfa().times(0);
+        repo.expect_compare_and_update_mfa()
+            .times(1)
+            .withf(move |_, expected, mfa| {
+                *expected == read_mfa && persists_step(mfa)
+            })
+            .returning(move |_, _, _| Ok(written));
+        repo
+    }
+
     fn untouched_mfa() -> MockUserUpdating {
         let mut repo = MockUserUpdating::new();
         repo.expect_update_mfa().times(0);
+        repo.expect_compare_and_update_mfa().times(0);
         repo
     }
 
@@ -471,12 +488,7 @@ mod tests {
     ) -> Result<(), MappedErrors> {
         let (user, secret, _) = user_with_secret(true).await;
         let session = session_in(HostedLoginSecondFactorStage::Challenge, None);
-        let persists_step = persists_step_of(&user);
-        let mut mfa = MockUserUpdating::new();
-        mfa.expect_update_mfa()
-            .times(1)
-            .withf(move |_, mfa| persists_step(mfa))
-            .returning(|_, _| Ok(UpdatingResponseKind::Updated(true)));
+        let mfa = persisting_step_of(&user, true);
 
         let check = verify(
             session.clone(),
@@ -504,12 +516,15 @@ mod tests {
             session_in(HostedLoginSecondFactorStage::Enrollment, Some(digest));
         let mut sequence = Sequence::new();
         let persists_step = persists_step_of(&user);
+        let read_mfa = user.mfa();
         let mut mfa = MockUserUpdating::new();
-        mfa.expect_update_mfa()
+        mfa.expect_compare_and_update_mfa()
             .times(1)
             .in_sequence(&mut sequence)
-            .withf(move |_, mfa| persists_step(mfa))
-            .returning(|_, _| Ok(UpdatingResponseKind::Updated(true)));
+            .withf(move |_, expected, mfa| {
+                *expected == read_mfa && persists_step(mfa)
+            })
+            .returning(|_, _, _| Ok(true));
         let mut invalidation = MockHostedLoginSessionInvalidation::new();
         let reserved = session.clone();
         invalidation
@@ -551,6 +566,49 @@ mod tests {
             &reserving(session, 0),
             user,
             &untouched_mfa(),
+            DEK,
+        )
+        .await?;
+
+        assert!(matches!(check, HostedLoginSecondFactorCheck::Rejected(_)));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn challenge_with_mfa_changed_meanwhile_is_rejected_without_completing(
+    ) -> Result<(), MappedErrors> {
+        let (user, secret, _) = user_with_secret(true).await;
+        let session = session_in(HostedLoginSecondFactorStage::Challenge, None);
+        let mfa = persisting_step_of(&user, false);
+
+        let check = verify(
+            session.clone(),
+            current_code(&secret),
+            &reserving(session, 0),
+            user,
+            &mfa,
+            DEK,
+        )
+        .await?;
+
+        assert!(matches!(check, HostedLoginSecondFactorCheck::Rejected(_)));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn enrollment_with_mfa_changed_meanwhile_is_rejected_without_completing(
+    ) -> Result<(), MappedErrors> {
+        let (user, secret, digest) = user_with_secret(false).await;
+        let session =
+            session_in(HostedLoginSecondFactorStage::Enrollment, Some(digest));
+        let mfa = persisting_step_of(&user, false);
+
+        let check = verify(
+            session.clone(),
+            current_code(&secret),
+            &reserving(session, 0),
+            user,
+            &mfa,
             DEK,
         )
         .await?;

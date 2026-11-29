@@ -153,6 +153,15 @@ mod tests {
         ) -> Result<UpdatingResponseKind<bool>, MappedErrors> {
             unimplemented!()
         }
+
+        async fn compare_and_update_mfa(
+            &self,
+            _: Uuid,
+            _: MultiFactorAuthentication,
+            _: MultiFactorAuthentication,
+        ) -> Result<bool, MappedErrors> {
+            unimplemented!()
+        }
     }
 
     // ? -----------------------------------------------------------------------

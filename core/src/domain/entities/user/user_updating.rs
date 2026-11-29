@@ -22,4 +22,15 @@ pub trait UserUpdating: Interface + Send + Sync {
         user_id: Uuid,
         mfa: MultiFactorAuthentication,
     ) -> Result<UpdatingResponseKind<bool>, MappedErrors>;
+
+    /// Write `mfa` only when the stored value still equals `expected`.
+    ///
+    /// Returns `false` (nothing written) when the stored value changed
+    /// since it was read, e.g. a concurrent reset, disable or accepted code.
+    async fn compare_and_update_mfa(
+        &self,
+        user_id: Uuid,
+        expected: MultiFactorAuthentication,
+        mfa: MultiFactorAuthentication,
+    ) -> Result<bool, MappedErrors>;
 }
