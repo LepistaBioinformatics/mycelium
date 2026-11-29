@@ -46,6 +46,7 @@ wins (the other header is never read). Gate: full.
 **Tests**: unit — **Gate**: full
 
 ### L2: Login tracking DTOs
+**Status**: Done (ea44d1b6)
 **What**: `core/src/domain/dtos/login_tracking/`: `DeviceId`, `DeviceIdDigest`, `UserAgentText`
 (512-byte truncation), `normalize_user_agent.rs` + `DeviceFingerprint`, `LoginClientContext`,
 `LoginChannel`, `LoginLocation`, `LoginEvent`, `KnownDevice`, `DeviceNovelty`.

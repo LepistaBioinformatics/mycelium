@@ -159,6 +159,39 @@ visibilityTimeoutInSecs = 900
 #templatesDir = "service-templates"
 
 # ------------------------------------------------------------------------------
+# LOGIN TRACKING
+#
+# Login history and "new device" alert emails for gateway-issued logins
+# (hosted login, federation link, Telegram). The whole block is optional;
+# every key below shows its default. The client IP shown in history and
+# emails comes from `[api] trustedProxies` / `trustedProxyHeader`.
+# ------------------------------------------------------------------------------
+
+#[core.loginTracking]
+#
+## Email the user when a login comes from a device not seen before (never on
+## the first recorded login). History is recorded either way.
+#notifyNewDevice = true
+#
+## Lifetime of the device cookie; devices unseen for longer are purged.
+#deviceCookieLifetimeDays = 400
+#
+## Days login events are kept; purged at most once an hour.
+#eventRetentionDays = 180
+#
+## An alert already sent for the same browser/OS and IP within this window
+## suppresses a second one.
+#newDeviceAlertDedupMinutes = 60
+#
+## Optional GeoIP enrichment (off when absent). Point it at a MaxMind-format
+## database you download and license (GeoLite2-Country or GeoLite2-City); a
+## missing or unreadable file fails the boot. With alertOnCountryChange, a
+## known device logging in from a new country is treated as a new device.
+#[core.loginTracking.geoIp]
+#databasePath = "/data/GeoLite2-City.mmdb"
+#alertOnCountryChange = true
+
+# ------------------------------------------------------------------------------
 # SQL DATABASE (PostgreSQL)
 # ------------------------------------------------------------------------------
 
