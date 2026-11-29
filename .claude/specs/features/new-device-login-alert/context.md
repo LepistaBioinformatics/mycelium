@@ -39,7 +39,10 @@
   connection string, no `HttpRequest` today).
 - Hosted login: the browser is guaranteed present at `/code`; `/token` may be called by a backend
   OAuth client. Device/IP/UA must be captured at `/code` and stored on `HostedLoginSession`
-  (SQL-persisted), then the login is recorded when `/token` succeeds.
+  (SQL-persisted), then the login is recorded when `/token` succeeds. **Design moved this:**
+  cookie issued at `GET /authorize`, context captured at `POST /email`, recorded on session
+  consumption (`/token` or federation link). Forwarded header is explicit config
+  (`trustedProxyHeader`, default XFF); alert dedup only against sent alerts (fingerprint + IP).
 - User-Agent is never read anywhere today.
 - Notification pattern: `dispatch_notification` + `templates/{en-us,pt-br,es}/email/*.jinja`.
 - Durable storage must be implemented in both `diesel_postgres` and `diesel_sqlite`; KV adapters

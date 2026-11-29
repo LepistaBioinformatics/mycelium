@@ -41,8 +41,9 @@ to users is the real client IP behind my ingress and cannot be forged by clients
 
 1. WHEN `trustedProxies` (CIDR list, under `[api]`) is absent or empty THEN the client IP SHALL be
    `peer_addr` and forwarded headers SHALL be ignored.
-2. WHEN `peer_addr` is inside a trusted CIDR THEN the client IP SHALL be the right-most
-   `X-Forwarded-For` (or RFC 7239 `Forwarded: for=`) entry that is not inside a trusted CIDR.
+2. WHEN `peer_addr` is inside a trusted CIDR THEN the client IP SHALL be the right-most entry of
+   the configured `trustedProxyHeader` (`X-Forwarded-For` default, or RFC 7239 `Forwarded`) that
+   is not inside a trusted CIDR; the other header SHALL never be read.
 3. WHEN `peer_addr` is NOT trusted THEN forwarded headers SHALL be ignored, even if present.
 4. WHEN every forwarded hop is trusted THEN the left-most entry SHALL be used.
 5. WHEN a forwarded entry is malformed THEN resolution SHALL stop there and use the last valid
@@ -62,8 +63,8 @@ alerted for genuinely new devices.
 
 **Acceptance Criteria**:
 
-1. WHEN the hosted-login browser step completes (`/code`) without a valid device cookie THEN the
-   gateway SHALL set a device cookie: random opaque id (≥128 bits), `HttpOnly`, `Secure`,
+1. WHEN the hosted-login authorize page (`GET /authorize`) is served without a valid device
+   cookie THEN the gateway SHALL set a device cookie: random opaque id (≥128 bits), `HttpOnly`, `Secure`,
    `SameSite=Lax`, scoped to the hosted-login path, long-lived (configurable, default 400 days).
 2. THEN the gateway SHALL compute a fingerprint = normalized browser family + OS family from
    `User-Agent` (no raw-UA comparison, no new dependency).
@@ -73,8 +74,9 @@ alerted for genuinely new devices.
    the device SHALL be "new".
 5. WHEN the login has no browser cookie context (Telegram) THEN the device SHALL be "known" iff the
    fingerprint (+ login channel) matches a stored device for the user.
-6. THEN device id, fingerprint, IP and raw UA (truncated) SHALL be captured at `/code` onto the
-   hosted-login session and the login SHALL be recorded only when `/token` succeeds.
+6. THEN device id (digest), IP and raw UA (truncated) SHALL be captured at `POST /email` onto the
+   hosted-login session and the login SHALL be recorded only when the session is consumed
+   (`/token` or federation link).
 
 **Independent Test**: two logins with the same cookie → one device; clear cookie → new device;
 same cookie + different browser family → new device.
@@ -92,8 +94,8 @@ can react to a takeover.
    device THEN the gateway SHALL send `email/new-device-login` (en-us, pt-br, es) with date/time
    (UTC), IP, browser, OS, login channel and location (only when GeoIP is enabled).
 2. WHEN it is the user's first-ever recorded login THEN no email SHALL be sent.
-3. WHEN the same new device logs in again within the dedup window before being "known" THEN only
-   one email SHALL be sent.
+3. WHEN an alert was already sent for the same fingerprint and IP within the dedup window THEN no
+   second email SHALL be sent; a silent (first-ever) login SHALL never suppress an alert.
 4. WHEN email dispatch fails THEN the login SHALL still succeed (alerting is best-effort; failure
    logged).
 5. THEN the email SHALL NOT contain any link that authenticates the user.
@@ -184,10 +186,10 @@ country; same cookie from an IP in another country → alert; no config → no l
 |---|---|---|---|
 | NDL-01 | `trustedProxies` config, strict CIDR parsing, default empty | Design | Pending |
 | NDL-02 | Right-to-left XFF/Forwarded resolution only from trusted peer | Design | Pending |
-| NDL-03 | Device cookie issued at `/code` (attributes, lifetime config) | Design | Pending |
+| NDL-03 | Device cookie issued at `GET /authorize` (attributes, lifetime config) | Design | Pending |
 | NDL-04 | UA normalizer: browser family + OS family | Design | Pending |
 | NDL-05 | Known/new decision (cookie + fingerprint; fingerprint-only for Telegram) | Design | Pending |
-| NDL-06 | Capture at `/code` on HostedLoginSession, record at `/token` | Design | Pending |
+| NDL-06 | Capture at `POST /email` on HostedLoginSession, record on session consumption | Design | Pending |
 | NDL-07 | `new-device-login` email (3 locales), no email on first login | Design | Pending |
 | NDL-08 | Dedup + best-effort dispatch + `notifyNewDevice` toggle | Design | Pending |
 | NDL-09 | Login event + known device storage (PG + up.sql + SQLite) | Design | Pending |
