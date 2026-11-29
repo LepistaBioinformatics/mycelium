@@ -51,7 +51,7 @@ pub async fn check_email_password_validity(
     // ? Check password validity
     // ? -----------------------------------------------------------------------
 
-    match credentials.check_password(password.as_bytes()) {
+    match credentials.verify_secret(password.as_bytes()) {
         Err(_) => Ok((false, None)),
         Ok(_) => Ok((true, Some(user))),
     }

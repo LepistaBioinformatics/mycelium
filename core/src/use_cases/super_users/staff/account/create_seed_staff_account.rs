@@ -7,7 +7,7 @@ use crate::domain::{
         resource_audit_log::{
             ResourceAuditEventKind, ResourceAuditResourceType,
         },
-        user::{PasswordHash, Provider, User},
+        user::{Provider, SecretHash, User},
         written_by::WrittenBy,
     },
     entities::{
@@ -58,9 +58,7 @@ pub async fn create_seed_staff_account(
     let user = User::new_principal_with_provider(
         None,
         email_instance,
-        Provider::Internal(PasswordHash::hash_user_password(
-            password.as_bytes(),
-        )),
+        Provider::Internal(SecretHash::hash_secret(password.as_bytes())),
         Some(first_name),
         Some(last_name),
     )?;

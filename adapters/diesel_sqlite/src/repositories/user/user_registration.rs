@@ -164,14 +164,14 @@ mod tests {
         test_support::setup_temp_db,
     };
     use myc_core::domain::{
-        dtos::user::{MultiFactorAuthentication, PasswordHash, Totp},
+        dtos::user::{MultiFactorAuthentication, SecretHash, Totp},
         entities::{UserDeletion, UserFetching, UserUpdating},
     };
     use mycelium_base::entities::{
         DeletionResponseKind, FetchResponseKind, UpdatingResponseKind,
     };
 
-    fn new_user(email: &str, password: PasswordHash) -> User {
+    fn new_user(email: &str, password: SecretHash) -> User {
         User::new(
             None,
             "owner".into(),
@@ -205,7 +205,7 @@ mod tests {
         };
 
         // Create
-        let old_password = PasswordHash::hash_user_password(b"old-pass");
+        let old_password = SecretHash::hash_secret(b"old-pass");
         let user_dto = new_user("owner@acme.test", old_password.clone());
 
         let created = match registration.get_or_create(user_dto).await? {
@@ -260,7 +260,7 @@ mod tests {
         assert_eq!(updated.username, "owner-renamed");
 
         // Update password
-        let new_password = PasswordHash::hash_user_password(b"new-pass")
+        let new_password = SecretHash::hash_secret(b"new-pass")
             .with_raw_password("new-pass".to_string());
         let password_updated =
             updating.update_password(user_id, new_password).await?;

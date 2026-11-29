@@ -9,7 +9,7 @@ use crate::{
 
 use myc_core::domain::dtos::{
     email::Email,
-    user::{MultiFactorAuthentication, PasswordHash, Provider, User},
+    user::{MultiFactorAuthentication, Provider, SecretHash, User},
 };
 use mycelium_base::{dtos::Parent, utils::errors::MappedErrors};
 
@@ -63,7 +63,7 @@ fn decode_provider(
     provider_record: IdentityProviderModel,
 ) -> Result<Provider, MappedErrors> {
     if let Some(password_hash) = provider_record.password_hash {
-        return Ok(Provider::Internal(PasswordHash::new_from_hash(
+        return Ok(Provider::Internal(SecretHash::new_from_hash(
             password_hash,
         )));
     }

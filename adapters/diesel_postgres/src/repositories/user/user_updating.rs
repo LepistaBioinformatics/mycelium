@@ -26,7 +26,7 @@ use myc_core::domain::{
     dtos::{
         email::Email,
         native_error_codes::NativeErrorCodes,
-        user::{MultiFactorAuthentication, PasswordHash, User},
+        user::{MultiFactorAuthentication, SecretHash, User},
     },
     entities::UserUpdating,
 };
@@ -104,7 +104,7 @@ impl UserUpdating for UserUpdatingSqlDbRepository {
     async fn update_password(
         &self,
         user_id: Uuid,
-        new_password: PasswordHash,
+        new_password: SecretHash,
     ) -> Result<
         UpdatingResponseKind<(Option<NativeErrorCodes>, bool)>,
         MappedErrors,
@@ -131,7 +131,7 @@ impl UserUpdating for UserUpdatingSqlDbRepository {
                         Some(p) => p,
                     };
 
-                    let old_password = PasswordHash::new_from_hash(
+                    let old_password = SecretHash::new_from_hash(
                         provider
                             .password_hash
                             .expect("Password hash not found"),
@@ -141,7 +141,7 @@ impl UserUpdating for UserUpdatingSqlDbRepository {
                     if let Some(new_raw_pass) = new_password.get_raw_password()
                     {
                         if old_password
-                            .check_password(new_raw_pass.as_bytes())
+                            .verify_secret(new_raw_pass.as_bytes())
                             .is_ok()
                         {
                             return Ok(SamePassword);

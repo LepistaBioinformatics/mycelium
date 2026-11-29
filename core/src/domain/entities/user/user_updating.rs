@@ -1,6 +1,6 @@
 use crate::domain::dtos::{
     native_error_codes::NativeErrorCodes,
-    user::{MultiFactorAuthentication, PasswordHash, User},
+    user::{MultiFactorAuthentication, SecretHash, User},
 };
 
 use async_trait::async_trait;
@@ -20,7 +20,7 @@ pub trait UserUpdating: Interface + Send + Sync {
     async fn update_password(
         &self,
         user_id: Uuid,
-        new_password: PasswordHash,
+        new_password: SecretHash,
     ) -> Result<
         UpdatingResponseKind<(Option<NativeErrorCodes>, bool)>,
         MappedErrors,

@@ -2,7 +2,7 @@ use crate::{
     domain::{
         dtos::{
             email::Email, native_error_codes::NativeErrorCodes,
-            token::PasswordChangeTokenMeta, user::PasswordHash,
+            token::PasswordChangeTokenMeta, user::SecretHash,
         },
         entities::{
             LocalMessageWrite, TenantFetching, TokenInvalidation, UserFetching,
@@ -86,8 +86,7 @@ pub async fn check_token_and_reset_password(
     // ? Update user password
     // ? -----------------------------------------------------------------------
 
-    let mut hash_password =
-        PasswordHash::hash_user_password(new_password.as_bytes());
+    let mut hash_password = SecretHash::hash_secret(new_password.as_bytes());
 
     hash_password.with_raw_password(new_password);
 

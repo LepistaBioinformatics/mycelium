@@ -1,7 +1,7 @@
 use crate::domain::{
     dtos::{
         email::Email,
-        user::{PasswordHash, Provider, User},
+        user::{Provider, SecretHash, User},
     },
     entities::{UserFetching, UserRegistration, UserUpdating},
 };
@@ -73,7 +73,7 @@ async fn create_principal_user(
         Local::now(),
         None,
         None,
-        Some(Provider::Internal(PasswordHash::hash_user_password(
+        Some(Provider::Internal(SecretHash::hash_secret(
             Uuid::new_v4().to_string().as_bytes(),
         ))),
     );

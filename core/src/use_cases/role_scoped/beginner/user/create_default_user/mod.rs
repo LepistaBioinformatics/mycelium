@@ -8,7 +8,7 @@ use crate::{
             resource_audit_log::{
                 ResourceAuditEventKind, ResourceAuditResourceType,
             },
-            user::{PasswordHash, Provider, User},
+            user::{Provider, SecretHash, User},
             written_by::WrittenBy,
         },
         entities::{
@@ -81,9 +81,9 @@ pub async fn create_default_user(
         None,
         email_instance.to_owned(),
         match password.to_owned() {
-            Some(password) => Provider::Internal(
-                PasswordHash::hash_user_password(password.as_bytes()),
-            ),
+            Some(password) => {
+                Provider::Internal(SecretHash::hash_secret(password.as_bytes()))
+            }
             None => Provider::External(provider_name.unwrap()),
         },
         first_name,

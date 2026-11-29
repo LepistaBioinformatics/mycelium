@@ -16,7 +16,7 @@ use myc_core::domain::{
     dtos::{
         email::Email,
         native_error_codes::NativeErrorCodes,
-        user::{MultiFactorAuthentication, PasswordHash, Provider, User},
+        user::{MultiFactorAuthentication, Provider, SecretHash, User},
     },
     entities::UserFetching,
 };
@@ -69,9 +69,7 @@ impl UserFetching for UserFetchingSqlDbRepository {
                 let provider = if let Some(password_hash) =
                     provider_record.password_hash
                 {
-                    Provider::Internal(PasswordHash::new_from_hash(
-                        password_hash,
-                    ))
+                    Provider::Internal(SecretHash::new_from_hash(password_hash))
                 } else if let Some(name) = provider_record.name {
                     Provider::External(name)
                 } else {
@@ -145,9 +143,7 @@ impl UserFetching for UserFetchingSqlDbRepository {
                 let provider = if let Some(password_hash) =
                     provider_record.password_hash
                 {
-                    Provider::Internal(PasswordHash::new_from_hash(
-                        password_hash,
-                    ))
+                    Provider::Internal(SecretHash::new_from_hash(password_hash))
                 } else if let Some(name) = provider_record.name {
                     Provider::External(name)
                 } else {
@@ -228,9 +224,7 @@ impl UserFetching for UserFetchingSqlDbRepository {
                 let provider = if let Some(password_hash) =
                     provider_record.password_hash
                 {
-                    Provider::Internal(PasswordHash::new_from_hash(
-                        password_hash,
-                    ))
+                    Provider::Internal(SecretHash::new_from_hash(password_hash))
                 } else if let Some(name) = provider_record.name {
                     Provider::External(name)
                 } else {

@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 #[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct PasswordHash {
+pub struct SecretHash {
     #[serde(skip_serializing)]
     pub hash: String,
 
@@ -29,7 +29,7 @@ pub struct PasswordHash {
     password: Option<String>,
 }
 
-impl PasswordHash {
+impl SecretHash {
     pub fn new_from_hash(hash: String) -> Self {
         Self {
             hash,
@@ -37,28 +37,28 @@ impl PasswordHash {
         }
     }
 
-    pub fn hash_user_password(password: &[u8]) -> Self {
+    pub fn hash_secret(secret: &[u8]) -> Self {
         Self {
             hash: Argon2::default()
-                .hash_password(password, &SaltString::generate(&mut OsRng))
-                .expect("Unable to hash password.")
+                .hash_password(secret, &SaltString::generate(&mut OsRng))
+                .expect("Unable to hash secret.")
                 .to_string(),
             password: None,
         }
     }
 
-    pub fn check_password(&self, password: &[u8]) -> Result<(), MappedErrors> {
+    pub fn verify_secret(&self, secret: &[u8]) -> Result<(), MappedErrors> {
         let parsed_hash = match Argon2PasswordHash::new(&self.hash) {
             Ok(hash) => hash,
             Err(err) => {
                 return use_case_err(format!(
-                    "Unable to parse password hash: {err}",
+                    "Unable to parse secret hash: {err}",
                 ))
                 .as_error()
             }
         };
 
-        match Argon2::default().verify_password(password, &parsed_hash) {
+        match Argon2::default().verify_password(secret, &parsed_hash) {
             Ok(_) => Ok(()),
             Err(err) => use_case_err(format!("Unable to verify secret: {err}"))
                 .with_exp_true()
@@ -80,7 +80,7 @@ impl PasswordHash {
 #[serde(rename_all = "camelCase")]
 pub enum Provider {
     External(String),
-    Internal(PasswordHash),
+    Internal(SecretHash),
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq, ToSchema)]
@@ -311,7 +311,7 @@ impl Serialize for User {
         let mut user = self.clone();
         user.provider = match self.provider.to_owned() {
             Some(Provider::Internal(_)) => Some(Provider::Internal(
-                PasswordHash::new_from_hash("".to_string()),
+                SecretHash::new_from_hash("".to_string()),
             )),
             Some(Provider::External(external)) => {
                 Some(Provider::External(external))

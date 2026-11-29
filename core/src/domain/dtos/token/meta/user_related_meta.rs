@@ -3,7 +3,7 @@
 /// This module contains the data transfer objects for metadata related to user
 /// operations
 ///
-use crate::domain::dtos::{email::Email, user::PasswordHash};
+use crate::domain::dtos::{email::Email, user::SecretHash};
 
 use mycelium_base::utils::errors::{dto_err, MappedErrors};
 use rand::{thread_rng, Rng};
@@ -56,18 +56,17 @@ where
     }
 
     pub fn encrypted_token(&mut self) -> Result<(), MappedErrors> {
-        let hash = match PasswordHash::hash_user_password(
-            self.token.to_string().as_bytes(),
-        )
-        .hash
-        .try_into()
-        {
-            Ok(hash) => hash,
-            Err(_) => {
-                return dto_err("Unexpected error on token processing")
-                    .as_error()
-            }
-        };
+        let hash =
+            match SecretHash::hash_secret(self.token.to_string().as_bytes())
+                .hash
+                .try_into()
+            {
+                Ok(hash) => hash,
+                Err(_) => {
+                    return dto_err("Unexpected error on token processing")
+                        .as_error()
+                }
+            };
 
         self.token = hash;
 
@@ -83,7 +82,6 @@ where
     /// This function checks the token against the token provided
     ///
     pub fn check_token(&self, token: &[u8]) -> Result<(), MappedErrors> {
-        PasswordHash::new_from_hash(self.token.to_string())
-            .check_password(token)
+        SecretHash::new_from_hash(self.token.to_string()).verify_secret(token)
     }
 }
