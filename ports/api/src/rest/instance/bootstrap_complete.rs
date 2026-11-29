@@ -38,7 +38,7 @@ pub struct BootstrapCompleteResponse {}
 ///
 /// Public (no auth). Verifies the bootstrap secret and the email ownership
 /// code (`verify_bootstrap_email_code`), then -- only on success -- calls
-/// `claim_staff_bootstrap` (CAS-first, design.md D-1). No session is issued:
+/// `claim_staff_bootstrap` (compare-and-set: only the first claim wins). No session is issued:
 /// the operator logs in normally afterwards (hosted login, where the TOTP
 /// policy applies).
 #[utoipa::path(
