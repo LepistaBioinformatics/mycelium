@@ -1,5 +1,21 @@
 # State
 
+**Last Updated:** 2026-11-29
+**Current Work:** **Staff TOTP enforcement** (`features/staff-totp-enforcement/`, AD-013) —
+implemented on gateway branch `feat/staff-totp-enforcement` (31 local commits, T1–T26, gates
+green: 1234/0/2; UAT run by agents on standalone + real Postgres) and webapp branch
+`feat/hosted-login-only` (2 commits). **Not pushed; awaiting user UAT.** Release order: webapp PR
+→ gateway PR (major, 10.0.0) → monorepo pointers.
+
+**Next:** `features/new-device-login-alert/` — spec approved (incl. optional GeoIP), design not
+started. Depends on staff-totp-enforcement (same hosted-login pages/session).
+
+**Open questions for the user:** remove now-dead email-confirmation activation
+(`check_token_and_activate_user`, EmailConfirmation token)? remove dead temporary JWT
+(`tmpExpiresIn`, `encode_jwt(.., is_temporary)`)? register `/instance/bootstrap/*` in OpenAPI?
+
+**Previous state block (2026-08-28):**
+
 **Last Updated:** 2026-08-28
 **Current Work:** **Release hygiene.** Issue #187 (parentless guest role grant,
 `features/parentless-guest-role-grant/`, AD-011) is **merged** into `develop` via PR #189.
@@ -26,6 +42,30 @@ Execute (see block below). Standalone Mode G1-G9 done, not committed yet. M1 ong
 ---
 
 ## Recent Decisions (Last 60 days)
+
+### AD-013: hosted login is the only native login; TOTP enforced for staff/managers (2026-11-29)
+
+**Feature:** `features/staff-totp-enforcement/` (context D1–D5, design D-1..D-8).
+
+- Password login and magic link removed (breaking → 10.0.0). `Provider::Internal` carries no
+  hash; `PasswordHash` → `SecretHash` (still hashes token secrets); `identity_provider.password_hash`
+  dropped (PG migration `20261129_01`, SQLite table rebuild). CLI `create-seed-account` removed
+  (`rpassword` kept: still hides the DB URL prompt).
+- `[auth.totp] requiredFor = ["staff","manager"]` (default `[]`; "manager" also covers Staff;
+  TenantManager never). TOTP is a **stage of the hosted-login session** before the auth code:
+  challenge (any verified TOTP user) or forced enrollment (covered, not enrolled). No pre-MFA
+  token exists anywhere. Max 5 pre-charged attempts, 600 s stage TTL; second-factor sessions count
+  against the per-email cap.
+- Replay protection: `Totp::Enabled.last_verified_step`; every TOTP success write is a
+  compare-and-set on the stored MFA (`UserUpdating::compare_and_update_mfa`).
+- Bootstrap proves email ownership with an internal code (`EmailOwnershipToken`) and issues no
+  session (200 `{}`); the first staff enrolls at its first hosted login.
+- RPC TOTP methods take the authenticated credential email (IDOR fix). Disable refused when
+  covered (MYC00044, 403); Telegram login refuses covered accounts (MYC00044 reused).
+- Recovery: staff resets another user's TOTP (RPC `staff.users.resetTotp`, REST
+  `POST /_adm/staffs/users/reset-totp`, audit with existing `User/Updated` convention + email);
+  single-staff case = documented SQL (book ch. 11).
+- External OIDC users are out of scope (MFA belongs to the IdP).
 
 ### AD-012: the stable release commit must be back-merged into `develop` (2026-08-28)
 
