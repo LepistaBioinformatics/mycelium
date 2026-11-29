@@ -100,7 +100,7 @@ fn check_code(
         return Ok(HostedLoginCodeCheck::NotFound);
     };
 
-    match session.check_code(code, authorization_code) {
+    match session.check_code(code, authorization_code, None) {
         HostedLoginCodeOutcome::Verified => {
             save_session_with_expiration(
                 conn,
@@ -119,7 +119,9 @@ fn check_code(
             save_session(conn, id, &session)?;
             Ok(HostedLoginCodeCheck::NotFound)
         }
-        HostedLoginCodeOutcome::NoCodeSent => {
+        // Not requested yet: no stage is passed to `check_code`
+        HostedLoginCodeOutcome::NoCodeSent
+        | HostedLoginCodeOutcome::SecondFactorRequired => {
             Ok(HostedLoginCodeCheck::NotFound)
         }
     }

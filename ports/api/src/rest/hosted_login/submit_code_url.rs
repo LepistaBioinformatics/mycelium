@@ -61,7 +61,9 @@ pub async fn submit_code_url(
         Ok(HostedLoginCodeCheck::Rejected(session)) => {
             render_code_page_with_error(&session, &domain_name)
         }
-        Ok(HostedLoginCodeCheck::NotFound) => {
+        // Replaced by the TOTP page redirect once it exists
+        Ok(HostedLoginCodeCheck::SecondFactorRequired(_))
+        | Ok(HostedLoginCodeCheck::NotFound) => {
             render_hosted_login_error(&domain_name)
         }
         Err(err) => {

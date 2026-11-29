@@ -1,6 +1,7 @@
 use super::{
     generate_hosted_login_secret, HostedLoginAuthorization,
     HostedLoginCodeOutcome, HostedLoginEmailCode, HostedLoginRequest,
+    HostedLoginSecondFactor, HostedLoginSecondFactorStage,
 };
 
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,11 @@ pub struct HostedLoginSession {
 
     /// Set when the code is verified; exchanged once at the token endpoint.
     pub authorization: Option<HostedLoginAuthorization>,
+
+    /// Set when the code is verified but the account must still pass a TOTP
+    /// second factor. Absent in sessions created before this stage existed.
+    #[serde(default)]
+    pub second_factor: Option<HostedLoginSecondFactor>,
 }
 
 impl HostedLoginSession {
@@ -30,12 +36,15 @@ impl HostedLoginSession {
             request,
             email_code: None,
             authorization: None,
+            second_factor: None,
         }
     }
 
     /// Whether the session already received its single code.
     pub fn code_already_sent(&self) -> bool {
-        self.email_code.is_some() || self.authorization.is_some()
+        self.email_code.is_some()
+            || self.authorization.is_some()
+            || self.second_factor.is_some()
     }
 
     pub fn csrf_matches(&self, candidate: &str) -> bool {
@@ -45,13 +54,15 @@ impl HostedLoginSession {
             .into()
     }
 
-    /// Apply a typed code. On success the emailed code is replaced by an
-    /// authorization holding `authorization_code`, so it cannot be used
-    /// again; on failure an attempt is counted.
+    /// Apply a typed code. On success the emailed code is replaced, so it
+    /// cannot be used again: by the pending `second_factor` stage when one is
+    /// given, otherwise by an authorization holding `authorization_code`. On
+    /// failure an attempt is counted.
     pub fn check_code(
         &mut self,
         code: &str,
         authorization_code: String,
+        second_factor: Option<HostedLoginSecondFactorStage>,
     ) -> HostedLoginCodeOutcome {
         let Some(email_code) = self.email_code.as_mut() else {
             return HostedLoginCodeOutcome::NoCodeSent;
@@ -62,12 +73,7 @@ impl HostedLoginSession {
         }
 
         if email_code.code_matches(code) {
-            self.authorization = Some(HostedLoginAuthorization {
-                code: authorization_code,
-                email: email_code.email.clone(),
-            });
-            self.email_code = None;
-            return HostedLoginCodeOutcome::Verified;
+            return self.accept_email_code(authorization_code, second_factor);
         }
 
         if email_code.register_failed_attempt() {
@@ -75,6 +81,45 @@ impl HostedLoginSession {
         }
 
         HostedLoginCodeOutcome::Rejected
+    }
+
+    /// Issue the authorization once the pending second factor is passed.
+    /// Returns `false` when no second factor is pending.
+    pub fn complete_second_factor(
+        &mut self,
+        authorization_code: String,
+    ) -> bool {
+        let Some(second_factor) = self.second_factor.take() else {
+            return false;
+        };
+
+        self.authorization = Some(HostedLoginAuthorization {
+            code: authorization_code,
+            email: second_factor.email,
+        });
+        true
+    }
+
+    fn accept_email_code(
+        &mut self,
+        authorization_code: String,
+        second_factor: Option<HostedLoginSecondFactorStage>,
+    ) -> HostedLoginCodeOutcome {
+        let Some(email_code) = self.email_code.take() else {
+            return HostedLoginCodeOutcome::NoCodeSent;
+        };
+
+        if let Some(stage) = second_factor {
+            self.second_factor =
+                Some(HostedLoginSecondFactor::new(email_code.email, stage));
+            return HostedLoginCodeOutcome::SecondFactorRequired;
+        }
+
+        self.authorization = Some(HostedLoginAuthorization {
+            code: authorization_code,
+            email: email_code.email,
+        });
+        HostedLoginCodeOutcome::Verified
     }
 }
 
@@ -122,7 +167,7 @@ mod tests {
         let mut session = session_with_code();
         let code = session.email_code.as_ref().unwrap().code.clone();
 
-        let outcome = session.check_code(&code, "auth-code".to_string());
+        let outcome = session.check_code(&code, "auth-code".to_string(), None);
 
         assert_eq!(outcome, HostedLoginCodeOutcome::Verified);
         let authorization = session.authorization.clone().unwrap();
@@ -139,13 +184,13 @@ mod tests {
 
         for _ in 1..MAX_FAILED_HOSTED_LOGIN_ATTEMPTS {
             assert_eq!(
-                session.check_code(&wrong, "auth-code".to_string()),
+                session.check_code(&wrong, "auth-code".to_string(), None),
                 HostedLoginCodeOutcome::Rejected
             );
         }
 
         assert_eq!(
-            session.check_code(&wrong, "auth-code".to_string()),
+            session.check_code(&wrong, "auth-code".to_string(), None),
             HostedLoginCodeOutcome::Exhausted
         );
         assert!(session.authorization.is_none());
@@ -153,7 +198,7 @@ mod tests {
         // Once exhausted, even the right code is refused
         let right = session.email_code.as_ref().unwrap().code.clone();
         assert_eq!(
-            session.check_code(&right, "auth-code".to_string()),
+            session.check_code(&right, "auth-code".to_string(), None),
             HostedLoginCodeOutcome::Exhausted
         );
         assert!(session.authorization.is_none());
@@ -165,8 +210,95 @@ mod tests {
         session.email_code = None;
 
         assert_eq!(
-            session.check_code("123456", "auth-code".to_string()),
+            session.check_code("123456", "auth-code".to_string(), None),
             HostedLoginCodeOutcome::NoCodeSent
         );
+    }
+    #[test]
+    fn right_code_with_stage_defers_authorization() {
+        let mut session = session_with_code();
+        let code = session.email_code.as_ref().unwrap().code.clone();
+
+        let outcome = session.check_code(
+            &code,
+            "auth-code".to_string(),
+            Some(HostedLoginSecondFactorStage::Enrollment),
+        );
+
+        assert_eq!(outcome, HostedLoginCodeOutcome::SecondFactorRequired);
+        assert!(session.authorization.is_none());
+        assert!(session.email_code.is_none());
+        let second_factor = session.second_factor.clone().unwrap();
+        assert_eq!(
+            second_factor.stage,
+            HostedLoginSecondFactorStage::Enrollment
+        );
+        assert_eq!(second_factor.email.email(), "user@example.com");
+        assert_eq!(second_factor.failed_attempts, 0);
+        assert!(second_factor.enrollment_secret_digest.is_none());
+        assert!(session.code_already_sent());
+
+        // The emailed code cannot be replayed
+        assert_eq!(
+            session.check_code(&code, "auth-code".to_string(), None),
+            HostedLoginCodeOutcome::NoCodeSent
+        );
+    }
+
+    #[test]
+    fn wrong_code_with_stage_sets_no_stage() {
+        let mut session = session_with_code();
+        let wrong = wrong_code(&session);
+
+        let outcome = session.check_code(
+            &wrong,
+            "auth-code".to_string(),
+            Some(HostedLoginSecondFactorStage::Challenge),
+        );
+
+        assert_eq!(outcome, HostedLoginCodeOutcome::Rejected);
+        assert!(session.second_factor.is_none());
+        assert!(session.email_code.is_some());
+    }
+
+    #[test]
+    fn completing_second_factor_issues_authorization() {
+        let mut session = session_with_code();
+        let code = session.email_code.as_ref().unwrap().code.clone();
+        session.check_code(
+            &code,
+            "unused".to_string(),
+            Some(HostedLoginSecondFactorStage::Challenge),
+        );
+
+        assert!(session.complete_second_factor("auth-code".to_string()));
+
+        let authorization = session.authorization.clone().unwrap();
+        assert_eq!(authorization.code, "auth-code");
+        assert_eq!(authorization.email.email(), "user@example.com");
+        assert!(session.second_factor.is_none());
+        assert!(!session.complete_second_factor("again".to_string()));
+    }
+
+    #[test]
+    fn session_without_second_factor_cannot_complete_it() {
+        let mut session = session_with_code();
+
+        assert!(!session.complete_second_factor("auth-code".to_string()));
+        assert!(session.authorization.is_none());
+    }
+
+    #[test]
+    fn session_json_without_second_factor_deserializes(
+    ) -> Result<(), serde_json::Error> {
+        let mut json = serde_json::to_value(session_with_code())?;
+        json.as_object_mut().unwrap().remove("secondFactor");
+
+        let session: HostedLoginSession = serde_json::from_value(json)?;
+
+        assert!(session.second_factor.is_none());
+        assert!(session.email_code.is_some());
+
+        Ok(())
     }
 }

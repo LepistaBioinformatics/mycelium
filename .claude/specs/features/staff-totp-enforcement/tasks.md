@@ -307,14 +307,16 @@ credential email — verify and keep.
 
 ### T14: Refuse disabling required TOTP
 
+**Status**: Done (9e082ba0)
+
 **What**: `totp_disable` calls `evaluate_totp_requirement`-style coverage check and refuses with a
 new native error code when covered (policy passed from the handler/dispatcher).
 **Depends on**: T11, T12
 **Requirement**: TOTP-18
 **Done when**:
-- [ ] Unit tests: covered ⇒ coded error, `update_mfa` never called; uncovered ⇒ disabled
-- [ ] New `NativeErrorCodes` entry documented in `native_error_codes.rs`
-- [ ] Gate: quick `cargo test -p myc-core totp_disable`
+- [x] Unit tests: covered ⇒ coded error, `update_mfa` never called; uncovered ⇒ disabled
+- [x] New `NativeErrorCodes` entry documented in `native_error_codes.rs`
+- [x] Gate: quick `cargo test -p myc-core totp_disable`
 **Tests**: unit
 **Gate**: quick
 
@@ -328,10 +330,10 @@ outcome `SecondFactorRequired`; `HostedLoginCodeCheck::SecondFactorRequired`; he
 **Depends on**: None
 **Requirement**: TOTP-03, TOTP-04, TOTP-06
 **Done when**:
-- [ ] Unit tests: right email code + stage ⇒ no authorization, stage set, email code cleared;
+- [x] Unit tests: right email code + stage ⇒ no authorization, stage set, email code cleared;
       right code + None ⇒ today's behavior; reserve_attempt exhausts at
       `MAX_FAILED_HOSTED_LOGIN_ATTEMPTS`; old JSON without `secondFactor` deserializes
-- [ ] Gate: quick `cargo test -p myc-core hosted_login`
+- [x] Gate: quick `cargo test -p myc-core hosted_login`
 **Tests**: unit
 **Gate**: quick
 
