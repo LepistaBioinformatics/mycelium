@@ -215,12 +215,16 @@ verify code → `claim_staff_bootstrap` → `200 {}` (no `encode_jwt`); update
 **Requirement**: TOTP-08, TOTP-09
 **Done when**:
 - [x] `bootstrap_complete.rs` no longer imports `encode_jwt` / `MyceliumLoginResponse`
-- [x] OpenAPI response for complete is `200` empty object
+- [x] OpenAPI response for complete is `200` empty object (deviation: utoipa annotation
+      updated to `BootstrapCompleteResponse {}`, but the `/instance/bootstrap/*` paths were never
+      registered in `ApiDoc`, so they do not appear in the generated OpenAPI)
 - [x] Gate: full
 **Tests**: none (handler) → UAT step U1
 **Gate**: full
 
 ### T9: Remove magic link and legacy JWT-minting endpoints
+
+**Status**: Done (e9fcb711)
 
 **What**: Delete REST `magic-link/{request,display,verify}`, `web/magic-link-display*.html`,
 `email/magic-link-request.*` (3 locales); REST `/totp/check-token`, RPC `totpCheckToken`,

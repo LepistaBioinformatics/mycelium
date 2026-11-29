@@ -304,6 +304,16 @@ jwtSecret = "replaced-at-boot-by-standalone-secret-resolution"
 #   { clientId = "webapp", redirectUris = ["http://localhost:5173/callback"] },
 # ]
 
+# TOTP policy. Optional -- when omitted no account type is forced to use TOTP
+# (users who enrolled on their own are still challenged at login). Covered
+# accounts must enroll a TOTP app during hosted login before a session is
+# issued, and cannot disable it. Values: "staff" | "manager". "manager" also
+# covers staff accounts (staff hold manager privileges). Tenant managers are
+# never covered. Unknown values make the gateway refuse to start.
+#
+# [auth.totp]
+# requiredFor = ["staff", "manager"]
+
 # ------------------------------------------------------------------------------
 # API PORT SETTINGS
 #

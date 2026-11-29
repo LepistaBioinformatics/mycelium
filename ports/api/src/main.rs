@@ -785,6 +785,7 @@ pub async fn main() -> std::io::Result<()> {
             .app_data(web::Data::new(service_notifications_config))
             .app_data(service_templates.clone())
             .app_data(web::Data::new(auth_config.to_owned()).clone())
+            .app_data(web::Data::new(auth_config.totp.to_owned()))
             .app_data(staff_bootstrap_claimed.clone())
             //
             // Inject modules
