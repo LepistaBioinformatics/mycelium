@@ -258,16 +258,18 @@ use-case `totp_check_token`; `MyceliumLoginResponse`; OpenAPI/OpenRPC entries.
 
 ### T11: `evaluate_totp_requirement`
 
+**Status**: Done (bd896ed2)
+
 **What**: `TotpRequirement { NotRequired, Challenge, Enrollment }` in
 `core/src/domain/dtos/totp_requirement.rs`; use-case
 `core/src/use_cases/shared/totp/evaluate_totp_requirement.rs`.
 **Depends on**: T10
 **Requirement**: TOTP-03, TOTP-05, TOTP-06
 **Done when**:
-- [ ] Unit tests (mock `AccountFetching`): verified TOTP ⇒ Challenge without fetching account;
+- [x] Unit tests (mock `AccountFetching`): verified TOTP ⇒ Challenge without fetching account;
       covered without TOTP ⇒ Enrollment; uncovered without TOTP ⇒ NotRequired; no account ⇒
       NotRequired; fetch error ⇒ Err
-- [ ] Gate: quick `cargo test -p myc-core evaluate_totp_requirement`
+- [x] Gate: quick `cargo test -p myc-core evaluate_totp_requirement`
 **Tests**: unit
 **Gate**: quick
 

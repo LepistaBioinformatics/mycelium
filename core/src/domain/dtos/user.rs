@@ -89,41 +89,6 @@ pub enum Totp {
 }
 
 impl Totp {
-    #[tracing::instrument(name = "build_auth_url", skip_all)]
-    pub(crate) async fn build_auth_url(
-        &self,
-        email: Email,
-        dek: &[u8; 32],
-        config: &AccountLifeCycle,
-        aad: &[u8],
-    ) -> Result<String, MappedErrors> {
-        let mut self_copy = self.clone();
-        self_copy = self_copy.decrypt_me(dek, config, aad).await?;
-
-        let (secret, issuer) = match self_copy {
-            Self::Enabled { issuer, secret, .. } => match secret {
-                Some(secret) => (secret, issuer.to_owned()),
-                None => {
-                    return use_case_err("Totp is enabled but secret is None.")
-                        .as_error()
-                }
-            },
-            _ => {
-                return use_case_err(
-                    "Totp is disabled and should not be enabled.",
-                )
-                .as_error()
-            }
-        };
-
-        Ok(format!(
-            "otpauth://totp/{issuer}:{email}?secret={secret}&issuer={issuer}",
-            issuer = issuer,
-            email = email.email(),
-            secret = secret
-        ))
-    }
-
     /// Encrypt the TOTP secret with the tenant DEK (v2 format).
     #[tracing::instrument(name = "encrypt_secret", skip_all)]
     pub(crate) fn encrypt_me(
