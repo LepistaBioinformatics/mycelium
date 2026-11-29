@@ -3,11 +3,12 @@ use crate::{
     schema::user as user_model,
 };
 
-use serde_json::to_value;
+use serde_json::{from_value, to_value, Value};
 
 use async_trait::async_trait;
 use chrono::Local;
 use diesel::prelude::*;
+use diesel::PgConnection;
 use myc_core::domain::{
     dtos::{
         email::Email,
@@ -123,26 +124,46 @@ impl UserUpdating for UserUpdatingSqlDbRepository {
                 .with_code(NativeErrorCodes::MYC00001)
         })?;
 
-        let serialize = |value: &MultiFactorAuthentication| {
-            to_value(value).map_err(|e| {
-                updating_err(format!("Failed to serialize MFA: {}", e))
-            })
-        };
+        let mfa_value = to_value(&mfa).map_err(|e| {
+            updating_err(format!("Failed to serialize MFA: {}", e))
+        })?;
 
-        //
-        // JSONB equality is semantic (key order does not matter), so the
-        // row is written only when its MFA still equals what was read.
-        //
-        diesel::update(
-            user_model::table
-                .find(user_id)
-                .filter(user_model::mfa.eq(Some(serialize(&expected)?))),
-        )
-        .set(user_model::mfa.eq(Some(serialize(&mfa)?)))
-        .execute(conn)
-        .map(|rows| rows == 1)
+        conn.transaction(|conn| {
+            compare_and_set_mfa(conn, user_id, &expected, mfa_value)
+        })
         .or_else(|e| {
             updating_err(format!("Failed to update MFA: {}", e)).as_error()
         })
     }
+}
+
+/// The stored value is locked, parsed and compared structurally, so a value
+/// with keys the DTO ignores still matches (same rule as the SQLite
+/// adapter).
+fn compare_and_set_mfa(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    expected: &MultiFactorAuthentication,
+    mfa_value: Value,
+) -> Result<bool, diesel::result::Error> {
+    let stored: Option<Value> = user_model::table
+        .find(user_id)
+        .select(user_model::mfa)
+        .for_update()
+        .first(conn)
+        .optional()?
+        .flatten();
+
+    let matches = stored
+        .and_then(|value| from_value::<MultiFactorAuthentication>(value).ok())
+        .is_some_and(|stored| stored == *expected);
+
+    if !matches {
+        return Ok(false);
+    }
+
+    diesel::update(user_model::table.find(user_id))
+        .set(user_model::mfa.eq(Some(mfa_value)))
+        .execute(conn)
+        .map(|rows| rows == 1)
 }

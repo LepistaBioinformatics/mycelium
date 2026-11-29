@@ -434,7 +434,7 @@ registered in `hosted_login/mod.rs`; `AuthConfig.totp` passed as `web::Data`.
 
 ### T21b: TOTP replay protection
 
-**Status**: Done (1ff3230a)
+**Status**: Done (1ff3230a; review follow-ups 4493d55f and the Postgres row-lock commit after it)
 
 **What**: `Totp::Enabled` gains `last_verified_step: Option<u64>` (inside the `mfa` JSON column,
 serde default → no migration; kept by `encrypt_me`/`decrypt_me`/`redact_secrets`).
@@ -443,9 +443,9 @@ from the clock, and refuses steps `<=` the stored one. Every accepted code persi
 hosted-login challenge and enrollment, REST/RPC finish activation (`mark_totp_verified(user,
 step, ..)`); disable writes `Disabled` anyway.
 **Follow-up (review)**: every TOTP success write is conditional —
-`UserUpdating::compare_and_update_mfa(user_id, expected, new) -> bool` (Postgres: `UPDATE … WHERE
-mfa = $expected` with JSONB semantic equality; SQLite: IMMEDIATE transaction, stored text parsed and
-compared structurally). `false` fails closed (hosted login `Rejected`, REST/RPC finish `MYC00023`).
+`UserUpdating::compare_and_update_mfa(user_id, expected, new) -> bool` (Postgres: transaction with
+`SELECT mfa … FOR UPDATE`; SQLite: IMMEDIATE transaction; both parse the stored value and compare it
+structurally with `expected` before writing). `false` fails closed (hosted login `Rejected`, REST/RPC finish `MYC00023`).
 This prevents a stale write-back restoring an old secret over a concurrent reset/disable, and only
 one of two parallel requests with the same code wins.
 **Where**: `core/src/domain/entities/user/user_updating.rs`, `adapters/diesel_{postgres,sqlite}/
@@ -480,6 +480,8 @@ error.
 **Gate**: quick
 
 ### T23: Staff resets another user's TOTP
+
+**Status**: Done (468a9adb)
 
 **What**: `core/src/use_cases/super_users/staff/user/reset_user_totp.rs` (staff only, not self,
 `Totp::Disabled`, audit event `user.totp_reset`, email `email/mfa-reset-by-staff.*` 3 locales);
