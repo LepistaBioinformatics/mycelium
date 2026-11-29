@@ -10,7 +10,7 @@ use myc_core::domain::{
     dtos::{
         native_error_codes::NativeErrorCodes,
         token::{
-            EmailConfirmationTokenMeta, MagicLinkTokenMeta, MultiTypeMeta,
+            EmailConfirmationTokenMeta, EmailOwnershipTokenMeta, MultiTypeMeta,
             Token, UserAccountConnectionString,
         },
     },
@@ -84,22 +84,24 @@ impl TokenRegistration for TokenRegistrationSqlDbRepository {
         )))
     }
 
-    #[tracing::instrument(name = "create_magic_link_token", skip_all)]
-    async fn create_magic_link_token(
+    #[tracing::instrument(name = "create_email_ownership_token", skip_all)]
+    async fn create_email_ownership_token(
         &self,
-        meta: MagicLinkTokenMeta,
+        meta: EmailOwnershipTokenMeta,
         expires: DateTime<Local>,
     ) -> Result<CreateResponseKind<Token>, MappedErrors> {
-        // No encryption needed — token is a UUID, code is not secret
-        // once displayed; the DB is the source of truth for validity.
+        // No encryption needed — the code is short-lived and single-use;
+        // the DB is the source of truth for validity.
         let token = self.insert(meta, expires)?;
-        let meta: MagicLinkTokenMeta =
-            serde_json::from_str(&token.meta).unwrap();
+        let meta: EmailOwnershipTokenMeta = serde_json::from_str(&token.meta)
+            .map_err(|e| {
+            creation_err(format!("Could not parse the meta data: {e}"))
+        })?;
 
         Ok(CreateResponseKind::Created(Token::new(
             Some(token.id),
             self.expiration_to_local(&token.expiration),
-            MultiTypeMeta::MagicLink(meta),
+            MultiTypeMeta::EmailOwnership(meta),
         )))
     }
 }
@@ -157,7 +159,9 @@ mod tests {
     use myc_core::domain::{
         dtos::{
             email::Email,
-            token::{MagicLinkTokenMeta, MAX_FAILED_MAGIC_LINK_ATTEMPTS},
+            token::{
+                EmailOwnershipTokenMeta, MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS,
+            },
         },
         entities::TokenInvalidation,
     };
@@ -248,11 +252,12 @@ mod tests {
         };
 
         let email = Email::from_string("owner@acme.test".into())?;
-        let meta = MagicLinkTokenMeta::new(email.clone());
-        let display_token = meta.token.clone().expect("token must be set");
+        let mut meta = EmailOwnershipTokenMeta::new(email.clone());
+        let display_token = Uuid::new_v4().to_string();
+        meta.token = Some(display_token.clone());
 
         registration
-            .create_magic_link_token(
+            .create_email_ownership_token(
                 meta.clone(),
                 Local::now() + Duration::minutes(15),
             )
@@ -281,7 +286,7 @@ mod tests {
 
         // Phase 2: submit the code, record is deleted
         let verified = invalidation
-            .get_and_invalidate_magic_link_code(&email, &code)
+            .get_and_invalidate_email_ownership_code(&email, &code)
             .await?;
         assert!(matches!(
             verified,
@@ -290,7 +295,7 @@ mod tests {
 
         // Code is single-use: resubmitting must fail
         let reused = invalidation
-            .get_and_invalidate_magic_link_code(&email, &code)
+            .get_and_invalidate_email_ownership_code(&email, &code)
             .await?;
         assert!(matches!(
             reused,
@@ -299,35 +304,31 @@ mod tests {
 
         Ok(())
     }
-    async fn open_magic_link(
+    async fn create_code(
         registration: &TokenRegistrationSqlDbRepository,
-        invalidation: &TokenInvalidationSqlDbRepository,
         email: &Email,
+        expires: DateTime<Local>,
     ) -> Result<String, MappedErrors> {
-        let meta = MagicLinkTokenMeta::new(email.clone());
-        let display_token = meta.token.clone().expect("token must be set");
+        let meta = EmailOwnershipTokenMeta::new(email.clone());
+        let code = meta.code.clone();
 
         registration
-            .create_magic_link_token(meta, Local::now() + Duration::minutes(15))
+            .create_email_ownership_token(meta, expires)
             .await?;
 
-        match invalidation
-            .get_code_and_invalidate_display_token(email, &display_token)
-            .await?
-        {
-            mycelium_base::entities::FetchResponseKind::Found(code) => Ok(code),
-            mycelium_base::entities::FetchResponseKind::NotFound(_) => {
-                panic!("expected the display token to be found")
-            }
-        }
+        Ok(code)
     }
 
-    fn wrong_code(code: &str) -> String {
-        format!("{:06}", (code.parse::<u32>().unwrap() + 1) % 1_000_000)
+    async fn open_code(
+        registration: &TokenRegistrationSqlDbRepository,
+        email: &Email,
+    ) -> Result<String, MappedErrors> {
+        create_code(registration, email, Local::now() + Duration::minutes(15))
+            .await
     }
 
     #[tokio::test]
-    async fn magic_link_code_is_discarded_after_max_failed_attempts(
+    async fn email_ownership_code_is_accepted_once_through_sqlite(
     ) -> Result<(), MappedErrors> {
         let db = setup_temp_db();
         let registration = TokenRegistrationSqlDbRepository {
@@ -338,12 +339,81 @@ mod tests {
         };
 
         let email = Email::from_string("owner@acme.test".into())?;
-        let code =
-            open_magic_link(&registration, &invalidation, &email).await?;
+        let code = open_code(&registration, &email).await?;
 
-        for _ in 0..MAX_FAILED_MAGIC_LINK_ATTEMPTS {
+        let verified = invalidation
+            .get_and_invalidate_email_ownership_code(&email, &code)
+            .await?;
+        assert!(matches!(
+            verified,
+            mycelium_base::entities::FetchResponseKind::Found(())
+        ));
+
+        let reused = invalidation
+            .get_and_invalidate_email_ownership_code(&email, &code)
+            .await?;
+        assert!(matches!(
+            reused,
+            mycelium_base::entities::FetchResponseKind::NotFound(_)
+        ));
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn email_ownership_code_is_rejected_once_expired(
+    ) -> Result<(), MappedErrors> {
+        let db = setup_temp_db();
+        let registration = TokenRegistrationSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+        let invalidation = TokenInvalidationSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+
+        let email = Email::from_string("owner@acme.test".into())?;
+        let code = create_code(
+            &registration,
+            &email,
+            Local::now() - Duration::minutes(1),
+        )
+        .await?;
+
+        let verified = invalidation
+            .get_and_invalidate_email_ownership_code(&email, &code)
+            .await?;
+        assert!(matches!(
+            verified,
+            mycelium_base::entities::FetchResponseKind::NotFound(_)
+        ));
+
+        Ok(())
+    }
+
+    fn wrong_code(code: &str) -> String {
+        format!("{:06}", (code.parse::<u32>().unwrap() + 1) % 1_000_000)
+    }
+
+    #[tokio::test]
+    async fn email_ownership_code_is_discarded_after_max_failed_attempts(
+    ) -> Result<(), MappedErrors> {
+        let db = setup_temp_db();
+        let registration = TokenRegistrationSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+        let invalidation = TokenInvalidationSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+
+        let email = Email::from_string("owner@acme.test".into())?;
+        let code = open_code(&registration, &email).await?;
+
+        for _ in 0..MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS {
             let guess = invalidation
-                .get_and_invalidate_magic_link_code(&email, &wrong_code(&code))
+                .get_and_invalidate_email_ownership_code(
+                    &email,
+                    &wrong_code(&code),
+                )
                 .await?;
             assert!(matches!(
                 guess,
@@ -353,7 +423,7 @@ mod tests {
 
         // The right code no longer works: the record was discarded
         let verified = invalidation
-            .get_and_invalidate_magic_link_code(&email, &code)
+            .get_and_invalidate_email_ownership_code(&email, &code)
             .await?;
         assert!(matches!(
             verified,
@@ -364,7 +434,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn magic_link_code_still_works_below_max_failed_attempts(
+    async fn email_ownership_code_still_works_below_max_failed_attempts(
     ) -> Result<(), MappedErrors> {
         let db = setup_temp_db();
         let registration = TokenRegistrationSqlDbRepository {
@@ -375,17 +445,19 @@ mod tests {
         };
 
         let email = Email::from_string("owner@acme.test".into())?;
-        let code =
-            open_magic_link(&registration, &invalidation, &email).await?;
+        let code = open_code(&registration, &email).await?;
 
-        for _ in 1..MAX_FAILED_MAGIC_LINK_ATTEMPTS {
+        for _ in 1..MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS {
             invalidation
-                .get_and_invalidate_magic_link_code(&email, &wrong_code(&code))
+                .get_and_invalidate_email_ownership_code(
+                    &email,
+                    &wrong_code(&code),
+                )
                 .await?;
         }
 
         let verified = invalidation
-            .get_and_invalidate_magic_link_code(&email, &code)
+            .get_and_invalidate_email_ownership_code(&email, &code)
             .await?;
         assert!(matches!(
             verified,
@@ -396,7 +468,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn magic_link_failed_attempts_count_on_every_active_code(
+    async fn email_ownership_failed_attempts_count_on_every_active_code(
     ) -> Result<(), MappedErrors> {
         let db = setup_temp_db();
         let registration = TokenRegistrationSqlDbRepository {
@@ -407,10 +479,8 @@ mod tests {
         };
 
         let email = Email::from_string("owner@acme.test".into())?;
-        let first =
-            open_magic_link(&registration, &invalidation, &email).await?;
-        let second =
-            open_magic_link(&registration, &invalidation, &email).await?;
+        let first = open_code(&registration, &email).await?;
+        let second = open_code(&registration, &email).await?;
 
         // A guess that matches neither code
         let guess = (0..1_000_000)
@@ -418,16 +488,16 @@ mod tests {
             .find(|candidate| *candidate != first && *candidate != second)
             .unwrap();
 
-        for _ in 0..MAX_FAILED_MAGIC_LINK_ATTEMPTS {
+        for _ in 0..MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS {
             invalidation
-                .get_and_invalidate_magic_link_code(&email, &guess)
+                .get_and_invalidate_email_ownership_code(&email, &guess)
                 .await?;
         }
 
-        // Opening more links does not grant more guesses: both are gone
+        // Requesting more codes does not grant more guesses: both are gone
         for code in [first, second] {
             let verified = invalidation
-                .get_and_invalidate_magic_link_code(&email, &code)
+                .get_and_invalidate_email_ownership_code(&email, &code)
                 .await?;
             assert!(matches!(
                 verified,

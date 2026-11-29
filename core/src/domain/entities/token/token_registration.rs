@@ -1,5 +1,5 @@
 use crate::domain::dtos::token::{
-    EmailConfirmationTokenMeta, MagicLinkTokenMeta, Token,
+    EmailConfirmationTokenMeta, EmailOwnershipTokenMeta, Token,
     UserAccountConnectionString,
 };
 
@@ -27,9 +27,9 @@ pub trait TokenRegistration: Interface + Send + Sync {
         expires: DateTime<Local>,
     ) -> Result<CreateResponseKind<Token>, MappedErrors>;
 
-    async fn create_magic_link_token(
+    async fn create_email_ownership_token(
         &self,
-        meta: MagicLinkTokenMeta,
+        meta: EmailOwnershipTokenMeta,
         expires: DateTime<Local>,
     ) -> Result<CreateResponseKind<Token>, MappedErrors>;
 }

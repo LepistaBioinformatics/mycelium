@@ -1,17 +1,16 @@
 // ? ---------------------------------------------------------------------------
-// ? MagicLinkTokenMeta
+// ? EmailOwnershipTokenMeta
 //
-// Data type used during the magic link (passwordless) login procedure.
-//
-// Two-phase consumption:
-//   Phase 1 (display): `token` UUID is consumed (set to None).
-//                      The email link becomes single-use.
-//   Phase 2 (verify):  `code` + `email` pair is consumed (record deleted).
-//                      The 6-digit code is single-use.
+// One-time 6-digit code emailed to prove ownership of an address (staff
+// bootstrap). The `code` + `email` pair is consumed on verify (record
+// deleted), so the code is single-use.
 //
 // Each wrong code submitted for an email counts as a failed attempt on every
 // active record of that email. A record is discarded once it reaches
-// `MAX_FAILED_MAGIC_LINK_ATTEMPTS`, which bounds brute force on the code.
+// `MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS`, which bounds brute force on the code.
+//
+// The JSON field names are the stored record shape (no type tag is stored):
+// keep them stable so records written before a rename still deserialize.
 //
 // ? ---------------------------------------------------------------------------
 
@@ -20,21 +19,20 @@ use crate::domain::dtos::email::Email;
 use rand::random;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
-use uuid::Uuid;
 
-/// Wrong codes tolerated before a magic link record is discarded.
-pub const MAX_FAILED_MAGIC_LINK_ATTEMPTS: u8 = 5;
+/// Wrong codes tolerated before an email ownership record is discarded.
+pub const MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS: u8 = 5;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MagicLinkTokenMeta {
+pub struct EmailOwnershipTokenMeta {
     pub email: Email,
 
-    /// UUID placed in the email link. Set to `None` after the display page is
-    /// opened (phase 1 consumption). Once `None`, the display link is invalid.
+    /// Legacy magic-link display token. Only records whose token is `None`
+    /// accept the code; code-only records are created with `None`.
     pub token: Option<String>,
 
-    /// 6-digit code shown on the display page. Consumed on verify (phase 2).
+    /// 6-digit code sent by email. Consumed on verify.
     pub code: String,
 
     /// Wrong codes submitted for this email while the record was active.
@@ -42,11 +40,11 @@ pub struct MagicLinkTokenMeta {
     pub failed_attempts: u8,
 }
 
-impl MagicLinkTokenMeta {
+impl EmailOwnershipTokenMeta {
     pub fn new(email: Email) -> Self {
         Self {
             email,
-            token: Some(Uuid::new_v4().to_string()),
+            token: None,
             code: format!("{:06}", random::<u32>() % 1_000_000),
             failed_attempts: 0,
         }
@@ -60,7 +58,7 @@ impl MagicLinkTokenMeta {
     /// of attempts and must be discarded.
     pub fn register_failed_attempt(&mut self) -> bool {
         self.failed_attempts = self.failed_attempts.saturating_add(1);
-        self.failed_attempts >= MAX_FAILED_MAGIC_LINK_ATTEMPTS
+        self.failed_attempts >= MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS
     }
 }
 
@@ -77,12 +75,11 @@ mod tests {
     }
 
     #[test]
-    fn test_magic_link_token_meta_fields() {
-        let meta = MagicLinkTokenMeta::new(test_email());
+    fn test_email_ownership_token_meta_fields() {
+        let meta = EmailOwnershipTokenMeta::new(test_email());
 
         assert_eq!(meta.email.username, "test");
         assert_eq!(meta.email.domain, "example.com");
-        assert!(meta.token.is_some());
         assert_eq!(meta.code.len(), 6);
         assert!(
             meta.code.chars().all(|c| c.is_ascii_digit()),
@@ -91,10 +88,10 @@ mod tests {
     }
 
     #[test]
-    fn test_magic_link_token_meta_code_always_six_digits() {
+    fn test_email_ownership_token_meta_code_always_six_digits() {
         let email = test_email();
         for _ in 0..50 {
-            let meta = MagicLinkTokenMeta::new(email.clone());
+            let meta = EmailOwnershipTokenMeta::new(email.clone());
             assert_eq!(
                 meta.code.len(),
                 6,
@@ -108,10 +105,11 @@ mod tests {
     }
 
     #[test]
-    fn test_magic_link_token_meta_serialization_round_trip() {
-        let meta = MagicLinkTokenMeta::new(test_email());
+    fn test_email_ownership_token_meta_serialization_round_trip() {
+        let meta = EmailOwnershipTokenMeta::new(test_email());
         let json = serde_json::to_string(&meta).unwrap();
-        let restored: MagicLinkTokenMeta = serde_json::from_str(&json).unwrap();
+        let restored: EmailOwnershipTokenMeta =
+            serde_json::from_str(&json).unwrap();
 
         assert_eq!(restored.email.username, meta.email.username);
         assert_eq!(restored.email.domain, meta.email.domain);
@@ -121,8 +119,8 @@ mod tests {
     }
 
     #[test]
-    fn test_magic_link_token_meta_deserializes_records_without_attempts() {
-        let restored: MagicLinkTokenMeta =
+    fn test_email_ownership_token_meta_deserializes_records_without_attempts() {
+        let restored: EmailOwnershipTokenMeta =
             serde_json::from_value(serde_json::json!({
                 "email": { "username": "test", "domain": "example.com" },
                 "token": null,
@@ -134,8 +132,8 @@ mod tests {
     }
 
     #[test]
-    fn test_magic_link_token_meta_code_matches_only_exact_code() {
-        let meta = MagicLinkTokenMeta::new(test_email());
+    fn test_email_ownership_token_meta_code_matches_only_exact_code() {
+        let meta = EmailOwnershipTokenMeta::new(test_email());
         let wrong = format!(
             "{:06}",
             (meta.code.parse::<u32>().unwrap() + 1) % 1_000_000
@@ -148,10 +146,10 @@ mod tests {
     }
 
     #[test]
-    fn test_magic_link_token_meta_exhausts_after_max_attempts() {
-        let mut meta = MagicLinkTokenMeta::new(test_email());
+    fn test_email_ownership_token_meta_exhausts_after_max_attempts() {
+        let mut meta = EmailOwnershipTokenMeta::new(test_email());
 
-        for _ in 1..MAX_FAILED_MAGIC_LINK_ATTEMPTS {
+        for _ in 1..MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS {
             assert!(!meta.register_failed_attempt());
         }
 
@@ -159,12 +157,9 @@ mod tests {
     }
 
     #[test]
-    fn test_magic_link_token_meta_token_is_valid_uuid() {
-        let meta = MagicLinkTokenMeta::new(test_email());
-        let token_str = meta.token.unwrap();
-        assert!(
-            Uuid::parse_str(&token_str).is_ok(),
-            "token must be a valid UUID"
-        );
+    fn test_email_ownership_token_meta_is_code_only() {
+        let meta = EmailOwnershipTokenMeta::new(test_email());
+
+        assert!(meta.token.is_none());
     }
 }

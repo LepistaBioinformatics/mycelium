@@ -170,7 +170,7 @@ password_hash`), folded into `up.sql`; `schema.rs` and `IdentityProviderModel` u
 
 ### T6: Remove CLI `create-seed-account`
 
-**Status**: Done
+**Status**: Done (6ca1375a)
 
 **What**: Delete the CLI subcommand, `create_seed_staff_account` use-case (and its tests) and the
 `rpassword` dependency.

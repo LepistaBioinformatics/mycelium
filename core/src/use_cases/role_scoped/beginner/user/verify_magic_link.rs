@@ -32,7 +32,7 @@ pub async fn verify_magic_link(
     // ? -----------------------------------------------------------------------
 
     match token_invalidation_repo
-        .get_and_invalidate_magic_link_code(&email, &code)
+        .get_and_invalidate_email_ownership_code(&email, &code)
         .await?
     {
         FetchResponseKind::NotFound(_) => {

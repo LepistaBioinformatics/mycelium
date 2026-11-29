@@ -13,7 +13,8 @@ use myc_core::domain::{
         email::Email,
         native_error_codes::NativeErrorCodes,
         token::{
-            EmailConfirmationTokenMeta, MagicLinkTokenMeta, UserRelatedMeta,
+            EmailConfirmationTokenMeta, EmailOwnershipTokenMeta,
+            UserRelatedMeta,
         },
     },
     entities::TokenInvalidation,
@@ -186,9 +187,12 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
                     None => return Ok(None),
                 };
 
-                let meta: MagicLinkTokenMeta = from_value(record.meta.clone())
-                    .map_err(|e| {
-                        error!("Error deserializing magic link meta: {}", e);
+                let meta: EmailOwnershipTokenMeta =
+                    from_value(record.meta.clone()).map_err(|e| {
+                        error!(
+                            "Error deserializing email ownership meta: {}",
+                            e
+                        );
                         diesel::result::Error::RollbackTransaction
                     })?;
 
@@ -230,10 +234,10 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
     }
 
     #[tracing::instrument(
-        name = "get_and_invalidate_magic_link_code",
+        name = "get_and_invalidate_email_ownership_code",
         skip_all
     )]
-    async fn get_and_invalidate_magic_link_code(
+    async fn get_and_invalidate_email_ownership_code(
         &self,
         email: &Email,
         code: &str,
@@ -270,11 +274,16 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
                     .bind::<Text, _>(&domain)
                     .load::<TokenModel>(conn)
                     .map_err(|e| {
-                        error!("Error fetching magic link code token: {}", e);
+                        error!(
+                            "Error fetching email ownership code token: {}",
+                            e
+                        );
                         diesel::result::Error::RollbackTransaction
                     })?;
 
-                consume_or_penalize_magic_link_codes(conn, tokens, &code_val)
+                consume_or_penalize_email_ownership_codes(
+                    conn, tokens, &code_val,
+                )
             });
 
         match result {
@@ -284,7 +293,7 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
                     .to_string(),
             ))),
             Err(e) => fetching_err(format!(
-                "Unexpected error on fetching magic link code: {}",
+                "Unexpected error on fetching email ownership code: {}",
                 e
             ))
             .as_error(),
@@ -293,12 +302,12 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
 }
 
 // ? ---------------------------------------------------------------------------
-// ? Magic link code check
+// ? Email ownership code check
 // ? ---------------------------------------------------------------------------
 
 /// Delete the record holding `code` and return `true`. When no record holds
 /// it, count a failed attempt on every record and delete the exhausted ones.
-fn consume_or_penalize_magic_link_codes(
+fn consume_or_penalize_email_ownership_codes(
     conn: &mut PgConnection,
     tokens: Vec<TokenModel>,
     code: &str,
@@ -306,10 +315,11 @@ fn consume_or_penalize_magic_link_codes(
     let mut records = Vec::with_capacity(tokens.len());
 
     for token in tokens {
-        let meta: MagicLinkTokenMeta = from_value(token.meta).map_err(|e| {
-            error!("Error deserializing magic link meta: {}", e);
-            diesel::result::Error::RollbackTransaction
-        })?;
+        let meta: EmailOwnershipTokenMeta =
+            from_value(token.meta).map_err(|e| {
+                error!("Error deserializing email ownership meta: {}", e);
+                diesel::result::Error::RollbackTransaction
+            })?;
 
         records.push((token.id, meta));
     }
@@ -324,16 +334,16 @@ fn consume_or_penalize_magic_link_codes(
     }
 
     for (id, mut meta) in records {
-        penalize_magic_link_record(conn, id, &mut meta)?;
+        penalize_email_ownership_record(conn, id, &mut meta)?;
     }
 
     Ok(false)
 }
 
-fn penalize_magic_link_record(
+fn penalize_email_ownership_record(
     conn: &mut PgConnection,
     id: i32,
-    meta: &mut MagicLinkTokenMeta,
+    meta: &mut EmailOwnershipTokenMeta,
 ) -> Result<(), diesel::result::Error> {
     if meta.register_failed_attempt() {
         diesel::delete(token_model::table.find(id)).execute(conn)?;
@@ -341,7 +351,7 @@ fn penalize_magic_link_record(
     }
 
     let meta_value = to_value(&*meta).map_err(|e| {
-        error!("Error serializing magic link meta: {}", e);
+        error!("Error serializing email ownership meta: {}", e);
         diesel::result::Error::RollbackTransaction
     })?;
 

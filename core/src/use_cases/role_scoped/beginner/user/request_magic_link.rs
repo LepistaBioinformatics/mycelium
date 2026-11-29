@@ -3,7 +3,7 @@ use crate::{
         dtos::{
             email::Email,
             native_error_codes::NativeErrorCodes,
-            token::{MagicLinkTokenMeta, MultiTypeMeta},
+            token::{EmailOwnershipTokenMeta, MultiTypeMeta},
         },
         entities::{LocalMessageWrite, TenantFetching, TokenRegistration},
     },
@@ -16,6 +16,7 @@ use mycelium_base::{
     entities::CreateResponseKind,
     utils::errors::{use_case_err, MappedErrors},
 };
+use uuid::Uuid;
 
 #[tracing::instrument(name = "request_magic_link", skip_all)]
 pub async fn request_magic_link(
@@ -33,14 +34,15 @@ pub async fn request_magic_link(
     // ? Generate magic link token meta (UUID + 6-digit code)
     // ? -----------------------------------------------------------------------
 
-    let meta = MagicLinkTokenMeta::new(email.clone());
+    let mut meta = EmailOwnershipTokenMeta::new(email.clone());
+    meta.token = Some(Uuid::new_v4().to_string());
 
     // ? -----------------------------------------------------------------------
     // ? Persist the token with a 15-minute TTL
     // ? -----------------------------------------------------------------------
 
     let token = match token_registration_repo
-        .create_magic_link_token(
+        .create_email_ownership_token(
             meta.clone(),
             Local::now()
                 + chrono::Duration::seconds(
@@ -62,7 +64,7 @@ pub async fn request_magic_link(
     };
 
     let token_meta = match token.meta {
-        MultiTypeMeta::MagicLink(m) => m,
+        MultiTypeMeta::EmailOwnership(m) => m,
         _ => return use_case_err("Invalid token type").as_error(),
     };
 
