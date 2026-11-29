@@ -155,7 +155,7 @@ password_hash`), folded into `up.sql`; `schema.rs` and `IdentityProviderModel` u
 
 ### T5: SQLite migration — rebuild `identity_provider`
 
-**Status**: Done
+**Status**: Done (d9a42e22)
 
 **What**: `adapters/diesel_sqlite/migrations/2026-MM-DD-000000_drop_identity_provider_password_hash/{up,down}.sql`
 (create new table, copy `user_id, name`, drop, rename; recreate constraints); `schema.rs`, model.
@@ -170,6 +170,8 @@ password_hash`), folded into `up.sql`; `schema.rs` and `IdentityProviderModel` u
 
 ### T6: Remove CLI `create-seed-account`
 
+**Status**: Done
+
 **What**: Delete the CLI subcommand, `create_seed_staff_account` use-case (and its tests) and the
 `rpassword` dependency.
 **Where**: `ports/cli/src/{main.rs,cmds/accounts.rs}`, `ports/cli/Cargo.toml`,
@@ -177,8 +179,10 @@ password_hash`), folded into `up.sql`; `schema.rs` and `IdentityProviderModel` u
 **Depends on**: T3
 **Requirement**: TOTP-13
 **Done when**:
-- [ ] `grep -rn "create-seed-account\|create_seed_staff_account\|rpassword"` → only CHANGELOG/specs
-- [ ] Gate: full
+- [x] `grep -rn "create-seed-account\|create_seed_staff_account\|rpassword"` → only CHANGELOG/specs
+      (deviation: `rpassword` kept — still hides the `Database URL:` prompt of every CLI
+      command in `functions/try_to_resolve_database_url.rs`; docs left for T25)
+- [x] Gate: full
 **Tests**: none (deletion)
 **Gate**: full
 
