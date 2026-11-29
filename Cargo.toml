@@ -51,6 +51,10 @@ hmac = "0.12"
 # Used by the notifier's local-transport stub (standalone builds) to render
 # HTML emails as terminal-readable text; not compiled into full mode.
 html2text = "0.17"
+# CIDR matching for `[api] trustedProxies` (client IP resolution behind a
+# reverse proxy). Already in the lockfile via reqwest/hyper-util; avoids
+# hand-rolled CIDR math.
+ipnet = "2.12"
 sha2 = "0.10"
 secrecy = "0.8"
 subtle = "2"

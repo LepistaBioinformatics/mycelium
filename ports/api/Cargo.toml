@@ -69,6 +69,7 @@ chrono.workspace = true
 futures.workspace = true
 hex.workspace = true
 http.workspace = true
+ipnet.workspace = true
 jsonwebtoken.workspace = true
 jwt.workspace = true
 lazy_static.workspace = true

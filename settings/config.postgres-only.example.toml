@@ -238,6 +238,19 @@ gatewayTimeout = 60
 healthCheckInterval = 120
 maxRetryCount = 3
 allowedOrigins = ["http://localhost:8080"]
+
+# Reverse proxies (e.g. the Kubernetes ingress controller) whose forwarded
+# header carries the real client IP, as CIDRs or single addresses. Optional
+# -- defaults to an empty list: the TCP peer address is the client IP and
+# forwarded headers are ignored (right for direct exposure). When the peer is
+# trusted, the right-most hop of `trustedProxyHeader` that is not trusted is
+# the client IP. Prefer the ingress pods' CIDR/IPs over the whole pod CIDR
+# (any trusted pod can forge the header). An invalid entry fails startup.
+# trustedProxies = ["10.244.0.0/16"]
+
+# The only header read from a trusted proxy: "x-forwarded-for" (default) or
+# "forwarded" (RFC 7239). Pick the one your proxy overwrites.
+# trustedProxyHeader = "x-forwarded-for"
 tls = "disabled"
 
 [api.cache]
