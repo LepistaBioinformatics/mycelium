@@ -386,15 +386,17 @@ outcome `SecondFactorRequired`; `HostedLoginCodeCheck::SecondFactorRequired`; he
 
 ### T19: `prepare_hosted_login_totp_enrollment`
 
+**Status**: Done (5e58f2b1)
+
 **What**: New use-case: ensure user; fresh secret when session has no digest (overwrites any
 pre-existing unverified secret), store SHA-256 digest on session; reuse when digest matches;
 returns otpauth URL + QR base64.
 **Depends on**: T12, T16
 **Requirement**: TOTP-06, TOTP-07
 **Done when**:
-- [ ] Unit tests: pre-existing unverified secret is NOT reused on first render; second render in
+- [x] Unit tests: pre-existing unverified secret is NOT reused on first render; second render in
       same session returns same secret; session without Enrollment stage ⇒ NotFound
-- [ ] Gate: quick
+- [x] Gate: quick
 **Tests**: unit
 **Gate**: quick
 
