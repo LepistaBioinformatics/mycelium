@@ -1,0 +1,570 @@
+# Staff TOTP Enforcement Tasks
+
+**Design**: `.claude/specs/features/staff-totp-enforcement/design.md`
+**Status**: Draft
+
+**Branch**: gateway `feat/staff-totp-enforcement` from `develop`; webapp `feat/hosted-login-only`
+from `develop`. **No commits until the user runs UAT and approves** (commit-validation rule);
+the commit plan at the bottom is applied only after approval.
+
+**Gates** (from `.claude/rules/gate-checks.md`):
+
+- **quick**: `cargo test -p <crate> <filter>` for the touched crate.
+- **full**: `cargo fmt --all -- --check && cargo build --workspace && cargo test --workspace --all`
+  (also `cargo build -p myc-api --no-default-features --features standalone` and
+  `--features postgres-only` when adapters change).
+- **webapp**: `yarn build && yarn lint` (in `modules/mycelium-webapp`).
+
+**Test convention** (TESTING.md has no mandatory matrix; observed convention adopted):
+
+| Layer | Tests |
+|---|---|
+| core dtos / use-cases / models | unit (`#[cfg(test)]`, mockall) |
+| diesel_sqlite repositories | unit (in-memory SQLite, like `hosted_login/tests.rs`) |
+| diesel_postgres repositories | none in-crate (no test DB) → full gate build |
+| ports/api handlers, templates | none → full gate + UAT |
+| webapp screens | build + lint (existing vitest tests updated if they reference removed code) |
+
+**Parallelism**: one shared working tree and one cargo target dir → Rust tasks run
+**sequentially**. Only the webapp task (T24) is `[P]` (different module, no cargo).
+Sub-agents: never `git stash` / `checkout` / `reset`.
+
+---
+
+## Execution Plan
+
+### Phase A — Password removal (sequential)
+
+```
+T1 → T2 → T3 → T4 → T5 → T6
+```
+
+### Phase B — Magic link removal and bootstrap (sequential)
+
+```
+T2 → T7 → T8 → T9
+```
+
+### Phase C — TOTP policy and hosted-login second factor (sequential)
+
+```
+T10 → T11
+T9 → T12 → T13
+T11, T12 → T14
+T15 → T16 → T17
+T11, T16 → T18
+T12, T16 → T19 → T20
+T18, T20 → T21
+T10 → T22
+T12 → T23
+```
+
+### Phase D — Webapp, docs, verification
+
+```
+T24 [P]  (any time; no gateway dependency)
+T6, T21, T22, T23 → T25 → T26
+T24 → T26
+```
+
+Run order used in Execute: T1 T2 T3 T4 T5 T6 T7 T8 T9 T10 T11 T12 T13 T14 T15 T16 T17 T18 T19
+T20 T21 T22 T23 T25 T26, with T24 in parallel.
+
+---
+
+## Task Breakdown
+
+### T1: Rename `PasswordHash` → `SecretHash`
+
+**What**: Rename the Argon2 hasher and `hash_user_password` → `hash_secret` across the workspace;
+no behavior change.
+**Where**: `core/src/domain/dtos/user.rs` (type), all users (`token/meta/*`, adapters, use-cases).
+**Depends on**: None
+**Requirement**: TOTP-11
+**Done when**:
+- [ ] `grep -rn "PasswordHash\|hash_user_password" --include=*.rs` returns nothing
+- [ ] Existing tests in `user.rs`, `user_related_meta.rs`, `account_related_meta.rs` pass unchanged
+- [ ] Gate: full
+**Tests**: unit (existing, renamed)
+**Gate**: full
+
+### T2: Remove password login and password reset
+
+**What**: Delete REST `/login`, `/start-password-reset`, `/reset-password`; RPC
+`checkEmailPasswordValidity`, `startPasswordRedefinition`, `checkTokenAndResetPassword` (method
+names, params, dispatcher arms, OpenRPC); use-cases `check_email_password_validity`,
+`start_password_redefinition`, `check_token_and_reset_password`; `UserUpdating::update_password`
+(trait + 2 adapters); password-change token (`PasswordChangeTokenMeta`,
+`MultiTypeMeta::PasswordChange`, `create_password_change_token`, its invalidation in 2
+adapters); `email/password-reset-*` templates (3 locales); OpenAPI registrations. Native error
+codes kept, doc-commented as deprecated.
+**Where**: `core/src/use_cases/role_scoped/beginner/user/`, `core/src/domain/{entities,dtos/token}`,
+`adapters/diesel_{postgres,sqlite}/src/repositories/{user,token}/`,
+`ports/api/src/rest/role_scoped/beginners/user_endpoints.rs`, `ports/api/src/rpc/**`,
+`ports/api/src/openapi/mod.rs`, `templates/*/email/password-reset-*`.
+**Depends on**: T1
+**Requirement**: TOTP-10
+**Done when**:
+- [ ] None of the listed symbols/routes/methods exist (grep)
+- [ ] `/login` path still referenced only by `MyceliumLoginResponse` users that T9 removes
+- [ ] Gate: full (test count may drop only by deleted password tests — list them in the report)
+**Tests**: none new (pure deletion)
+**Gate**: full
+
+### T3: `Provider::Internal` without hash
+
+**What**: `enum Provider { External(String), Internal }`; `ensure_principal_user_by_email`
+creates `Internal`; `create_default_user` drops `password` and requires a provider name (error
+otherwise); REST body drops `password`; adapters map `name IS NULL ⇒ Internal` and stop writing
+`password_hash`.
+**Where**: `core/src/domain/dtos/user.rs`, `ensure_principal_user_by_email.rs`,
+`create_default_user/mod.rs`, `user_endpoints.rs`, `adapters/*/repositories/user/*`.
+**Depends on**: T2
+**Requirement**: TOTP-11, TOTP-14
+**Done when**:
+- [ ] Unit test: `create_default_user` without provider → error
+- [ ] Unit test: `ensure_principal_user_by_email` creates `Provider::Internal`
+- [ ] SQLite user repo tests updated (registration/fetch round-trip of `Internal` and `External`)
+- [ ] Gate: full
+**Tests**: unit
+**Gate**: full
+
+### T4: Postgres migration — drop `password_hash`
+
+**What**: `adapters/diesel_postgres/sql/migrations/2026MMDD_01_drop_identity_provider_password_hash.sql`
+(idempotent: `DROP CONSTRAINT IF EXISTS unique_user_password_hash`, `DROP COLUMN IF EXISTS
+password_hash`), folded into `up.sql`; `schema.rs` and `IdentityProviderModel` updated.
+**Depends on**: T3
+**Requirement**: TOTP-12
+**Done when**:
+- [ ] Migration applied twice on a dev Postgres without error
+- [ ] Fresh `up.sql` install has no `password_hash`
+- [ ] Gate: full + `--features postgres-only` build
+**Tests**: none (no in-crate PG tests) — verified by applying the migration
+**Gate**: full
+
+### T5: SQLite migration — rebuild `identity_provider`
+
+**What**: `adapters/diesel_sqlite/migrations/2026-MM-DD-000000_drop_identity_provider_password_hash/{up,down}.sql`
+(create new table, copy `user_id, name`, drop, rename; recreate constraints); `schema.rs`, model.
+**Depends on**: T4
+**Requirement**: TOTP-12
+**Done when**:
+- [ ] Unit test: DB migrated from the previous schema with a user holding a hash → user loads as
+      `Provider::Internal`
+- [ ] Gate: full + `--features standalone` build
+**Tests**: unit
+**Gate**: full
+
+### T6: Remove CLI `create-seed-account`
+
+**What**: Delete the CLI subcommand, `create_seed_staff_account` use-case (and its tests) and the
+`rpassword` dependency.
+**Where**: `ports/cli/src/{main.rs,cmds/accounts.rs}`, `ports/cli/Cargo.toml`,
+`core/src/use_cases/super_users/staff/account/create_seed_staff_account.rs`.
+**Depends on**: T3
+**Requirement**: TOTP-13
+**Done when**:
+- [ ] `grep -rn "create-seed-account\|create_seed_staff_account\|rpassword"` → only CHANGELOG/specs
+- [ ] Gate: full
+**Tests**: none (deletion)
+**Gate**: full
+
+### T7: Bootstrap email code (rename magic-link token)
+
+**What**: Rename `MagicLinkToken` → `EmailOwnershipToken` (dto, `TokenRegistration`/
+`TokenInvalidation` methods, 2 adapters); move `request_magic_link`/`verify_magic_link` to
+`core/src/use_cases/super_users/staff/bootstrap/{request_bootstrap_email_code,verify_bootstrap_email_code}.rs`
+without the display URL; new templates `email/bootstrap-email-code.{jinja,subject}` (3 locales).
+**Depends on**: T2
+**Requirement**: TOTP-08
+**Done when**:
+- [ ] Unit tests: request creates token + dispatches `email/bootstrap-email-code`; verify accepts
+      right code once, rejects wrong/expired/reused
+- [ ] Gate: full
+**Tests**: unit
+**Gate**: full
+
+### T8: Bootstrap handlers without session
+
+**What**: `bootstrap_request_code` uses T7 (no display URL); `bootstrap_complete` → secret check →
+verify code → `claim_staff_bootstrap` → `200 {}` (no `encode_jwt`); update
+`templates/web/instance-bootstrap-claim.html` copy ("enter the code from your email").
+**Where**: `ports/api/src/rest/instance/{bootstrap_request_code,bootstrap_complete}.rs`, template.
+**Depends on**: T7
+**Requirement**: TOTP-08, TOTP-09
+**Done when**:
+- [ ] `bootstrap_complete.rs` no longer imports `encode_jwt` / `MyceliumLoginResponse`
+- [ ] OpenAPI response for complete is `200` empty object
+- [ ] Gate: full
+**Tests**: none (handler) → UAT step U1
+**Gate**: full
+
+### T9: Remove magic link and legacy JWT-minting endpoints
+
+**What**: Delete REST `magic-link/{request,display,verify}`, `web/magic-link-display*.html`,
+`email/magic-link-request.*` (3 locales); REST `/totp/check-token`, RPC `totpCheckToken`,
+use-case `totp_check_token`; `MyceliumLoginResponse`; OpenAPI/OpenRPC entries.
+**Depends on**: T8
+**Requirement**: TOTP-15, TOTP-19
+**Done when**:
+- [ ] `grep -rni "magic.link\|magic_link\|totp_check_token\|MyceliumLoginResponse" core ports adapters templates`
+      → nothing (except CHANGELOGs)
+- [ ] `encode_jwt` callers: only `rest/hosted_login/exchange_token_url.rs`
+- [ ] Gate: full
+**Tests**: none (deletion)
+**Gate**: full
+
+### T10: `TotpPolicyConfig`
+
+**What**: `core/src/models/totp_policy_config.rs` (`TotpRequiredAccountTypes`,
+`TotpRequiredAccountType { Staff, Manager }`, `covers(&AccountType)` with manager ⇒ staff);
+`AuthConfig.totp` with `#[serde(default)]`; commented `[auth.totp]` block in the 3 example tomls +
+`config.dev.for-docker.toml`.
+**Depends on**: None
+**Requirement**: TOTP-01, TOTP-02
+**Done when**:
+- [ ] Unit tests: absent ⇒ empty; `["staff"]` covers Staff only; `["manager"]` covers Manager and
+      Staff; TenantManager never covered; unknown value ⇒ deserialization error
+- [ ] Gate: quick `cargo test -p myc-core totp_policy` + `cargo test -p myc-http-tools auth_config`
+**Tests**: unit
+**Gate**: quick
+
+### T11: `evaluate_totp_requirement`
+
+**What**: `TotpRequirement { NotRequired, Challenge, Enrollment }` in
+`core/src/domain/dtos/totp_requirement.rs`; use-case
+`core/src/use_cases/shared/totp/evaluate_totp_requirement.rs`.
+**Depends on**: T10
+**Requirement**: TOTP-03, TOTP-05, TOTP-06
+**Done when**:
+- [ ] Unit tests (mock `AccountFetching`): verified TOTP ⇒ Challenge without fetching account;
+      covered without TOTP ⇒ Enrollment; uncovered without TOTP ⇒ NotRequired; no account ⇒
+      NotRequired; fetch error ⇒ Err
+- [ ] Gate: quick `cargo test -p myc-core evaluate_totp_requirement`
+**Tests**: unit
+**Gate**: quick
+
+### T12: Extract TOTP primitives
+
+**What**: `core/src/use_cases/shared/totp/{provision_pending_totp,verify_totp_code}.rs` (system
+DEK, no `tenant_id` param); `totp_start_activation`, `totp_finish_activation`, `totp_disable`
+become thin wrappers.
+**Depends on**: T9
+**Requirement**: TOTP-06, TOTP-07
+**Done when**:
+- [ ] Unit tests: provisioned secret round-trips through `verify_totp_code` with a code generated
+      from it; wrong code ⇒ false; undecryptable secret ⇒ Err (never `true`)
+- [ ] Gate: quick `cargo test -p myc-core totp`
+**Tests**: unit
+**Gate**: quick
+
+### T13: Bind TOTP endpoints to the authenticated user (IDOR)
+
+**What**: RPC `totpStartActivation`, `totpFinishActivation`, `totpDisable` take the email from the
+authenticated profile; `email` removed from their params + OpenRPC; REST already uses the
+credential email — verify and keep.
+**Where**: `ports/api/src/rpc/{params,dispatchers,openrpc/methods}/beginners.rs`
+**Depends on**: T12
+**Requirement**: TOTP-17
+**Done when**:
+- [ ] No `p.email` used in the TOTP dispatcher arms
+- [ ] Gate: full
+**Tests**: none (dispatcher) → UAT step U6
+**Gate**: full
+
+### T14: Refuse disabling required TOTP
+
+**What**: `totp_disable` calls `evaluate_totp_requirement`-style coverage check and refuses with a
+new native error code when covered (policy passed from the handler/dispatcher).
+**Depends on**: T11, T12
+**Requirement**: TOTP-18
+**Done when**:
+- [ ] Unit tests: covered ⇒ coded error, `update_mfa` never called; uncovered ⇒ disabled
+- [ ] New `NativeErrorCodes` entry documented in `native_error_codes.rs`
+- [ ] Gate: quick `cargo test -p myc-core totp_disable`
+**Tests**: unit
+**Gate**: quick
+
+### T15: Hosted-login second-factor stage (DTO)
+
+**What**: `HostedLoginSecondFactor` + `HostedLoginSecondFactorStage` DTO;
+`HostedLoginSession.second_factor` (`#[serde(default)]`); `check_code(.., second_factor)`;
+outcome `SecondFactorRequired`; `HostedLoginCodeCheck::SecondFactorRequired`; helpers
+`reserve_attempt()` / `complete(authorization_code)`.
+**Where**: `core/src/domain/dtos/hosted_login/`
+**Depends on**: None
+**Requirement**: TOTP-03, TOTP-04, TOTP-06
+**Done when**:
+- [ ] Unit tests: right email code + stage ⇒ no authorization, stage set, email code cleared;
+      right code + None ⇒ today's behavior; reserve_attempt exhausts at
+      `MAX_FAILED_HOSTED_LOGIN_ATTEMPTS`; old JSON without `secondFactor` deserializes
+- [ ] Gate: quick `cargo test -p myc-core hosted_login`
+**Tests**: unit
+**Gate**: quick
+
+### T16: Session repo trait + Postgres implementation
+
+**What**: `HostedLoginSessionInvalidation::check_code_and_issue_authorization_code(.., second_factor, second_factor_expires)`,
+`reserve_second_factor_attempt`, `complete_second_factor`, plus
+`HostedLoginSessionUpdating::set_enrollment_secret_digest`; Postgres impl with `FOR UPDATE`.
+**Where**: `core/src/domain/entities/hosted_login/`, `adapters/diesel_postgres/src/repositories/hosted_login/`
+**Depends on**: T15
+**Requirement**: TOTP-03, TOTP-04
+**Done when**:
+- [ ] Mock-based callers compile (existing `verify_hosted_login_code` tests updated)
+- [ ] Gate: full + `--features postgres-only` build
+**Tests**: unit (updated mocks)
+**Gate**: full
+
+### T17: Session repo SQLite implementation
+
+**What**: Same methods in `adapters/diesel_sqlite/src/repositories/hosted_login/`.
+**Depends on**: T16
+**Requirement**: TOTP-03, TOTP-04
+**Done when**:
+- [ ] `tests.rs`: second-factor stage persists; reserve counts and exhausts; complete issues
+      authorization and clears stage; expiration moved to 600 s then to auth TTL
+- [ ] Gate: full + `--features standalone` build
+**Tests**: unit
+**Gate**: full
+
+### T18: `verify_hosted_login_code` decides the stage
+
+**What**: Before the atomic check, load the pending user (not redacted) and call
+`evaluate_totp_requirement`; pass stage to repo; return `SecondFactorRequired`.
+**Depends on**: T11, T16
+**Requirement**: TOTP-03, TOTP-05
+**Done when**:
+- [ ] Unit tests: covered user ⇒ repo called with stage; unknown user ⇒ stage None; wrong CSRF ⇒
+      no lookup side effects; lookup error ⇒ Err (fail closed)
+- [ ] Gate: quick `cargo test -p myc-core verify_hosted_login_code`
+**Tests**: unit
+**Gate**: quick
+
+### T19: `prepare_hosted_login_totp_enrollment`
+
+**What**: New use-case: ensure user; fresh secret when session has no digest (overwrites any
+pre-existing unverified secret), store SHA-256 digest on session; reuse when digest matches;
+returns otpauth URL + QR base64.
+**Depends on**: T12, T16
+**Requirement**: TOTP-06, TOTP-07
+**Done when**:
+- [ ] Unit tests: pre-existing unverified secret is NOT reused on first render; second render in
+      same session returns same secret; session without Enrollment stage ⇒ NotFound
+- [ ] Gate: quick
+**Tests**: unit
+**Gate**: quick
+
+### T20: `verify_hosted_login_totp`
+
+**What**: New use-case: CSRF → `reserve_second_factor_attempt` → `verify_totp_code` → on success
+(Enrollment ⇒ `update_mfa` verified) `complete_second_factor`.
+**Depends on**: T19
+**Requirement**: TOTP-03, TOTP-04, TOTP-07
+**Done when**:
+- [ ] Unit tests: right code (Challenge) ⇒ Verified + auth code; right code (Enrollment) ⇒ mfa
+      marked verified before completing; wrong ⇒ Rejected; exhausted ⇒ NotFound; decrypt error ⇒
+      Err and no completion
+- [ ] Gate: quick
+**Tests**: unit
+**Gate**: quick
+
+### T21: Hosted-login TOTP pages and routes
+
+**What**: `submit_code_url` 303 → `GET /totp` keeping cookie; `second_factor_page_url.rs`
+(GET), `submit_totp_url.rs` (POST), `render_second_factor_page.rs`, `redirect_to_client.rs`
+(extracted); templates `web/hosted-login-totp.html`, `web/hosted-login-totp-enroll.html`; routes
+registered in `hosted_login/mod.rs`; `AuthConfig.totp` passed as `web::Data`.
+**Depends on**: T18, T20
+**Requirement**: TOTP-03, TOTP-06
+**Done when**:
+- [ ] Gate: full (all three feature sets build)
+**Tests**: none (handlers) → UAT steps U2–U5
+**Gate**: full
+
+### T22: Telegram refuses covered accounts
+
+**What**: `login_via_telegram` receives the policy and refuses covered `account_type` with a coded
+error.
+**Where**: `core/src/use_cases/gateway/telegram/login.rs`, `ports/api/src/rest/telegram/mod.rs`
+**Depends on**: T10
+**Requirement**: TOTP-21
+**Done when**:
+- [ ] Unit tests: Staff account + `["manager"]` ⇒ refused; uncovered ⇒ connection string issued
+- [ ] Gate: quick `cargo test -p myc-core telegram`
+**Tests**: unit
+**Gate**: quick
+
+### T23: Staff resets another user's TOTP
+
+**What**: `core/src/use_cases/super_users/staff/user/reset_user_totp.rs` (staff only, not self,
+`Totp::Disabled`, audit event `user.totp_reset`, email `email/mfa-reset-by-staff.*` 3 locales);
+RPC `staff.users.resetTotp` + OpenRPC.
+**Depends on**: T12
+**Requirement**: TOTP-22
+**Done when**:
+- [ ] Unit tests: non-staff ⇒ refused; self ⇒ refused; staff on other ⇒ `update_mfa(Disabled)`,
+      audit emitted, notification dispatched
+- [ ] Gate: full
+**Tests**: unit
+**Gate**: full
+
+### T24: Webapp — hosted login only [P]
+
+**What**: `LoginPage` uses only `useHostedLogin`; delete `services/auth/magic-link.ts` and its
+i18n keys (en/pt-br/es); update tests that reference it; regenerate
+`src/services/openapi/mycelium-schema.d.ts` from the T9+ gateway OpenAPI (if regeneration needs
+the running gateway, do it after T21 and note it).
+**Where**: `modules/mycelium-webapp/src/`
+**Depends on**: None (schema regeneration after T21)
+**Requirement**: TOTP-16
+**Done when**:
+- [ ] `grep -rni "magic" src` → nothing
+- [ ] Gate: webapp (`yarn build && yarn lint`, vitest suite passes)
+**Tests**: existing unit tests updated
+**Gate**: webapp
+
+### T25: Docs, OpenRPC schema, changelog
+
+**What**: Book chapters 03, 04, 10, 11, 18, 23 (+ pt-BR translations), `redoc-intro.md`,
+`test/openrpc/schema.json`, CHANGELOG `BREAKING` section (removed routes/methods/CLI, 10.0.0),
+`[auth.totp]` reference incl. "manager covers staff", TOTP recovery (staff reset + single-staff
+SQL procedure), Telegram refusal.
+**Depends on**: T6, T21, T22, T23
+**Requirement**: TOTP-20
+**Done when**:
+- [ ] `grep -rni "password\|magic.link" docs/book/src` → only historical/explanatory mentions
+- [ ] OpenRPC schema test (if any) passes; Gate: full
+**Tests**: none
+**Gate**: full
+
+### T26: Final verification
+
+**What**: Full gate on gateway (3 feature sets) and webapp; run the UAT checklist below with the
+user.
+**Depends on**: T24, T25
+**Done when**:
+- [ ] All gates green; test counts reported vs. baseline
+- [ ] User ran UAT and approved → then commit plan
+
+**UAT checklist** (standalone mode is enough):
+
+- U1 Fresh DB → bootstrap page → email code → "claimed" (no token) → normal hosted login.
+- U2 `requiredFor = ["staff"]`, staff without TOTP → enrollment page with QR; F5 keeps the same
+  secret; wrong code shows error; right code → logged in.
+- U3 Same staff, new login → challenge page; 5 wrong codes → back to email step.
+- U4 Regular user without TOTP → login unchanged (no TOTP page).
+- U5 `requiredFor = ["manager"]` → staff still challenged.
+- U6 RPC `totpDisable` as covered staff → coded error; staff resets another user's TOTP → that
+  user re-enrolls on next login.
+- U7 Former password user (seed data) logs in via hosted login with the same account.
+
+---
+
+## Validation
+
+### Granularity
+
+| Task | Scope | Status |
+|---|---|---|
+| T1 | 1 rename (mechanical, many call sites) | ⚠️ OK — single concept |
+| T2 | 1 feature deletion across layers | ⚠️ OK — deletion of one cohesive feature; splitting leaves non-compiling states |
+| T3 | 1 enum change + its 2 constructors | ✅ |
+| T4 | 1 migration | ✅ |
+| T5 | 1 migration | ✅ |
+| T6 | 1 CLI command | ✅ |
+| T7 | 1 token rename + 2 use-cases moved | ⚠️ OK — cohesive |
+| T8 | 2 handlers of one flow | ✅ |
+| T9 | 1 deletion set | ⚠️ OK — deletion |
+| T10 | 1 config struct | ✅ |
+| T11 | 1 use-case + its enum | ✅ |
+| T12 | 2 primitives extracted | ✅ |
+| T13 | 1 dispatcher change | ✅ |
+| T14 | 1 rule in 1 use-case | ✅ |
+| T15 | 1 DTO | ✅ |
+| T16 | 1 trait + 1 impl | ✅ |
+| T17 | 1 impl | ✅ |
+| T18 | 1 use-case | ✅ |
+| T19 | 1 use-case | ✅ |
+| T20 | 1 use-case | ✅ |
+| T21 | 1 page flow (handlers + 2 templates) | ⚠️ OK — untestable apart |
+| T22 | 1 rule | ✅ |
+| T23 | 1 use-case + RPC | ✅ |
+| T24 | 1 screen | ✅ |
+| T25 | docs | ✅ |
+| T26 | verification | ✅ |
+
+### Diagram-Definition Cross-Check
+
+| Task | Depends On (body) | Diagram | Status |
+|---|---|---|---|
+| T1 | None | start of A | ✅ |
+| T2 | T1 | T1 → T2 | ✅ |
+| T3 | T2 | T2 → T3 | ✅ |
+| T4 | T3 | T3 → T4 | ✅ |
+| T5 | T4 | T4 → T5 | ✅ |
+| T6 | T3 | A chain (after T5; T3 satisfied) | ✅ |
+| T7 | T2 | T2 → T7 | ✅ |
+| T8 | T7 | T7 → T8 | ✅ |
+| T9 | T8 | T8 → T9 | ✅ |
+| T10 | None | start | ✅ |
+| T11 | T10 | T10 → T11 | ✅ |
+| T12 | T9 | T9 → T12 | ✅ |
+| T13 | T12 | T12 → T13 | ✅ |
+| T14 | T11, T12 | T11, T12 → T14 | ✅ |
+| T15 | None | start | ✅ |
+| T16 | T15 | T15 → T16 | ✅ |
+| T17 | T16 | T16 → T17 | ✅ |
+| T18 | T11, T16 | T11, T16 → T18 | ✅ |
+| T19 | T12, T16 | T12, T16 → T19 | ✅ |
+| T20 | T19 | T19 → T20 | ✅ |
+| T21 | T18, T20 | T18, T20 → T21 | ✅ |
+| T22 | T10 | T10 → T22 | ✅ |
+| T23 | T12 | T12 → T23 | ✅ |
+| T24 | None | [P] | ✅ |
+| T25 | T6, T21, T22, T23 | → T25 | ✅ |
+| T26 | T24, T25 | → T26 | ✅ |
+
+### Test Co-location
+
+| Task | Layer | Convention | Task says | Status |
+|---|---|---|---|---|
+| T1 | core dtos | unit | unit (existing) | ✅ |
+| T2 | deletion | none | none | ✅ |
+| T3 | core + sqlite | unit | unit | ✅ |
+| T4 | PG migration | none | none (applied twice) | ✅ |
+| T5 | sqlite migration | unit | unit | ✅ |
+| T6 | deletion | none | none | ✅ |
+| T7 | core use-cases | unit | unit | ✅ |
+| T8 | handlers | none | none + UAT | ✅ |
+| T9 | deletion | none | none | ✅ |
+| T10 | core models | unit | unit | ✅ |
+| T11 | core use-case | unit | unit | ✅ |
+| T12 | core use-cases | unit | unit | ✅ |
+| T13 | dispatcher | none | none + UAT | ✅ |
+| T14 | core use-case | unit | unit | ✅ |
+| T15 | core dto | unit | unit | ✅ |
+| T16 | trait + PG | unit (mocks) | unit | ✅ |
+| T17 | sqlite repo | unit | unit | ✅ |
+| T18–T20 | core use-cases | unit | unit | ✅ |
+| T21 | handlers/templates | none | none + UAT | ✅ |
+| T22, T23 | core use-cases | unit | unit | ✅ |
+| T24 | webapp | build/lint + existing | updated tests | ✅ |
+| T25 | docs | none | none | ✅ |
+
+---
+
+## Commit plan (only after UAT approval)
+
+Gateway `feat/staff-totp-enforcement` → PR into `develop`, one commit per phase:
+
+1. `refactor(core)!: rename PasswordHash to SecretHash` (T1)
+2. `feat(auth)!: remove password login` (T2–T6)
+3. `feat(auth)!: remove magic link; bootstrap proves email with an internal code` (T7–T9)
+4. `feat(auth): enforce TOTP for staff and managers in hosted login` (T10–T22)
+5. `feat(staff): reset another user's TOTP` (T23)
+6. `docs: TOTP policy and removed login flows` (T25)
+
+Webapp `feat/hosted-login-only` → PR into `develop` (T24), merged before the gateway release.
+Monorepo pointer PR after both merge.
