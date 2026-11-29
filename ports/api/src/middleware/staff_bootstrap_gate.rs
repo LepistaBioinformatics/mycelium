@@ -1,11 +1,10 @@
 use crate::models::active_backend_modules::SqlAppModule;
 
-use actix_web::{web, HttpRequest, HttpResponse};
+use actix_web::{web, HttpRequest};
 use myc_core::{
     domain::entities::InstanceSettingsFetching, models::AccountLifeCycle,
     use_cases::super_users::staff::bootstrap::staff_bootstrap_is_pending,
 };
-use myc_http_tools::utils::HttpJsonResponse;
 use shaku::HasComponent;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -76,12 +75,6 @@ pub(crate) async fn sign_in_blocked_by_staff_bootstrap(
             true
         }
     }
-}
-
-pub(crate) fn staff_bootstrap_pending_response() -> HttpResponse {
-    HttpResponse::Forbidden().json(HttpJsonResponse::new_message(
-        STAFF_BOOTSTRAP_PENDING_MESSAGE.to_string(),
-    ))
 }
 
 #[cfg(test)]

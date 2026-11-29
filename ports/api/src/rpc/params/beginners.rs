@@ -199,13 +199,6 @@ pub struct TotpFinishActivationParams {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct TotpCheckTokenParams {
-    pub email: String,
-    pub token: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct TotpDisableParams {
     pub email: String,
     pub token: String,

@@ -1,42 +1,25 @@
-use crate::{
-    middleware::{
-        check_credentials_with_multi_identity_provider,
-        parse_issuer_from_request, sign_in_blocked_by_staff_bootstrap,
-        staff_bootstrap_pending_response,
-    },
-    rest::{
-        hosted_page_response::hosted_page_response,
-        shared::{build_actor_context, UrlGroup},
-    },
-    settings::ADMIN_API_SCOPE,
+use crate::middleware::{
+    check_credentials_with_multi_identity_provider, parse_issuer_from_request,
 };
 
 use crate::models::active_backend_modules::SqlAppModule;
 use actix_web::{get, post, web, HttpRequest, HttpResponse, Responder};
-use chrono::Duration;
 use myc_core::{
-    domain::{
-        actors::SystemActor, dtos::user::User, entities::TokenInvalidation,
-    },
+    domain::dtos::user::User,
     models::AccountLifeCycle,
-    settings::TEMPLATES,
     use_cases::role_scoped::beginner::user::{
-        check_token_and_activate_user, create_default_user, request_magic_link,
-        totp_check_token, totp_disable, totp_finish_activation,
-        totp_start_activation, verify_magic_link,
+        check_token_and_activate_user, create_default_user, totp_disable,
+        totp_finish_activation, totp_start_activation,
     },
 };
 use myc_http_tools::{
-    functions::encode_jwt, models::internal_auth_config::InternalOauthConfig,
     responses::GatewayError, utils::HttpJsonResponse,
     wrappers::default_response_to_http_response::handle_mapped_error, Email,
 };
-use mycelium_base::entities::FetchResponseKind;
 use reqwest::StatusCode;
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use shaku::HasComponent;
-use tera::Context as TeraContext;
 use tracing::warn;
 use utoipa::{IntoParams, ToResponse, ToSchema};
 
@@ -51,11 +34,7 @@ pub fn configure(config: &mut web::ServiceConfig) {
         .service(check_user_token_url)
         .service(totp_start_activation_url)
         .service(totp_finish_activation_url)
-        .service(totp_check_token_url)
-        .service(totp_disable_url)
-        .service(request_magic_link_url)
-        .service(display_magic_link_url)
-        .service(verify_magic_link_url);
+        .service(totp_disable_url);
 }
 
 // ? ---------------------------------------------------------------------------
@@ -70,29 +49,6 @@ pub struct CheckEmailStatusResponse {
     status: String,
     provider: Option<String>,
     has_account: bool,
-}
-
-fn serialize_duration<S>(
-    duration: &Duration,
-    serializer: S,
-) -> Result<S::Ok, S::Error>
-where
-    S: Serializer,
-{
-    serializer.serialize_u64(duration.num_seconds() as u64)
-}
-
-#[derive(Serialize, ToResponse, ToSchema)]
-#[response(description = "Login succeeded")]
-#[serde(rename_all = "camelCase")]
-pub struct MyceliumLoginResponse {
-    pub token: String,
-    #[serde(serialize_with = "serialize_duration")]
-    pub duration: Duration,
-    pub totp_required: bool,
-
-    #[serde(flatten)]
-    pub user: User,
 }
 
 #[derive(Deserialize, ToSchema, IntoParams)]
@@ -119,32 +75,6 @@ pub struct TotpActivationFinishedResponse {
 #[serde(rename_all = "camelCase")]
 pub struct TotpUpdatingValidationBody {
     token: String,
-}
-
-#[derive(Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct MagicLinkRequestBody {
-    email: String,
-}
-
-#[derive(Serialize, ToResponse, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct MagicLinkRequestResponse {
-    sent: bool,
-}
-
-#[derive(Deserialize, IntoParams, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct MagicLinkDisplayParams {
-    token: String,
-    email: String,
-}
-
-#[derive(Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct MagicLinkVerifyBody {
-    email: String,
-    code: String,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -446,8 +376,8 @@ pub async fn totp_start_activation_url(
         ),
         (
             status = 200,
-            description = "Credentials are valid.",
-            body = MyceliumLoginResponse,
+            description = "Totp Activation Finished.",
+            body = TotpActivationFinishedResponse,
         ),
     ),
 )]
@@ -487,90 +417,6 @@ pub async fn totp_finish_activation_url(
     }
 }
 
-/// Check TOTP token
-///
-/// This route should be used to check the TOTP token when tht totp app is
-/// enabled.
-///
-#[utoipa::path(
-    post,
-    operation_id = "totp_check_token",
-    request_body = TotpUpdatingValidationBody,
-    responses(
-        (
-            status = 500,
-            description = "Unknown internal server error.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 403,
-            description = "Forbidden.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 401,
-            description = "Unauthorized.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 200,
-            description = "Credentials are valid.",
-            body = MyceliumLoginResponse,
-        ),
-    ),
-)]
-#[post("/totp/check-token")]
-pub async fn totp_check_token_url(
-    req: HttpRequest,
-    body: web::Json<TotpUpdatingValidationBody>,
-    auth_config: web::Data<InternalOauthConfig>,
-    life_cycle_settings: web::Data<AccountLifeCycle>,
-    app_module: web::Data<SqlAppModule>,
-) -> impl Responder {
-    let (email, _) =
-        match check_credentials_with_multi_identity_provider(req).await {
-            Err(err) => {
-                warn!("err: {:?}", err);
-                return HttpResponse::InternalServerError()
-                    .json(HttpJsonResponse::new_message(err));
-            }
-            Ok(res) => res,
-        };
-
-    match totp_check_token(
-        email,
-        body.token.to_owned(),
-        None,
-        life_cycle_settings.get_ref().to_owned(),
-        Box::new(&*app_module.resolve_ref()),
-        Box::new(&*app_module.resolve_ref()),
-    )
-    .await
-    {
-        Ok(res) => {
-            match encode_jwt(
-                res.to_owned(),
-                auth_config.get_ref().to_owned(),
-                life_cycle_settings.get_ref().to_owned(),
-                false,
-            )
-            .await
-            {
-                Err(err) => return err,
-                Ok((token, duration)) => {
-                    return HttpResponse::Ok().json(MyceliumLoginResponse {
-                        token,
-                        duration,
-                        totp_required: false,
-                        user: res,
-                    })
-                }
-            }
-        }
-        Err(err) => handle_mapped_error(err),
-    }
-}
-
 /// Disable TOTP
 ///
 /// This route should be used to disable the TOTP app.
@@ -596,9 +442,8 @@ pub async fn totp_check_token_url(
             body = HttpJsonResponse,
         ),
         (
-            status = 200,
-            description = "Credentials are valid.",
-            body = MyceliumLoginResponse,
+            status = 204,
+            description = "Totp disabled.",
         ),
     ),
 )]
@@ -634,265 +479,5 @@ pub async fn totp_disable_url(
     {
         Ok(_) => HttpResponse::NoContent().finish(),
         Err(err) => handle_mapped_error(err),
-    }
-}
-
-/// Request magic link
-///
-/// Sends a magic link email to the given address. Always returns
-/// `{ "sent": true }` regardless of whether the email is registered
-/// (prevents user enumeration).
-///
-#[utoipa::path(
-    post,
-    operation_id = "request_magic_link",
-    request_body = MagicLinkRequestBody,
-    responses(
-        (
-            status = 500,
-            description = "Unknown internal server error.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 200,
-            description = "Magic link email dispatched.",
-            body = MagicLinkRequestResponse,
-        ),
-    ),
-    security(()),
-)]
-#[post("/magic-link/request")]
-pub async fn request_magic_link_url(
-    req: HttpRequest,
-    body: web::Json<MagicLinkRequestBody>,
-    life_cycle_settings: web::Data<AccountLifeCycle>,
-    sql_app_module: web::Data<SqlAppModule>,
-) -> impl Responder {
-    if sign_in_blocked_by_staff_bootstrap(&req).await {
-        return staff_bootstrap_pending_response();
-    }
-
-    let email = match Email::from_string(body.email.to_owned()) {
-        Err(err) => {
-            warn!("Invalid email: {}", err);
-            return HttpResponse::BadRequest().json(
-                HttpJsonResponse::new_message(
-                    "Invalid email address.".to_string(),
-                ),
-            );
-        }
-        Ok(email) => email,
-    };
-
-    // Resolve the base display URL here in the port layer — the use-case
-    // must not know about HTTP routes or the API scope prefix.
-    let display_base_url = match life_cycle_settings.domain_url.clone() {
-        None => {
-            warn!("domain_url not configured; suppressing magic link request");
-            return HttpResponse::Ok()
-                .json(MagicLinkRequestResponse { sent: true });
-        }
-        Some(resolver) => match resolver.async_get_or_error().await {
-            Err(err) => {
-                warn!("domain_url resolution failed (suppressed): {:?}", err);
-                return HttpResponse::Ok()
-                    .json(MagicLinkRequestResponse { sent: true });
-            }
-            Ok(url) => format!(
-                "{}/{}/{}/magic-link/display",
-                url.trim_end_matches('/'),
-                ADMIN_API_SCOPE,
-                build_actor_context(SystemActor::Beginner, UrlGroup::Users,),
-            ),
-        },
-    };
-
-    // Always respond with sent:true to prevent user enumeration.
-    // Log errors but do not propagate them to the caller.
-    if let Err(err) = request_magic_link(
-        email,
-        display_base_url,
-        life_cycle_settings.get_ref().to_owned(),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-    )
-    .await
-    {
-        warn!("request_magic_link error (suppressed): {:?}", err);
-    }
-
-    HttpResponse::Ok().json(MagicLinkRequestResponse { sent: true })
-}
-
-/// Display magic link code
-///
-/// Single-use gateway-rendered HTML page that shows the 6-digit code.
-/// Consumes the display token on first visit; subsequent visits render an
-/// error page.
-///
-#[utoipa::path(
-    get,
-    operation_id = "display_magic_link",
-    params(MagicLinkDisplayParams),
-    responses(
-        (
-            status = 200,
-            description = "HTML page with the 6-digit code.",
-            content_type = "text/html",
-        ),
-        (
-            status = 401,
-            description = "Link invalid or already used.",
-            content_type = "text/html",
-        ),
-    ),
-    security(()),
-)]
-#[get("/magic-link/display")]
-pub async fn display_magic_link_url(
-    query: web::Query<MagicLinkDisplayParams>,
-    life_cycle_settings: web::Data<AccountLifeCycle>,
-    sql_app_module: web::Data<SqlAppModule>,
-) -> impl Responder {
-    let domain_name = life_cycle_settings
-        .domain_name
-        .async_get_or_error()
-        .await
-        .unwrap_or_default();
-
-    let email = match Email::from_string(query.email.to_owned()) {
-        Err(err) => {
-            warn!("Invalid email in magic link display: {}", err);
-            return render_magic_link_error_page(&domain_name);
-        }
-        Ok(email) => email,
-    };
-
-    let token_repo: &dyn TokenInvalidation = &*sql_app_module.resolve_ref();
-    let code = match token_repo
-        .get_code_and_invalidate_display_token(&email, &query.token)
-        .await
-    {
-        Ok(FetchResponseKind::Found(code)) => code,
-        _ => return render_magic_link_error_page(&domain_name),
-    };
-
-    let mut context = TeraContext::new();
-    context.insert("code", &code);
-    context.insert("domain_name", &domain_name);
-    context.insert("expires_in_minutes", &15u32);
-
-    match TEMPLATES.render("web/magic-link-display.html", &context) {
-        Ok(html) => hosted_page_response(actix_web::http::StatusCode::OK, html),
-        Err(err) => {
-            warn!("Failed to render magic-link-display template: {}", err);
-            HttpResponse::InternalServerError().finish()
-        }
-    }
-}
-
-fn render_magic_link_error_page(domain_name: &str) -> HttpResponse {
-    let mut context = TeraContext::new();
-    context.insert("domain_name", domain_name);
-
-    match TEMPLATES.render("web/magic-link-display-error.html", &context) {
-        Ok(html) => hosted_page_response(
-            actix_web::http::StatusCode::UNAUTHORIZED,
-            html,
-        ),
-        Err(err) => {
-            warn!(
-                "Failed to render magic-link-display-error template: {}",
-                err
-            );
-            HttpResponse::Unauthorized().finish()
-        }
-    }
-}
-
-/// Verify magic link code and issue JWT
-///
-/// Validates `email` + `code`. On success returns a JWT as a
-/// `MyceliumLoginResponse`.
-///
-#[utoipa::path(
-    post,
-    operation_id = "verify_magic_link",
-    request_body = MagicLinkVerifyBody,
-    responses(
-        (
-            status = 500,
-            description = "Unknown internal server error.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 401,
-            description = "Invalid or expired code.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 200,
-            description = "Code valid — JWT issued.",
-            body = MyceliumLoginResponse,
-        ),
-    ),
-    security(()),
-)]
-#[post("/magic-link/verify")]
-pub async fn verify_magic_link_url(
-    req: HttpRequest,
-    body: web::Json<MagicLinkVerifyBody>,
-    app_module: web::Data<SqlAppModule>,
-    auth_config: web::Data<InternalOauthConfig>,
-    core_config: web::Data<AccountLifeCycle>,
-) -> impl Responder {
-    if sign_in_blocked_by_staff_bootstrap(&req).await {
-        return staff_bootstrap_pending_response();
-    }
-
-    let email = match Email::from_string(body.email.to_owned()) {
-        Err(err) => {
-            warn!("Invalid email: {}", err);
-            return HttpResponse::BadRequest().json(
-                HttpJsonResponse::new_message(
-                    "Invalid email address.".to_string(),
-                ),
-            );
-        }
-        Ok(email) => email,
-    };
-
-    let user = match verify_magic_link(
-        email,
-        body.code.to_owned(),
-        Box::new(&*app_module.resolve_ref()),
-        Box::new(&*app_module.resolve_ref()),
-        Box::new(&*app_module.resolve_ref()),
-        Box::new(&*app_module.resolve_ref()),
-    )
-    .await
-    {
-        Ok(user) => user,
-        Err(err) => return handle_mapped_error(err),
-    };
-
-    match encode_jwt(
-        user.to_owned(),
-        auth_config.get_ref().to_owned(),
-        core_config.get_ref().to_owned(),
-        false,
-    )
-    .await
-    {
-        Err(err) => err,
-        Ok((token, duration)) => {
-            HttpResponse::Ok().json(MyceliumLoginResponse {
-                token,
-                duration,
-                totp_required: false,
-                user,
-            })
-        }
     }
 }

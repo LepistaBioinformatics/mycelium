@@ -28,10 +28,6 @@ pub const MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS: u8 = 5;
 pub struct EmailOwnershipTokenMeta {
     pub email: Email,
 
-    /// Legacy magic-link display token. Only records whose token is `None`
-    /// accept the code; code-only records are created with `None`.
-    pub token: Option<String>,
-
     /// 6-digit code sent by email. Consumed on verify.
     pub code: String,
 
@@ -44,7 +40,6 @@ impl EmailOwnershipTokenMeta {
     pub fn new(email: Email) -> Self {
         Self {
             email,
-            token: None,
             code: format!("{:06}", random::<u32>() % 1_000_000),
             failed_attempts: 0,
         }
@@ -113,7 +108,6 @@ mod tests {
 
         assert_eq!(restored.email.username, meta.email.username);
         assert_eq!(restored.email.domain, meta.email.domain);
-        assert_eq!(restored.token, meta.token);
         assert_eq!(restored.code, meta.code);
         assert_eq!(restored.failed_attempts, 0);
     }
@@ -123,7 +117,6 @@ mod tests {
         let restored: EmailOwnershipTokenMeta =
             serde_json::from_value(serde_json::json!({
                 "email": { "username": "test", "domain": "example.com" },
-                "token": null,
                 "code": "123456",
             }))
             .unwrap();
@@ -157,9 +150,17 @@ mod tests {
     }
 
     #[test]
-    fn test_email_ownership_token_meta_is_code_only() {
-        let meta = EmailOwnershipTokenMeta::new(test_email());
+    fn test_email_ownership_token_meta_ignores_legacy_display_token() {
+        let restored: EmailOwnershipTokenMeta =
+            serde_json::from_value(serde_json::json!({
+                "email": { "username": "test", "domain": "example.com" },
+                "token": null,
+                "code": "123456",
+                "failedAttempts": 2,
+            }))
+            .unwrap();
 
-        assert!(meta.token.is_none());
+        assert_eq!(restored.code, "123456");
+        assert_eq!(restored.failed_attempts, 2);
     }
 }

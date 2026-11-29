@@ -76,7 +76,7 @@ impl RemoteMessageWrite for LocalTransportMessageSendingRepository {
             Ok(_) => {
                 // The stub never delivers -- render the message as a
                 // human-friendly block on stdout so a developer can read a
-                // magic-link code straight from the terminal. Deliberately
+                // login code straight from the terminal. Deliberately
                 // bypasses `tracing` (log level/format, SigNoz export): this
                 // is a local-dev affordance, not observability signal.
                 if matches!(self.transport, LocalTransportKind::Stub(_)) {
@@ -127,7 +127,7 @@ mod tests {
             ),
             to: Email::from_string("user@mycelium.com".to_string()).unwrap(),
             cc: None,
-            subject: "Your magic link".to_string(),
+            subject: "Your login code".to_string(),
             body: body.to_string(),
             headers: vec![],
         }
@@ -143,7 +143,7 @@ mod tests {
         };
 
         let message =
-            sample_message("Click https://mycelium.com/magic-link/abc123");
+            sample_message("Click https://mycelium.com/hosted-login/abc123");
 
         repo.send(message).await.unwrap();
     }
@@ -172,7 +172,7 @@ mod tests {
         assert_eq!(entries.len(), 1);
 
         let content = std::fs::read_to_string(entries[0].path()).unwrap();
-        assert!(content.contains("Subject: Your magic link"));
+        assert!(content.contains("Subject: Your login code"));
         assert!(content.contains("Hello from the file transport"));
 
         let _ = std::fs::remove_dir_all(&dir);

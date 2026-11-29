@@ -11,7 +11,7 @@ use super::super::{
         CreateNotificationConnectionStringParams, DeleteAccountMetaParams,
         DeleteConnectionStringParams, DeleteMyAccountParams,
         FetchMyProfileParams, FetchTenantPublicInfoParams,
-        RevokeConnectionStringParams, TotpCheckTokenParams, TotpDisableParams,
+        RevokeConnectionStringParams, TotpDisableParams,
         TotpFinishActivationParams, TotpStartActivationParams,
         UpdateAccountMetaParams, UpdateOwnAccountNameParams,
     },
@@ -56,9 +56,8 @@ use myc_core::{
             list_notification_issuance_options, revoke_connection_string,
         },
         user::{
-            check_token_and_activate_user, create_default_user,
-            totp_check_token, totp_disable, totp_finish_activation,
-            totp_start_activation,
+            check_token_and_activate_user, create_default_user, totp_disable,
+            totp_finish_activation, totp_start_activation,
         },
     },
 };
@@ -578,31 +577,6 @@ pub async fn dispatch_beginners(
                     message: e.to_string(),
                     data: None,
                 })
-        }
-        method_names::BEGINNERS_USERS_TOTP_CHECK_TOKEN => {
-            let life_cycle = life_cycle_settings
-                .ok_or_else(|| invalid_params("Life cycle config required"))?
-                .get_ref();
-            let p: TotpCheckTokenParams =
-                serde_json::from_value(params.ok_or_else(params_required)?)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
-            let user = totp_check_token(
-                email,
-                p.token,
-                None,
-                life_cycle.to_owned(),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-            )
-            .await
-            .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(user).map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
         }
         method_names::BEGINNERS_USERS_TOTP_DISABLE => {
             let life_cycle = life_cycle_settings

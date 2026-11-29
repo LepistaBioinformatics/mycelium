@@ -133,17 +133,14 @@ mod tests {
     // ? -----------------------------------------------------------------------
 
     #[tokio::test]
-    async fn stores_code_only_token_and_emails_the_code(
-    ) -> Result<(), MappedErrors> {
+    async fn stores_code_and_emails_it() -> Result<(), MappedErrors> {
         let stored_code = Arc::new(Mutex::new(String::new()));
         let stored_code_writer = stored_code.clone();
 
         let mut token_repo = MockTokenRegistration::new();
         token_repo
             .expect_create_email_ownership_token()
-            .withf(|meta, _| {
-                meta.token.is_none() && meta.email.email() == OPERATOR_EMAIL
-            })
+            .withf(|meta, _| meta.email.email() == OPERATOR_EMAIL)
             .times(1)
             .returning(move |meta, expires| {
                 *stored_code_writer.lock().unwrap() = meta.code.clone();

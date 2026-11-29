@@ -205,6 +205,8 @@ without the display URL; new templates `email/bootstrap-email-code.{jinja,subjec
 
 ### T8: Bootstrap handlers without session
 
+**Status**: Done (4bc5a0e9)
+
 **What**: `bootstrap_request_code` uses T7 (no display URL); `bootstrap_complete` → secret check →
 verify code → `claim_staff_bootstrap` → `200 {}` (no `encode_jwt`); update
 `templates/web/instance-bootstrap-claim.html` copy ("enter the code from your email").
@@ -226,10 +228,10 @@ use-case `totp_check_token`; `MyceliumLoginResponse`; OpenAPI/OpenRPC entries.
 **Depends on**: T8
 **Requirement**: TOTP-15, TOTP-19
 **Done when**:
-- [ ] `grep -rni "magic.link\|magic_link\|totp_check_token\|MyceliumLoginResponse" core ports adapters templates`
+- [x] `grep -rni "magic.link\|magic_link\|totp_check_token\|MyceliumLoginResponse" core ports adapters templates`
       → nothing (except CHANGELOGs)
-- [ ] `encode_jwt` callers: only `rest/hosted_login/exchange_token_url.rs`
-- [ ] Gate: full
+- [x] `encode_jwt` callers: only `rest/hosted_login/exchange_token_url.rs`
+- [x] Gate: full
 **Tests**: none (deletion)
 **Gate**: full
 

@@ -38,8 +38,6 @@ pub fn methods() -> Vec<serde_json::Value> {
         schema::param_schema_value::<params::TotpStartActivationParams>();
     let totp_finish_activation_schema =
         schema::param_schema_value::<params::TotpFinishActivationParams>();
-    let totp_check_token_schema =
-        schema::param_schema_value::<params::TotpCheckTokenParams>();
     let totp_disable_schema =
         schema::param_schema_value::<params::TotpDisableParams>();
 
@@ -243,15 +241,6 @@ pub fn methods() -> Vec<serde_json::Value> {
             "tags": [{ "name": "beginners" }, { "name": "users" }],
             "params": [{ "name": "params", "required": true, "schema": totp_finish_activation_schema }],
             "result": { "name": "result", "description": "finished: true", "schema": { "type": "object" } },
-            "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
-        }),
-        serde_json::json!({
-            "name": method_names::BEGINNERS_USERS_TOTP_CHECK_TOKEN,
-            "summary": "TOTP check token",
-            "description": "Validates TOTP token and returns the user.",
-            "tags": [{ "name": "beginners" }, { "name": "users" }],
-            "params": [{ "name": "params", "required": true, "schema": totp_check_token_schema }],
-            "result": { "name": "result", "description": "User", "schema": { "type": "object" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({

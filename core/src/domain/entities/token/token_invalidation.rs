@@ -18,21 +18,10 @@ pub trait TokenInvalidation: Interface + Send + Sync {
         meta: EmailConfirmationTokenMeta,
     ) -> Result<FetchResponseKind<Uuid, String>, MappedErrors>;
 
-    /// Phase 1 of magic link flow: consume the display token, return the code
-    ///
-    /// Fetches the record by (email, token). If found and not expired,
-    /// invalidates the token (sets it to None) and returns the 6-digit code.
-    /// If not found or expired, returns `NotFound`.
-    async fn get_code_and_invalidate_display_token(
-        &self,
-        email: &Email,
-        token: &str,
-    ) -> Result<FetchResponseKind<String, String>, MappedErrors>;
-
     /// Consume an email ownership code, delete the record
     ///
-    /// Looks at the active records of the email whose display token is
-    /// absent (token IS NULL). If one of them holds the code,
+    /// Looks at the active records of the email that carry a code and no
+    /// legacy display token (token IS NULL). If one of them holds the code,
     /// deletes it and returns `Found(())`. Otherwise counts a failed attempt
     /// on every active record, deletes the ones that reached
     /// `MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS`, and returns `NotFound`. The whole

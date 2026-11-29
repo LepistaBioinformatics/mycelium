@@ -28,9 +28,8 @@ pub(crate) use beginners::{
     CreateNotificationConnectionStringParams, DeleteAccountMetaParams,
     DeleteConnectionStringParams, DeleteMyAccountParams, FetchMyProfileParams,
     FetchTenantPublicInfoParams, RevokeConnectionStringParams,
-    TotpCheckTokenParams, TotpDisableParams, TotpFinishActivationParams,
-    TotpStartActivationParams, UpdateAccountMetaParams,
-    UpdateOwnAccountNameParams,
+    TotpDisableParams, TotpFinishActivationParams, TotpStartActivationParams,
+    UpdateAccountMetaParams, UpdateOwnAccountNameParams,
 };
 #[cfg(feature = "federation")]
 pub(crate) use federation::{

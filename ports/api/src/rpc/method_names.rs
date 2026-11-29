@@ -61,8 +61,6 @@ pub const BEGINNERS_USERS_TOTP_START_ACTIVATION: &str =
     "beginners.users.totpStartActivation";
 pub const BEGINNERS_USERS_TOTP_FINISH_ACTIVATION: &str =
     "beginners.users.totpFinishActivation";
-pub const BEGINNERS_USERS_TOTP_CHECK_TOKEN: &str =
-    "beginners.users.totpCheckToken";
 pub const BEGINNERS_USERS_TOTP_DISABLE: &str = "beginners.users.totpDisable";
 
 // Guest manager

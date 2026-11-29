@@ -15,7 +15,7 @@ use mycelium_base::{
 };
 
 /// Return the principal User for an email whose ownership was just proven
-/// (magic link or hosted login code).
+/// (hosted login code or staff bootstrap email code).
 ///
 /// An existing user is upgraded to principal so it can create its own
 /// account. A missing user is created as a minimal active principal user.

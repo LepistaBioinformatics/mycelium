@@ -256,7 +256,6 @@ struct BeginnersProfileApiDoc;
         Beginners__User::check_user_token_url,
         Beginners__User::totp_start_activation_url,
         Beginners__User::totp_finish_activation_url,
-        Beginners__User::totp_check_token_url,
         Beginners__User::totp_disable_url,
     )
 )]
@@ -868,7 +867,6 @@ struct UsersManagerAccountApiDoc;
             //
             // BEGINNERS
             //
-            Beginners__User::MyceliumLoginResponse,
             Beginners__User::TotpActivationStartedResponse,
             Beginners__User::TotpActivationFinishedResponse,
             Beginners__User::CheckEmailStatusResponse,

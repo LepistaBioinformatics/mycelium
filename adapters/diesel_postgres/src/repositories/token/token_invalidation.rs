@@ -136,104 +136,6 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
     }
 
     #[tracing::instrument(
-        name = "get_code_and_invalidate_display_token",
-        skip_all
-    )]
-    async fn get_code_and_invalidate_display_token(
-        &self,
-        email: &Email,
-        token: &str,
-    ) -> Result<FetchResponseKind<String, String>, MappedErrors> {
-        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
-            fetching_err(format!("Failed to get DB connection: {}", e))
-                .with_code(NativeErrorCodes::MYC00001)
-        })?;
-
-        let username = email.username.to_owned();
-        let domain = email.domain.to_owned();
-        let token_val = token.to_owned();
-
-        let result: Result<Option<(i32, String)>, diesel::result::Error> = conn
-            .transaction(|conn| {
-                // ? -----------------------------------------------------------
-                // ? Fetch by (email, token) — token must not be null yet
-                // ? -----------------------------------------------------------
-
-                let sql = r#"
-                    SELECT id, expiration, meta
-                    FROM token
-                    WHERE meta->>'token' = $1
-                    AND meta->'email'->>'username' = $2
-                    AND meta->'email'->>'domain' = $3
-                    AND expiration > now()
-                    LIMIT 1
-                    "#;
-
-                let tokens = diesel::sql_query(sql)
-                    .bind::<Text, _>(&token_val)
-                    .bind::<Text, _>(&username)
-                    .bind::<Text, _>(&domain)
-                    .load::<TokenModel>(conn)
-                    .map_err(|e| {
-                        error!(
-                            "Error fetching magic link display token: {}",
-                            e
-                        );
-                        diesel::result::Error::RollbackTransaction
-                    })?;
-
-                let record = match tokens.into_iter().next() {
-                    Some(r) => r,
-                    None => return Ok(None),
-                };
-
-                let meta: EmailOwnershipTokenMeta =
-                    from_value(record.meta.clone()).map_err(|e| {
-                        error!(
-                            "Error deserializing email ownership meta: {}",
-                            e
-                        );
-                        diesel::result::Error::RollbackTransaction
-                    })?;
-
-                let code = meta.code.clone();
-
-                // ? -----------------------------------------------------------
-                // ? Consume the display token — set token field to JSON null
-                // ? -----------------------------------------------------------
-
-                let update_sql = "UPDATE token \
-                     SET meta = jsonb_set(meta, '{token}', 'null'::jsonb) \
-                     WHERE id = $1";
-
-                diesel::sql_query(update_sql)
-                    .bind::<diesel::sql_types::Integer, _>(record.id)
-                    .execute(conn)
-                    .map_err(|e| {
-                        error!(
-                            "Error consuming magic link display token: {}",
-                            e
-                        );
-                        diesel::result::Error::RollbackTransaction
-                    })?;
-
-                Ok(Some((record.id, code)))
-            });
-
-        match result {
-            Ok(Some((_, code))) => Ok(FetchResponseKind::Found(code)),
-            Ok(None) => Ok(FetchResponseKind::NotFound(Some(
-                "Token not found or already used".to_string(),
-            ))),
-            Err(e) => fetching_err(format!(
-                "Unexpected error on fetching display token: {}",
-                e
-            ))
-            .as_error(),
-        }
-    }
-
-    #[tracing::instrument(
         name = "get_and_invalidate_email_ownership_code",
         skip_all
     )]
@@ -254,8 +156,10 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
         let result: Result<bool, diesel::result::Error> =
             conn.transaction(|conn| {
                 // ? -----------------------------------------------------------
-                // ? Lock the active records of the email whose display token
-                // ? was consumed, so concurrent guesses queue on the counter
+                // ? Lock the active code records of the email, so concurrent
+                // ? guesses queue on the counter. Records still holding a
+                // ? legacy display token (token not null) are
+                // ? never accepted.
                 // ? -----------------------------------------------------------
 
                 let sql = r#"
@@ -289,8 +193,7 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
         match result {
             Ok(true) => Ok(FetchResponseKind::Found(())),
             Ok(false) => Ok(FetchResponseKind::NotFound(Some(
-                "Code not found, already used, or display link not opened"
-                    .to_string(),
+                "Code not found, expired or already used".to_string(),
             ))),
             Err(e) => fetching_err(format!(
                 "Unexpected error on fetching email ownership code: {}",

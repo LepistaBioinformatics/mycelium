@@ -5552,62 +5552,6 @@
             ]
         },
         {
-            "description": "Validates TOTP token and returns the user.",
-            "errors": [
-                {
-                    "code": -32602,
-                    "message": "Invalid params"
-                },
-                {
-                    "code": -32401,
-                    "message": "Forbidden"
-                }
-            ],
-            "name": "beginners.users.totpCheckToken",
-            "params": [
-                {
-                    "name": "params",
-                    "required": true,
-                    "schema": {
-                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
-                        "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
-                            "token": {
-                                "properties": {},
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "email",
-                            "token"
-                        ],
-                        "title": "TotpCheckTokenParams",
-                        "type": "object"
-                    }
-                }
-            ],
-            "result": {
-                "description": "User",
-                "name": "result",
-                "schema": {
-                    "properties": {},
-                    "type": "object"
-                }
-            },
-            "summary": "TOTP check token",
-            "tags": [
-                {
-                    "name": "beginners"
-                },
-                {
-                    "name": "users"
-                }
-            ]
-        },
-        {
             "description": "Disables TOTP for the user.",
             "errors": [
                 {
