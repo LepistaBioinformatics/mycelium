@@ -1,6 +1,6 @@
 use crate::domain::dtos::token::{
-    EmailConfirmationTokenMeta, MagicLinkTokenMeta, PasswordChangeTokenMeta,
-    Token, UserAccountConnectionString,
+    EmailConfirmationTokenMeta, MagicLinkTokenMeta, Token,
+    UserAccountConnectionString,
 };
 
 use async_trait::async_trait;
@@ -18,12 +18,6 @@ pub trait TokenRegistration: Interface + Send + Sync {
     async fn create_email_confirmation_token(
         &self,
         meta: EmailConfirmationTokenMeta,
-        expires: DateTime<Local>,
-    ) -> Result<CreateResponseKind<Token>, MappedErrors>;
-
-    async fn create_password_change_token(
-        &self,
-        meta: PasswordChangeTokenMeta,
         expires: DateTime<Local>,
     ) -> Result<CreateResponseKind<Token>, MappedErrors>;
 

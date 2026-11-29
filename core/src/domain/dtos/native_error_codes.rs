@@ -113,6 +113,9 @@ pub enum NativeErrorCodes {
     /// is_internal: false,
     /// is_native: true
     ///
+    /// Deprecated: no longer emitted since password login and password
+    /// reset were removed. Kept reserved; never reuse this code.
+    ///
     MYC00011,
 
     ///
@@ -121,6 +124,9 @@ pub enum NativeErrorCodes {
     /// details: "Indicates that the system was unable to validate the password.",
     /// is_internal: false,
     /// is_native: true
+    ///
+    /// Deprecated: no longer emitted since password login and password
+    /// reset were removed. Kept reserved; never reuse this code.
     ///
     MYC00012,
 

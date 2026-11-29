@@ -24,17 +24,11 @@ use uuid::Uuid;
 pub struct SecretHash {
     #[serde(skip_serializing)]
     pub hash: String,
-
-    #[serde(skip_serializing, skip_deserializing)]
-    password: Option<String>,
 }
 
 impl SecretHash {
     pub fn new_from_hash(hash: String) -> Self {
-        Self {
-            hash,
-            password: None,
-        }
+        Self { hash }
     }
 
     pub fn hash_secret(secret: &[u8]) -> Self {
@@ -43,7 +37,6 @@ impl SecretHash {
                 .hash_password(secret, &SaltString::generate(&mut OsRng))
                 .expect("Unable to hash secret.")
                 .to_string(),
-            password: None,
         }
     }
 
@@ -64,15 +57,6 @@ impl SecretHash {
                 .with_exp_true()
                 .as_error(),
         }
-    }
-
-    pub fn get_raw_password(&self) -> Option<String> {
-        self.password.to_owned()
-    }
-
-    pub fn with_raw_password(&mut self, password: String) -> Self {
-        self.password = Some(password);
-        self.to_owned()
     }
 }
 

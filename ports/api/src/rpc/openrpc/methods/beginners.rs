@@ -34,14 +34,6 @@ pub fn methods() -> Vec<serde_json::Value> {
         schema::param_schema_value::<params::CreateDefaultUserParams>();
     let check_token_and_activate_user_schema =
         schema::param_schema_value::<params::CheckTokenAndActivateUserParams>();
-    let start_password_redefinition_schema =
-        schema::param_schema_value::<params::StartPasswordRedefinitionParams>();
-    let check_token_and_reset_password_schema = schema::param_schema_value::<
-        params::CheckTokenAndResetPasswordParams,
-    >();
-    let check_email_password_validity_schema = schema::param_schema_value::<
-        params::CheckEmailPasswordValidityParams,
-    >();
     let totp_start_activation_schema =
         schema::param_schema_value::<params::TotpStartActivationParams>();
     let totp_finish_activation_schema =
@@ -233,33 +225,6 @@ pub fn methods() -> Vec<serde_json::Value> {
             "tags": [{ "name": "beginners" }, { "name": "users" }],
             "params": [{ "name": "params", "required": true, "schema": check_token_and_activate_user_schema }],
             "result": { "name": "result", "description": "Activated user (User)", "schema": { "type": "object" } },
-            "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
-        }),
-        serde_json::json!({
-            "name": method_names::BEGINNERS_USERS_START_PASSWORD_REDEFINITION,
-            "summary": "Start password redefinition",
-            "description": "Starts the password reset process for the given email.",
-            "tags": [{ "name": "beginners" }, { "name": "users" }],
-            "params": [{ "name": "params", "required": true, "schema": start_password_redefinition_schema }],
-            "result": { "name": "result", "description": "true on success", "schema": { "type": "boolean" } },
-            "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
-        }),
-        serde_json::json!({
-            "name": method_names::BEGINNERS_USERS_CHECK_TOKEN_AND_RESET_PASSWORD,
-            "summary": "Check token and reset password",
-            "description": "Validates reset token and sets new password.",
-            "tags": [{ "name": "beginners" }, { "name": "users" }],
-            "params": [{ "name": "params", "required": true, "schema": check_token_and_reset_password_schema }],
-            "result": { "name": "result", "description": "true on success", "schema": { "type": "boolean" } },
-            "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
-        }),
-        serde_json::json!({
-            "name": method_names::BEGINNERS_USERS_CHECK_EMAIL_PASSWORD_VALIDITY,
-            "summary": "Check email and password validity",
-            "description": "Validates email and password. Returns { valid, user? }. Does not issue JWT.",
-            "tags": [{ "name": "beginners" }, { "name": "users" }],
-            "params": [{ "name": "params", "required": true, "schema": check_email_password_validity_schema }],
-            "result": { "name": "result", "description": "valid and optional user", "schema": { "type": "object" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({

@@ -12,7 +12,7 @@ const WIDTH: usize = 72;
 /// own copyable line, and frames recipient/subject/body so a developer can
 /// read a magic-link code straight from stdout.
 ///
-/// Template-agnostic: works for any HTML email (magic-link, password-reset,
+/// Template-agnostic: works for any HTML email (magic-link, hosted-login,
 /// ...), no per-template special-casing.
 pub fn render_stub_email_for_terminal(message: &Message) -> String {
     let rule = "═".repeat(WIDTH);

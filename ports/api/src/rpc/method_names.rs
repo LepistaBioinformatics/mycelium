@@ -57,12 +57,6 @@ pub const BEGINNERS_TOKENS_REVOKE: &str = "beginners.tokens.revoke";
 pub const BEGINNERS_USERS: &str = "beginners.users.create";
 pub const BEGINNERS_USERS_CHECK_TOKEN_AND_ACTIVATE_USER: &str =
     "beginners.users.checkTokenAndActivateUser";
-pub const BEGINNERS_USERS_START_PASSWORD_REDEFINITION: &str =
-    "beginners.users.startPasswordRedefinition";
-pub const BEGINNERS_USERS_CHECK_TOKEN_AND_RESET_PASSWORD: &str =
-    "beginners.users.checkTokenAndResetPassword";
-pub const BEGINNERS_USERS_CHECK_EMAIL_PASSWORD_VALIDITY: &str =
-    "beginners.users.checkEmailPasswordValidity";
 pub const BEGINNERS_USERS_TOTP_START_ACTIVATION: &str =
     "beginners.users.totpStartActivation";
 pub const BEGINNERS_USERS_TOTP_FINISH_ACTIVATION: &str =

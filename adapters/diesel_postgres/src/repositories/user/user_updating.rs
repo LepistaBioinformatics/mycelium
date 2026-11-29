@@ -1,23 +1,9 @@
 use crate::{
-    models::{
-        config::DbPoolProvider,
-        identity_provider::IdentityProvider as IdentityProviderModel,
-        user::User as UserModel,
-    },
-    schema::{
-        identity_provider as identity_provider_model, user as user_model,
-    },
+    models::{config::DbPoolProvider, user::User as UserModel},
+    schema::user as user_model,
 };
 
-enum UpdatePasswordResponse {
-    UserNotFound,
-    PasswordUpdated,
-    SamePassword,
-    UnableToValidatePassword,
-}
-
 use serde_json::to_value;
-use UpdatePasswordResponse::*;
 
 use async_trait::async_trait;
 use chrono::Local;
@@ -26,7 +12,7 @@ use myc_core::domain::{
     dtos::{
         email::Email,
         native_error_codes::NativeErrorCodes,
-        user::{MultiFactorAuthentication, SecretHash, User},
+        user::{MultiFactorAuthentication, User},
     },
     entities::UserUpdating,
 };
@@ -98,98 +84,6 @@ impl UserUpdating for UserUpdatingSqlDbRepository {
             )
             .with_principal(updated.is_principal),
         ))
-    }
-
-    #[tracing::instrument(name = "update_password", skip_all)]
-    async fn update_password(
-        &self,
-        user_id: Uuid,
-        new_password: SecretHash,
-    ) -> Result<
-        UpdatingResponseKind<(Option<NativeErrorCodes>, bool)>,
-        MappedErrors,
-    > {
-        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
-            updating_err(format!("Failed to get DB connection: {}", e))
-                .with_code(NativeErrorCodes::MYC00001)
-        })?;
-
-        let result = conn
-            .transaction::<UpdatePasswordResponse, diesel::result::Error, _>(
-                |conn| {
-                    // Get current password
-                    let provider = identity_provider_model::table
-                        .filter(identity_provider_model::user_id.eq(user_id))
-                        .select(IdentityProviderModel::as_select())
-                        .first::<IdentityProviderModel>(conn)
-                        .optional()?;
-
-                    let provider = match provider {
-                        None => {
-                            return Ok(UserNotFound);
-                        }
-                        Some(p) => p,
-                    };
-
-                    let old_password = SecretHash::new_from_hash(
-                        provider
-                            .password_hash
-                            .expect("Password hash not found"),
-                    );
-
-                    // Check if new password is same as old
-                    if let Some(new_raw_pass) = new_password.get_raw_password()
-                    {
-                        if old_password
-                            .verify_secret(new_raw_pass.as_bytes())
-                            .is_ok()
-                        {
-                            return Ok(SamePassword);
-                        }
-                    } else {
-                        return Ok(UnableToValidatePassword);
-                    }
-
-                    // Update password
-                    diesel::update(identity_provider_model::table)
-                        .filter(identity_provider_model::user_id.eq(user_id))
-                        .set(
-                            identity_provider_model::password_hash
-                                .eq(Some(new_password.hash)),
-                        )
-                        .execute(conn)?;
-
-                    Ok(PasswordUpdated)
-                },
-            );
-
-        match result {
-            Ok(msg) => match msg {
-                PasswordUpdated => {
-                    Ok(UpdatingResponseKind::Updated((None, true)))
-                }
-                UserNotFound => Ok(UpdatingResponseKind::NotUpdated(
-                    (Some(NativeErrorCodes::MYC00009), false),
-                    "Unable to find target user".to_string(),
-                )),
-                SamePassword => Ok(UpdatingResponseKind::NotUpdated(
-                    (Some(NativeErrorCodes::MYC00011), false),
-                    "New Password is the same as the old one".to_string(),
-                )),
-                UnableToValidatePassword => {
-                    Ok(UpdatingResponseKind::NotUpdated(
-                        (Some(NativeErrorCodes::MYC00012), false),
-                        "Unable to validate password".to_string(),
-                    ))
-                }
-            },
-            Err(e) => if e == diesel::result::Error::NotFound {
-                updating_err(format!("Invalid user type: {:?}", user_id))
-            } else {
-                updating_err(format!("Failed to update password: {}", e))
-            }
-            .as_error(),
-        }
     }
 
     #[tracing::instrument(name = "update_mfa", skip_all)]

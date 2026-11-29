@@ -5,17 +5,15 @@ use super::super::{
     },
     method_names,
     params::{
-        AcceptInvitationParams, CheckEmailPasswordValidityParams,
-        CheckTokenAndActivateUserParams, CheckTokenAndResetPasswordParams,
+        AcceptInvitationParams, CheckTokenAndActivateUserParams,
         CreateAccountMetaParams, CreateConnectionStringParams,
         CreateDefaultAccountParams, CreateDefaultUserParams,
         CreateNotificationConnectionStringParams, DeleteAccountMetaParams,
         DeleteConnectionStringParams, DeleteMyAccountParams,
         FetchMyProfileParams, FetchTenantPublicInfoParams,
-        RevokeConnectionStringParams, StartPasswordRedefinitionParams,
-        TotpCheckTokenParams, TotpDisableParams, TotpFinishActivationParams,
-        TotpStartActivationParams, UpdateAccountMetaParams,
-        UpdateOwnAccountNameParams,
+        RevokeConnectionStringParams, TotpCheckTokenParams, TotpDisableParams,
+        TotpFinishActivationParams, TotpStartActivationParams,
+        UpdateAccountMetaParams, UpdateOwnAccountNameParams,
     },
     response_kind::{
         create_response_kind_to_result, delete_response_kind_to_result,
@@ -58,10 +56,9 @@ use myc_core::{
             list_notification_issuance_options, revoke_connection_string,
         },
         user::{
-            check_email_password_validity, check_token_and_activate_user,
-            check_token_and_reset_password, create_default_user,
-            start_password_redefinition, totp_check_token, totp_disable,
-            totp_finish_activation, totp_start_activation,
+            check_token_and_activate_user, create_default_user,
+            totp_check_token, totp_disable, totp_finish_activation,
+            totp_start_activation,
         },
     },
 };
@@ -525,82 +522,6 @@ pub async fn dispatch_beginners(
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
             serde_json::to_value(result).map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
-        }
-        method_names::BEGINNERS_USERS_START_PASSWORD_REDEFINITION => {
-            let life_cycle = life_cycle_settings
-                .ok_or_else(|| invalid_params("Life cycle config required"))?
-                .get_ref();
-            let p: StartPasswordRedefinitionParams =
-                serde_json::from_value(params.ok_or_else(params_required)?)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
-            let _ = start_password_redefinition(
-                email,
-                life_cycle.to_owned(),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-            )
-            .await
-            .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(true).map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
-        }
-        method_names::BEGINNERS_USERS_CHECK_TOKEN_AND_RESET_PASSWORD => {
-            let life_cycle = life_cycle_settings
-                .ok_or_else(|| invalid_params("Life cycle config required"))?
-                .get_ref();
-            let p: CheckTokenAndResetPasswordParams =
-                serde_json::from_value(params.ok_or_else(params_required)?)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
-            let _ = check_token_and_reset_password(
-                p.token,
-                email,
-                p.new_password,
-                life_cycle.to_owned(),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-            )
-            .await
-            .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(true).map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
-        }
-        method_names::BEGINNERS_USERS_CHECK_EMAIL_PASSWORD_VALIDITY => {
-            let p: CheckEmailPasswordValidityParams =
-                serde_json::from_value(params.ok_or_else(params_required)?)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
-            let (valid, user) = check_email_password_validity(
-                email,
-                p.password,
-                Box::new(&*app_module.resolve_ref()),
-            )
-            .await
-            .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(serde_json::json!({
-                "valid": valid,
-                "user": user
-            }))
-            .map_err(|e| JsonRpcError {
                 code: types::codes::INTERNAL_ERROR,
                 message: e.to_string(),
                 data: None,

@@ -41,7 +41,7 @@ Contains the core domain models, data transfer objects (DTOs), entities, and uti
   - **`token/`**: Token-related DTOs organized in sub-modules:
     - **`connection_string/`**: Connection string DTOs including `ConnectionStringBeans`, `PublicConnectionStringInfo`, and `UserAccountConnectionString`
     - **`meta/`**: Token metadata DTOs including `AccountRelatedMeta` and `UserRelatedMeta`
-    - **`token/`**: Token DTOs including `EmailConfirmationToken` and `PasswordChangeToken`
+    - **`token/`**: Token DTOs including `EmailConfirmationToken` and `MagicLinkToken`
     - `Token` and `MultiTypeMeta`: Main token DTOs
   - **`user.rs`**: User DTOs
   - **`webhook/`**: Webhook-related DTOs including `WebHook`, `WebHookTrigger`, and webhook response DTOs

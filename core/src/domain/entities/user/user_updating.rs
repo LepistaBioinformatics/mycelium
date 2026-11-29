@@ -1,7 +1,4 @@
-use crate::domain::dtos::{
-    native_error_codes::NativeErrorCodes,
-    user::{MultiFactorAuthentication, SecretHash, User},
-};
+use crate::domain::dtos::user::{MultiFactorAuthentication, User};
 
 use async_trait::async_trait;
 use mycelium_base::{
@@ -16,15 +13,6 @@ pub trait UserUpdating: Interface + Send + Sync {
         &self,
         user: User,
     ) -> Result<UpdatingResponseKind<User>, MappedErrors>;
-
-    async fn update_password(
-        &self,
-        user_id: Uuid,
-        new_password: SecretHash,
-    ) -> Result<
-        UpdatingResponseKind<(Option<NativeErrorCodes>, bool)>,
-        MappedErrors,
-    >;
 
     async fn update_mfa(
         &self,

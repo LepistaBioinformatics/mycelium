@@ -164,7 +164,7 @@ pub struct DeleteConnectionStringParams {
 }
 
 // ---------------------------------------------------------------------------
-// Users (create default user, token activation, password reset, TOTP)
+// Users (create default user, token activation, TOTP)
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize, JsonSchema)]
@@ -181,27 +181,6 @@ pub struct CreateDefaultUserParams {
 pub struct CheckTokenAndActivateUserParams {
     pub token: String,
     pub email: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct StartPasswordRedefinitionParams {
-    pub email: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct CheckTokenAndResetPasswordParams {
-    pub token: String,
-    pub email: String,
-    pub new_password: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct CheckEmailPasswordValidityParams {
-    pub email: String,
-    pub password: String,
 }
 
 #[derive(Deserialize, JsonSchema)]

@@ -22,16 +22,15 @@ pub(crate) use account_manager::{
 };
 pub(crate) use audit::FetchResourceAuditTrailParams;
 pub(crate) use beginners::{
-    AcceptInvitationParams, CheckEmailPasswordValidityParams,
-    CheckTokenAndActivateUserParams, CheckTokenAndResetPasswordParams,
+    AcceptInvitationParams, CheckTokenAndActivateUserParams,
     CreateAccountMetaParams, CreateConnectionStringParams,
     CreateDefaultAccountParams, CreateDefaultUserParams,
     CreateNotificationConnectionStringParams, DeleteAccountMetaParams,
     DeleteConnectionStringParams, DeleteMyAccountParams, FetchMyProfileParams,
     FetchTenantPublicInfoParams, RevokeConnectionStringParams,
-    StartPasswordRedefinitionParams, TotpCheckTokenParams, TotpDisableParams,
-    TotpFinishActivationParams, TotpStartActivationParams,
-    UpdateAccountMetaParams, UpdateOwnAccountNameParams,
+    TotpCheckTokenParams, TotpDisableParams, TotpFinishActivationParams,
+    TotpStartActivationParams, UpdateAccountMetaParams,
+    UpdateOwnAccountNameParams,
 };
 #[cfg(feature = "federation")]
 pub(crate) use federation::{

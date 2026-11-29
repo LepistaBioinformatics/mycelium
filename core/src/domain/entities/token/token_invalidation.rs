@@ -15,14 +15,6 @@ pub trait TokenInvalidation: Interface + Send + Sync {
         meta: EmailConfirmationTokenMeta,
     ) -> Result<FetchResponseKind<Uuid, String>, MappedErrors>;
 
-    /// Get the token and invalidate it on remove it from the store
-    ///
-    /// This should be used to get the password change token
-    async fn get_and_invalidate_password_change_token(
-        &self,
-        meta: EmailConfirmationTokenMeta,
-    ) -> Result<FetchResponseKind<Uuid, String>, MappedErrors>;
-
     /// Phase 1 of magic link flow: consume the display token, return the code
     ///
     /// Fetches the record by (email, token). If found and not expired,

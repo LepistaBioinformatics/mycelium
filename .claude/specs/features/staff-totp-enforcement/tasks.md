@@ -1,11 +1,13 @@
 # Staff TOTP Enforcement Tasks
 
 **Design**: `.claude/specs/features/staff-totp-enforcement/design.md`
-**Status**: Draft
+**Status**: In Progress
 
 **Branch**: gateway `feat/staff-totp-enforcement` from `develop`; webapp `feat/hosted-login-only`
-from `develop`. **No commits until the user runs UAT and approves** (commit-validation rule);
-the commit plan at the bottom is applied only after approval.
+from `develop`. **User instruction (2026-11-29): implement all phases sequentially and make one
+independent local commit per task** (gate green before each commit; no push). This supersedes the
+per-phase commit plan at the bottom and the commit-validation wait for this feature; pushing/PRs
+still wait for the user's UAT.
 
 **Gates** (from `.claude/rules/gate-checks.md`):
 
@@ -76,6 +78,8 @@ T20 T21 T22 T23 T25 T26, with T24 in parallel.
 
 ### T1: Rename `PasswordHash` → `SecretHash`
 
+**Status**: Done (1c581c73)
+
 **What**: Rename the Argon2 hasher and `hash_user_password` → `hash_secret` across the workspace;
 no behavior change.
 **Where**: `core/src/domain/dtos/user.rs` (type), all users (`token/meta/*`, adapters, use-cases).
@@ -89,6 +93,8 @@ no behavior change.
 **Gate**: full
 
 ### T2: Remove password login and password reset
+
+**Status**: Done
 
 **What**: Delete REST `/login`, `/start-password-reset`, `/reset-password`; RPC
 `checkEmailPasswordValidity`, `startPasswordRedefinition`, `checkTokenAndResetPassword` (method

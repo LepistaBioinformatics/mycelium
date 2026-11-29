@@ -259,16 +259,6 @@ mod tests {
         };
         assert_eq!(updated.username, "owner-renamed");
 
-        // Update password
-        let new_password = SecretHash::hash_secret(b"new-pass")
-            .with_raw_password("new-pass".to_string());
-        let password_updated =
-            updating.update_password(user_id, new_password).await?;
-        assert!(matches!(
-            password_updated,
-            UpdatingResponseKind::Updated((None, true))
-        ));
-
         // Update MFA
         let mfa_updated = updating
             .update_mfa(

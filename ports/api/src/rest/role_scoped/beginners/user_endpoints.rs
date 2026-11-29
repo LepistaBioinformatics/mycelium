@@ -16,18 +16,14 @@ use actix_web::{get, post, web, HttpRequest, HttpResponse, Responder};
 use chrono::Duration;
 use myc_core::{
     domain::{
-        actors::SystemActor,
-        dtos::user::{Totp, User},
-        entities::TokenInvalidation,
+        actors::SystemActor, dtos::user::User, entities::TokenInvalidation,
     },
     models::AccountLifeCycle,
     settings::TEMPLATES,
     use_cases::role_scoped::beginner::user::{
-        check_email_password_validity, check_token_and_activate_user,
-        check_token_and_reset_password, create_default_user,
-        request_magic_link, start_password_redefinition, totp_check_token,
-        totp_disable, totp_finish_activation, totp_start_activation,
-        verify_magic_link,
+        check_token_and_activate_user, create_default_user, request_magic_link,
+        totp_check_token, totp_disable, totp_finish_activation,
+        totp_start_activation, verify_magic_link,
     },
 };
 use myc_http_tools::{
@@ -53,9 +49,6 @@ pub fn configure(config: &mut web::ServiceConfig) {
         .service(check_email_registration_status_url)
         .service(create_default_user_url)
         .service(check_user_token_url)
-        .service(start_password_redefinition_url)
-        .service(check_token_and_reset_password_url)
-        .service(check_email_password_validity_url)
         .service(totp_start_activation_url)
         .service(totp_finish_activation_url)
         .service(totp_check_token_url)
@@ -168,27 +161,6 @@ pub struct CreateDefaultUserBody {
 pub struct CheckTokenBody {
     token: String,
     email: String,
-}
-
-#[derive(Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct StartPasswordResetBody {
-    email: String,
-}
-
-#[derive(Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ResetPasswordBody {
-    token: String,
-    email: String,
-    new_password: String,
-}
-
-#[derive(Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct CheckUserCredentialsBody {
-    email: String,
-    password: String,
 }
 
 // ? ---------------------------------------------------------------------------
@@ -372,293 +344,10 @@ pub async fn check_user_token_url(
     }
 }
 
-/// Start password redefinition
-///
-/// This route should be used to start the password redefinition process.
-///
-#[utoipa::path(
-    post,
-    operation_id = "start_password_redefinition",
-    request_body = StartPasswordResetBody,
-    responses(
-        (
-            status = 500,
-            description = "Unknown internal server error.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 403,
-            description = "Forbidden.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 401,
-            description = "Unauthorized.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 200,
-            description = "Password change requested.",
-            body = bool,
-        ),
-    ),
-    security(()),
-)]
-#[post("/start-password-reset")]
-pub async fn start_password_redefinition_url(
-    body: web::Json<StartPasswordResetBody>,
-    life_cycle_settings: web::Data<AccountLifeCycle>,
-    sql_app_module: web::Data<SqlAppModule>,
-) -> impl Responder {
-    let email = match Email::from_string(body.email.to_owned()) {
-        Err(err) => {
-            warn!("Invalid email: {}", err);
-            return HttpResponse::BadRequest().json(
-                HttpJsonResponse::new_message(
-                    "Invalid email address.".to_string(),
-                ),
-            );
-        }
-        Ok(email) => email,
-    };
-
-    match start_password_redefinition(
-        email,
-        life_cycle_settings.get_ref().to_owned(),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-    )
-    .await
-    {
-        Ok(_) => HttpResponse::Ok().json(true),
-        Err(err) => handle_mapped_error(err),
-    }
-}
-
-/// Check token and reset password
-///
-/// This route should be used to check the token and reset the password.
-///
-#[utoipa::path(
-    post,
-    operation_id = "check_token_and_reset_password",
-    request_body = ResetPasswordBody,
-    responses(
-        (
-            status = 500,
-            description = "Unknown internal server error.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 403,
-            description = "Forbidden.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 401,
-            description = "Unauthorized.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 200,
-            description = "Password change requested.",
-            body = bool,
-        ),
-    ),
-    security(()),
-)]
-#[post("/reset-password")]
-pub async fn check_token_and_reset_password_url(
-    body: web::Json<ResetPasswordBody>,
-    life_cycle_settings: web::Data<AccountLifeCycle>,
-    sql_app_module: web::Data<SqlAppModule>,
-) -> impl Responder {
-    let email = match Email::from_string(body.email.to_owned()) {
-        Err(err) => {
-            warn!("Invalid email: {}", err);
-            return HttpResponse::BadRequest().json(
-                HttpJsonResponse::new_message(
-                    "Invalid email address.".to_string(),
-                ),
-            );
-        }
-        Ok(email) => email,
-    };
-
-    match check_token_and_reset_password(
-        body.token.to_owned(),
-        email,
-        body.new_password.to_owned(),
-        life_cycle_settings.get_ref().to_owned(),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-    )
-    .await
-    {
-        Ok(_) => HttpResponse::Ok().json(true),
-        Err(err) => handle_mapped_error(err),
-    }
-}
-
-/// Login with email and password
-///
-/// This route should be used to login with email and password. If the user has
-/// enabled the TOTP app, the user will be redirected to the TOTP activation
-/// route.
-///
-#[utoipa::path(
-    post,
-    operation_id = "login_with_email_and_password",
-    request_body = CheckUserCredentialsBody,
-    responses(
-        (
-            status = 500,
-            description = "Unknown internal server error.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 403,
-            description = "Forbidden.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 401,
-            description = "Unauthorized.",
-            body = HttpJsonResponse,
-        ),
-        (
-            status = 200,
-            description = "Credentials are valid.",
-            body = MyceliumLoginResponse,
-        ),
-    ),
-    security(()),
-)]
-#[post("/login")]
-pub async fn check_email_password_validity_url(
-    req: HttpRequest,
-    body: web::Json<CheckUserCredentialsBody>,
-    app_module: web::Data<SqlAppModule>,
-    auth_config: web::Data<InternalOauthConfig>,
-    core_config: web::Data<AccountLifeCycle>,
-) -> impl Responder {
-    if sign_in_blocked_by_staff_bootstrap(&req).await {
-        return staff_bootstrap_pending_response();
-    }
-
-    let email_instance = match Email::from_string(body.email.to_owned()) {
-        Err(err) => {
-            warn!("Invalid email: {}", err);
-            return HttpResponse::BadRequest().json(
-                HttpJsonResponse::new_message(
-                    "Invalid email address.".to_string(),
-                ),
-            );
-        }
-        Ok(email) => email,
-    };
-
-    match check_email_password_validity(
-        email_instance,
-        body.password.to_owned(),
-        Box::new(&*app_module.resolve_ref()),
-    )
-    .await
-    {
-        Err(err) => handle_mapped_error(err),
-        Ok((valid, user)) => match valid {
-            true => {
-                let _user = if let Some(user) = user {
-                    user
-                } else {
-                    return HttpResponse::NoContent().finish();
-                };
-
-                match _user.mfa().totp {
-                    //
-                    // If TOTP is disabled, we can proceed with the login
-                    // process without any further checks.
-                    //
-                    Totp::Disabled | Totp::Unknown => match encode_jwt(
-                        _user.to_owned(),
-                        auth_config.get_ref().to_owned(),
-                        core_config.get_ref().to_owned(),
-                        false,
-                    )
-                    .await
-                    {
-                        Err(err) => return err,
-                        Ok((token, duration)) => {
-                            return HttpResponse::Ok().json(
-                                MyceliumLoginResponse {
-                                    token,
-                                    duration,
-                                    totp_required: false,
-                                    user: _user,
-                                },
-                            )
-                        }
-                    },
-                    //
-                    // If TOTP is enabled, we need to check if the user has
-                    // already verified the TOTP app.
-                    //
-                    Totp::Enabled { verified, .. } => {
-                        if !verified {
-                            //
-                            // Redirect user to TOTP activation
-                            //
-                            return HttpResponse::TemporaryRedirect()
-                                .append_header((
-                                    "Location",
-                                    format!(
-                                        "{}/totp/enable",
-                                        build_actor_context(
-                                            SystemActor::Beginner,
-                                            UrlGroup::Users
-                                        )
-                                    ),
-                                ))
-                                .finish();
-                        }
-
-                        match encode_jwt(
-                            _user.to_owned(),
-                            auth_config.get_ref().to_owned(),
-                            core_config.get_ref().to_owned(),
-                            true,
-                        )
-                        .await
-                        {
-                            Err(err) => return err,
-                            Ok((token, duration)) => {
-                                return HttpResponse::Ok().json(
-                                    MyceliumLoginResponse {
-                                        token,
-                                        duration,
-                                        totp_required: true,
-                                        user: _user,
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            false => HttpResponse::Unauthorized().finish(),
-        },
-    }
-}
-
 /// Enable TOTP
 ///
 /// This route should be used to enable the TOTP app. Before enabling the TOTP
-/// the user must be authenticated using the `/login/` route.
+/// the user must be authenticated.
 ///
 #[utoipa::path(
     post,
@@ -1130,8 +819,8 @@ fn render_magic_link_error_page(domain_name: &str) -> HttpResponse {
 
 /// Verify magic link code and issue JWT
 ///
-/// Validates `email` + `code`. On success returns a JWT in the same
-/// `MyceliumLoginResponse` shape as the password login endpoint.
+/// Validates `email` + `code`. On success returns a JWT as a
+/// `MyceliumLoginResponse`.
 ///
 #[utoipa::path(
     post,

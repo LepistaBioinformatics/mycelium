@@ -49,20 +49,6 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
     }
 
     #[tracing::instrument(
-        name = "get_and_invalidate_password_change_token",
-        skip_all
-    )]
-    async fn get_and_invalidate_password_change_token(
-        &self,
-        meta: EmailConfirmationTokenMeta,
-    ) -> Result<FetchResponseKind<Uuid, String>, MappedErrors> {
-        // Identical lookup/consume flow to the email-confirmation variant
-        // (both operate on `UserRelatedMeta<String>`); mirrors the postgres
-        // repo, which also implements both methods with the same body.
-        self.get_and_invalidate_user_related_token(meta)
-    }
-
-    #[tracing::instrument(
         name = "get_code_and_invalidate_display_token",
         skip_all
     )]

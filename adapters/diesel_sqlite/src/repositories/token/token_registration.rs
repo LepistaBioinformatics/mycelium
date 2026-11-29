@@ -11,7 +11,7 @@ use myc_core::domain::{
         native_error_codes::NativeErrorCodes,
         token::{
             EmailConfirmationTokenMeta, MagicLinkTokenMeta, MultiTypeMeta,
-            PasswordChangeTokenMeta, Token, UserAccountConnectionString,
+            Token, UserAccountConnectionString,
         },
     },
     entities::TokenRegistration,
@@ -55,32 +55,6 @@ impl TokenRegistration for TokenRegistrationSqlDbRepository {
             Some(token.id),
             self.expiration_to_local(&token.expiration),
             MultiTypeMeta::EmailConfirmation(meta),
-        )))
-    }
-
-    #[tracing::instrument(name = "create_password_change_token", skip_all)]
-    async fn create_password_change_token(
-        &self,
-        meta: PasswordChangeTokenMeta,
-        expires: DateTime<Local>,
-    ) -> Result<CreateResponseKind<Token>, MappedErrors> {
-        let mut meta_clone = meta.clone();
-        if let Err(err) = meta_clone.encrypted_token() {
-            return creation_err(format!(
-                "Unexpected error detected on token processing: {}",
-                err
-            ))
-            .as_error();
-        }
-
-        let token = self.insert(meta_clone, expires)?;
-        let meta: PasswordChangeTokenMeta =
-            serde_json::from_str(&token.meta).unwrap();
-
-        Ok(CreateResponseKind::Created(Token::new(
-            Some(token.id),
-            self.expiration_to_local(&token.expiration),
-            MultiTypeMeta::PasswordChange(meta),
         )))
     }
 

@@ -22,9 +22,6 @@ pub enum MultiTypeMeta {
     /// This is the email confirmation token
     EmailConfirmation(EmailConfirmationTokenMeta),
 
-    /// This is the password change token
-    PasswordChange(PasswordChangeTokenMeta),
-
     /// This is the user account token
     UserAccountConnectionString(UserAccountConnectionString),
 
@@ -75,7 +72,7 @@ mod tests {
     #[test]
     fn test_get_encrypted_token_new() {
         let token = "123456".to_string();
-        let mut passwd_token = PasswordChangeTokenMeta::new(
+        let mut confirmation_token = EmailConfirmationTokenMeta::new(
             Uuid::new_v4(),
             Email {
                 username: "test".to_string(),
@@ -84,7 +81,7 @@ mod tests {
             token.to_owned(),
         );
 
-        let encryption_res = passwd_token.encrypted_token();
+        let encryption_res = confirmation_token.encrypted_token();
 
         assert!(encryption_res.is_ok());
     }

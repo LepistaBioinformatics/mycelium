@@ -239,17 +239,6 @@ mod tests {
             unimplemented!()
         }
 
-        async fn create_password_change_token(
-            &self,
-            _: crate::domain::dtos::token::PasswordChangeTokenMeta,
-            _: chrono::DateTime<Local>,
-        ) -> Result<
-            CreateResponseKind<crate::domain::dtos::token::Token>,
-            MappedErrors,
-        > {
-            unimplemented!()
-        }
-
         async fn create_connection_string(
             &self,
             _: crate::domain::dtos::token::UserAccountConnectionString,
