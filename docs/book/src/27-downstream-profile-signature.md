@@ -334,7 +334,7 @@ so Go 1.23 or newer is required. The gateway runner also accepts explicit
 `PSIG_DOCKER_WSL_ROOT=1`; ordinary Linux/CI uses the current Docker account.
 
 The public artifacts contain individual assertions and the actual exit status.
-Captured profiles, JWS values, magic links, credentials and raw service logs
+Captured profiles, JWS values, login codes, credentials and raw service logs
 remain in a private temporary directory and are deleted at cleanup. A failed
 run stays failed even when earlier assertions passed. These results do not
 imply that the remote GitHub workflow has run.

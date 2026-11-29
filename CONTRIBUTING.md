@@ -255,10 +255,10 @@ Write clear, descriptive commit messages:
 
 Example:
 ```
-Add passwordless authentication flow
+Add hosted email login
 
-Implements the passwordless authentication flow using magic links.
-Users can now sign in by clicking a link sent to their email.
+Implements the gateway-hosted email-code login.
+Users can now sign in with a one-time code sent to their email.
 
 Fixes #110
 ```
@@ -628,9 +628,9 @@ Git-cliff parses commits based on [Conventional Commits](https://www.conventiona
 
 Example commit message:
 ```
-feat(auth): add passwordless authentication
+feat(auth): add hosted email login
 
-Implements magic link authentication flow for users.
+Implements the gateway-hosted email-code login for users.
 
 Fixes #110
 ```

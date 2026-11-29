@@ -22,8 +22,9 @@ for organizations managing multiple clients and services.
 Mycelium provides a variety of authentication methods to suit different
 scenarios:
 
-- **Native Authentication**: Standard username and password login for end users
-  with TOTP support.
+- **Native Authentication**: Gateway-hosted email-code login (OAuth 2.0
+  authorization code + PKCE) with TOTP, which can be made mandatory for staff
+  and manager accounts.
 - **OAuth2 Integration**: Authentication using Azure and Google accounts for
   seamless third-party integration.
 - **Connection String Authentication**: Token-based authentication for

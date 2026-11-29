@@ -38,43 +38,14 @@ If `DATABASE_URL` is not set, the CLI prompts you to enter it interactively (inp
 
 ## Commands
 
-### `accounts create-seed-account`
+### Removed: `accounts create-seed-account`
 
-Creates the first **Staff** account in a fresh installation. This account is used to log in
-and perform all subsequent provisioning (create tenants, invite admins, etc.).
-
-```
-myc-cli accounts create-seed-account <email> <account_name> <first_name> <last_name>
-```
-
-**Arguments:**
-
-| Argument | Description |
-|---|---|
-| `email` | Email address for the new account (used to log in) |
-| `account_name` | Display name for the account (e.g. the organization name) |
-| `first_name` | User's first name |
-| `last_name` | User's last name |
-
-**Interactive prompt:** After the positional arguments, the CLI prompts for a password (hidden input).
-
-**Example:**
-
-```bash
-myc-cli accounts create-seed-account \
-  admin@acme.com \
-  "ACME Platform" \
-  Alice \
-  Smith
-# Password: (hidden)
-```
-
-**Notes:**
-- If a seed staff account already exists, the command exits with an informational message and
-  does not create a duplicate.
-- The created account has the `Staff` type (platform-wide administrative privileges).
-- After creation, use the magic-link or password login flow to authenticate and start
-  provisioning tenants.
+The `accounts create-seed-account` command was removed in 10.0.0 together with password login.
+The first `Staff` account is now claimed through the staff bootstrap page
+(`/_adm/instance/bootstrap`, enabled by `core.accountLifeCycle.staffBootstrapSecret`); see
+[Account Types → First staff account](./15-account-types.md#first-staff-account). Accounts that
+were created by the command keep working: they sign in through the hosted login with the same
+email.
 
 ---
 
@@ -112,11 +83,10 @@ psql "$DATABASE_URL" -f adapters/diesel_postgres/sql/up.sql
 # 2. Seed native error codes
 myc-cli native-errors init
 
-# 3. Create the first admin account
-myc-cli accounts create-seed-account admin@example.com "My Platform" Admin User
-
-# 4. Start the API server
+# 3. Start the API server (with core.accountLifeCycle.staffBootstrapSecret set)
 SETTINGS_PATH=settings/config.toml myc-api
 ```
 
-After step 4, log in with `admin@example.com` and the password you set in step 3.
+Then claim the first staff account at `/_adm/instance/bootstrap` with the bootstrap secret and
+the code emailed to the administrator, and sign in through the hosted login (see
+[Account Types → First staff account](./15-account-types.md#first-staff-account)).

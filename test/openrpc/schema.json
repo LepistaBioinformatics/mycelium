@@ -5373,7 +5373,7 @@
             ]
         },
         {
-            "description": "Registers a new user. Optional Bearer token to register with provider; otherwise password required.",
+            "description": "Registers a new user bound to an external identity provider. A Bearer token issued by that provider is required.",
             "errors": [
                 {
                     "code": -32602,
@@ -5406,11 +5406,6 @@
                                 "type": "string"
                             },
                             "lastName": {
-                                "nullable": true,
-                                "properties": {},
-                                "type": "string"
-                            },
-                            "password": {
                                 "nullable": true,
                                 "properties": {},
                                 "type": "string"

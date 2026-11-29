@@ -35,8 +35,9 @@ For a minimal working instance you need:
 2. **`[redis]`** — Redis host and optional password.
 3. **`[auth].jwtSecret`** — Random string for signing JWT tokens.
 4. **`[core.accountLifeCycle].tokenSecret`** — Random string for email verification tokens.
-5. **`[smtp]`** — Email server (for magic-link login emails).
+5. **`[smtp]`** — Email server (for the sign-in codes of the hosted login).
 6. **`[api].allowedOrigins`** — Allowed CORS origins for your frontend.
+7. **`[auth.hostedLogin.define]`** — At least one hosted login client, so users can sign in.
 
 Everything else has sensible defaults. See the [Quick Start](./03-quick-start.md) for a copy-pasteable minimal config.
 
@@ -87,6 +88,7 @@ tokenSecret = "random-secret"
 | `supportEmail` | Reply-to address for support |
 | `locale` | Email language (e.g. `en-US`, `pt-BR`) |
 | `tokenSecret` | Secret for signing email verification tokens |
+| `staffBootstrapSecret` | Optional. Enables the one-time staff bootstrap page (`/_adm/instance/bootstrap`) that claims the first `Staff` account; while it is unclaimed, nobody can sign in. See [Account Types](./15-account-types.md#first-staff-account) |
 
 ---
 
@@ -151,15 +153,50 @@ password = ""
 
 ### `[auth]` — Authentication
 
-#### Internal login (email + magic link)
+#### Internal login (hosted email login)
+
+The gateway issues its own JWTs through the hosted login: the user enters an email on a page
+served by the gateway, then the one-time code sent to that email, then a TOTP code when one
+is required. There is no password login. Both tables below are needed:
 
 ```toml
-[auth]
-internal = "enabled"
+[auth.internal.define]
 jwtSecret = "random-secret"
-jwtExpiresIn = 86400     # 24 hours
-tmpExpiresIn = 3600      # temporary tokens (password reset, account creation)
+jwtExpiresIn = 86400     # session JWT lifetime (24 hours)
+
+[auth.hostedLogin.define]
+clients = [
+  { clientId = "webapp", redirectUris = ["https://app.example.com/callback"] },
+]
 ```
+
+| Field | Description |
+|---|---|
+| `jwtSecret` | Secret that signs the session JWTs |
+| `jwtExpiresIn` | Session JWT lifetime in seconds (default 43200) |
+| `tmpExpiresIn` | Lifetime of temporary JWTs (default 300). No current flow issues one |
+| `clients` | Hosted login clients. `redirectUris` are matched exactly (no prefix or wildcard). The client's origin must be in `api.allowedOrigins` to call `POST /_adm/hosted-login/token` |
+
+Note the table shape: `internal = "enabled"` alone does **not** work; it must wrap a table
+(`[auth.internal.define]`).
+
+#### TOTP policy
+
+```toml
+[auth.totp]
+requiredFor = ["staff", "manager"]   # default: []
+```
+
+| Value | Covers |
+|---|---|
+| `"staff"` | `Staff` accounts |
+| `"manager"` | `Manager` **and** `Staff` accounts (staff hold manager privileges) |
+
+`TenantManager` accounts are never covered. Unknown values make the gateway refuse to start.
+Covered accounts must enroll an authenticator app during the hosted login before a session is
+issued, cannot disable TOTP, and cannot sign in through Telegram. Users who enrolled on their
+own are always challenged, covered or not. See
+[Authentication Flows → TOTP policy](./11-authentication-flows.md#totp-policy).
 
 #### External OAuth2 providers
 
