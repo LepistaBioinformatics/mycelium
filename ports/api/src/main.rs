@@ -348,7 +348,6 @@ pub async fn main() -> std::io::Result<()> {
                 OptionalConfig::Enabled(InternalOauthConfig {
                     jwt_secret: SecretResolver::Value(jwt_secret),
                     jwt_expires_in: internal.jwt_expires_in.clone(),
-                    tmp_expires_in: internal.tmp_expires_in.clone(),
                 });
         }
 

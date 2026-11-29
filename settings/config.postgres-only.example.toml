@@ -203,7 +203,6 @@ visibilityTimeoutSecs = 240
 [auth.internal.enabled]
 jwtSecret = { env = "MYC_JWT_SECRET" }
 jwtExpiresIn = 43200
-tmpExpiresIn = 300
 
 # Gateway-hosted email login (OAuth 2.0 authorization code + PKCE S256).
 # Optional -- disabled when omitted. Each client lists the exact redirect URIs

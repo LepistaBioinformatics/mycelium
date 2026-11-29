@@ -235,6 +235,8 @@ These flows no longer exist; clients must use the hosted login:
   [staff bootstrap](./15-account-types.md#first-staff-account)).
 - The staff bootstrap no longer returns a session token (`200 {}`); sign in through the hosted
   login afterwards.
+- Temporary JWTs and the `tmpExpiresIn` key of `[auth.internal.define]`. Config files that still
+  set it keep loading: the key is ignored. Remove it from your config.
 
 ---
 

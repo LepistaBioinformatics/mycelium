@@ -291,7 +291,6 @@ consumeIntervalInSecs = 1
 
 [auth.internal.define]
 jwtExpiresIn = 43200
-tmpExpiresIn = 300
 jwtSecret = { env = "MYC_E2E_JWT_SECRET" }
 
 [auth.hostedLogin.define]

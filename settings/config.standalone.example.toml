@@ -285,11 +285,6 @@ path = "./data/mycelium.db"
 # defaults to 43200 (12 hours) if omitted.
 # jwtExpiresIn = 43200
 
-# How long a temporary JWT is valid, in seconds (no current login flow
-# issues one). Optional --
-# defaults to 300 (5 minutes) if omitted.
-# tmpExpiresIn = 300
-
 # Placeholder -- standalone mode resolves the real secret itself (see the
 # note above), this value is never read. Still a required key.
 jwtSecret = "replaced-at-boot-by-standalone-secret-resolution"

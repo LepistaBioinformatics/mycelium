@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Mycelium API Gateway Documentation\n"
-"POT-Creation-Date: 2026-11-29T20:17:40-03:00\n"
+"POT-Creation-Date: 2026-11-29T20:22:13-03:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -344,7 +344,7 @@ msgstr ""
 "detalhes."
 
 #: src/00-introduction.md:80 src/02-installation.md:104
-#: src/03-quick-start.md:150 src/04-configuration.md:313
+#: src/03-quick-start.md:150 src/04-configuration.md:312
 #: src/05-deploy-locally.md:123
 msgid "Next steps"
 msgstr "Próximos passos"
@@ -976,7 +976,7 @@ msgstr ""
 
 #: src/04-configuration.md:59 src/04-configuration.md:82
 #: src/04-configuration.md:105 src/04-configuration.md:173
-#: src/04-configuration.md:221 src/04-configuration.md:248
+#: src/04-configuration.md:220 src/04-configuration.md:247
 #: src/06-downstream-apis.md:440 src/06-downstream-apis.md:455
 #: src/12-response-callbacks.md:165 src/12-response-callbacks.md:187
 #: src/20-encryption-inventory.md:16 src/20-encryption-inventory.md:49
@@ -985,7 +985,7 @@ msgstr "Campo"
 
 #: src/04-configuration.md:59 src/04-configuration.md:82
 #: src/04-configuration.md:105 src/04-configuration.md:173
-#: src/04-configuration.md:221 src/04-configuration.md:248
+#: src/04-configuration.md:220 src/04-configuration.md:247
 #: src/06-downstream-apis.md:187 src/06-downstream-apis.md:440
 #: src/06-downstream-apis.md:455 src/12-response-callbacks.md:165
 #: src/12-response-callbacks.md:187 src/16-webhooks.md:98
@@ -1267,19 +1267,10 @@ msgid "Session JWT lifetime in seconds (default 43200)"
 msgstr "Validade do JWT de sessão, em segundos (padrão 43200)"
 
 #: src/04-configuration.md:177
-msgid "`tmpExpiresIn`"
-msgstr ""
-
-#: src/04-configuration.md:177
-msgid "Lifetime of temporary JWTs (default 300). No current flow issues one"
-msgstr ""
-"Validade dos JWTs temporários (padrão 300). Nenhum fluxo atual emite um"
-
-#: src/04-configuration.md:178
 msgid "`clients`"
 msgstr ""
 
-#: src/04-configuration.md:178
+#: src/04-configuration.md:177
 msgid ""
 "Hosted login clients. `redirectUris` are matched exactly (no prefix or "
 "wildcard). The client's origin must be in `api.allowedOrigins` to call "
@@ -1289,7 +1280,7 @@ msgstr ""
 "(sem prefixo nem curinga). A origem do cliente precisa estar em "
 "`api.allowedOrigins` para chamar `POST /_adm/hosted-login/token`"
 
-#: src/04-configuration.md:180
+#: src/04-configuration.md:179
 msgid ""
 "Note the table shape: `internal = \"enabled\"` alone does **not** work; it "
 "must wrap a table (`[auth.internal.define]`)."
@@ -1297,11 +1288,11 @@ msgstr ""
 "Atenção ao formato da tabela: `internal = \"enabled\"` sozinho **não** "
 "funciona; é preciso envolver uma tabela (`[auth.internal.define]`)."
 
-#: src/04-configuration.md:183 src/11-authentication-flows.md:139
+#: src/04-configuration.md:182 src/11-authentication-flows.md:139
 msgid "TOTP policy"
 msgstr "Política de TOTP"
 
-#: src/04-configuration.md:185
+#: src/04-configuration.md:184
 msgid ""
 "```toml\n"
 "[auth.totp]\n"
@@ -1309,32 +1300,32 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:190 src/11-authentication-flows.md:148
+#: src/04-configuration.md:189 src/11-authentication-flows.md:148
 #: src/27-downstream-profile-signature.md:28
 msgid "Value"
 msgstr "Valor"
 
-#: src/04-configuration.md:190 src/11-authentication-flows.md:148
+#: src/04-configuration.md:189 src/11-authentication-flows.md:148
 msgid "Covers"
 msgstr "Cobre"
 
-#: src/04-configuration.md:192 src/11-authentication-flows.md:150
+#: src/04-configuration.md:191 src/11-authentication-flows.md:150
 msgid "`\"staff\"`"
 msgstr ""
 
-#: src/04-configuration.md:192 src/11-authentication-flows.md:150
+#: src/04-configuration.md:191 src/11-authentication-flows.md:150
 msgid "`Staff` accounts"
 msgstr "Contas `Staff`"
 
-#: src/04-configuration.md:193 src/11-authentication-flows.md:151
+#: src/04-configuration.md:192 src/11-authentication-flows.md:151
 msgid "`\"manager\"`"
 msgstr ""
 
-#: src/04-configuration.md:193 src/11-authentication-flows.md:151
+#: src/04-configuration.md:192 src/11-authentication-flows.md:151
 msgid "`Manager` **and** `Staff` accounts (staff hold manager privileges)"
 msgstr "Contas `Manager` **e** `Staff` (staff têm privilégios de manager)"
 
-#: src/04-configuration.md:195
+#: src/04-configuration.md:194
 msgid ""
 "`TenantManager` accounts are never covered. Unknown values make the gateway "
 "refuse to start. Covered accounts must enroll an authenticator app during "
@@ -1351,15 +1342,15 @@ msgstr ""
 "Veja [Fluxos de Autenticação → Política de TOTP](./11-authentication-"
 "flows.md#totp-policy)."
 
-#: src/04-configuration.md:201
+#: src/04-configuration.md:200
 msgid "External OAuth2 providers"
 msgstr "Provedores OAuth2 externos"
 
-#: src/04-configuration.md:203
+#: src/04-configuration.md:202
 msgid "Add one block per provider:"
 msgstr "Adicione um bloco por provedor:"
 
-#: src/04-configuration.md:205
+#: src/04-configuration.md:204
 msgid ""
 "```toml\n"
 "# Google\n"
@@ -1378,43 +1369,43 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:223
+#: src/04-configuration.md:222
 msgid "`issuer`"
 msgstr ""
 
-#: src/04-configuration.md:223
+#: src/04-configuration.md:222
 msgid "Provider's identity URL"
 msgstr "URL de identidade do provedor"
 
-#: src/04-configuration.md:224
+#: src/04-configuration.md:223
 msgid "`jwksUri`"
 msgstr ""
 
-#: src/04-configuration.md:224
+#: src/04-configuration.md:223
 msgid "URL of the provider's public keys (for JWT verification)"
 msgstr "URL das chaves públicas do provedor (para verificação de JWT)"
 
-#: src/04-configuration.md:225
+#: src/04-configuration.md:224
 msgid "`userInfoUrl`"
 msgstr ""
 
-#: src/04-configuration.md:225
+#: src/04-configuration.md:224
 msgid "URL to fetch the user's email and claims"
 msgstr "URL para buscar o e-mail e as declarações do usuário"
 
-#: src/04-configuration.md:226
+#: src/04-configuration.md:225
 msgid "`audience`"
 msgstr ""
 
-#: src/04-configuration.md:226
+#: src/04-configuration.md:225
 msgid "Client ID or API identifier registered with the provider"
 msgstr "ID de cliente ou identificador de API registrado no provedor"
 
-#: src/04-configuration.md:230
+#: src/04-configuration.md:229
 msgid "`[api]` — Server and routing"
 msgstr "`[api]` — Servidor e roteamento"
 
-#: src/04-configuration.md:232
+#: src/04-configuration.md:231
 msgid ""
 "```toml\n"
 "[api]\n"
@@ -1433,60 +1424,60 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:250
+#: src/04-configuration.md:249
 msgid "`serviceIp`"
 msgstr ""
 
-#: src/04-configuration.md:250
+#: src/04-configuration.md:249
 msgid "Bind address. `0.0.0.0` listens on all interfaces"
 msgstr "Endereço de escuta. `0.0.0.0` ouve em todas as interfaces"
 
-#: src/04-configuration.md:251
+#: src/04-configuration.md:250
 msgid "`servicePort`"
 msgstr ""
 
-#: src/04-configuration.md:251
+#: src/04-configuration.md:250
 msgid "HTTP port"
 msgstr "Porta HTTP"
 
-#: src/04-configuration.md:252
+#: src/04-configuration.md:251
 msgid "`serviceWorkers`"
 msgstr ""
 
-#: src/04-configuration.md:252
+#: src/04-configuration.md:251
 msgid "Worker threads. Match to CPU count"
 msgstr "Threads de trabalho. Corresponda à contagem de CPUs"
 
-#: src/04-configuration.md:253
+#: src/04-configuration.md:252
 msgid "`gatewayTimeout`"
 msgstr ""
 
-#: src/04-configuration.md:253
+#: src/04-configuration.md:252
 msgid "Request timeout in seconds"
 msgstr "Tempo limite de requisição em segundos"
 
-#: src/04-configuration.md:254
+#: src/04-configuration.md:253
 msgid "`allowedOrigins`"
 msgstr ""
 
-#: src/04-configuration.md:254
+#: src/04-configuration.md:253
 msgid "CORS whitelist. Use `[\"*\"]` in dev only"
 msgstr ""
 
-#: src/04-configuration.md:255
+#: src/04-configuration.md:254
 msgid "`healthCheckInterval`"
 msgstr ""
 
-#: src/04-configuration.md:255
+#: src/04-configuration.md:254
 msgid "How often to probe downstream health endpoints (seconds)"
 msgstr ""
 "Com que frequência verificar os endpoints de saúde downstream (segundos)"
 
-#: src/04-configuration.md:259
+#: src/04-configuration.md:258
 msgid "`[api.logging]` — Log output"
 msgstr "`[api.logging]` — Saída de log"
 
-#: src/04-configuration.md:261
+#: src/04-configuration.md:260
 msgid ""
 "```toml\n"
 "[api.logging]\n"
@@ -1496,22 +1487,22 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:268
+#: src/04-configuration.md:267
 msgid "File target:"
 msgstr "Destino em arquivo:"
 
-#: src/04-configuration.md:269
+#: src/04-configuration.md:268
 msgid ""
 "```toml\n"
 "target = { file = { path = \"logs/api.log\" } }\n"
 "```"
 msgstr ""
 
-#: src/04-configuration.md:273
+#: src/04-configuration.md:272
 msgid "OpenTelemetry collector:"
 msgstr "Coletor OpenTelemetry:"
 
-#: src/04-configuration.md:274
+#: src/04-configuration.md:273
 msgid ""
 "```toml\n"
 "target = { collector = { name = \"mycelium-api\", host = \"otel-collector\", "
@@ -1519,11 +1510,11 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:280
+#: src/04-configuration.md:279
 msgid "`[api.tls.define]` — TLS (optional)"
 msgstr "`[api.tls.define]` — TLS (opcional)"
 
-#: src/04-configuration.md:282
+#: src/04-configuration.md:281
 msgid ""
 "```toml\n"
 "[api.tls.define]\n"
@@ -1532,22 +1523,22 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:288
+#: src/04-configuration.md:287
 msgid "To disable TLS:"
 msgstr "Para desabilitar o TLS:"
 
-#: src/04-configuration.md:289
+#: src/04-configuration.md:288
 msgid ""
 "```toml\n"
 "tls = \"disabled\"\n"
 "```"
 msgstr ""
 
-#: src/04-configuration.md:295
+#: src/04-configuration.md:294
 msgid "`[api.services]` — Downstream services"
 msgstr "`[api.services]` — Serviços downstream"
 
-#: src/04-configuration.md:297
+#: src/04-configuration.md:296
 msgid ""
 "Route configuration lives here. See [Downstream APIs](./06-downstream-"
 "apis.md) for the full guide."
@@ -1555,11 +1546,11 @@ msgstr ""
 "A configuração de rotas fica aqui. Veja as [APIs Downstream](./06-downstream-"
 "apis.md) para o guia completo."
 
-#: src/04-configuration.md:301
+#: src/04-configuration.md:300
 msgid "`[api.webapp]` — Serve the webapp (optional)"
 msgstr "`[api.webapp]` — Servir o webapp (opcional)"
 
-#: src/04-configuration.md:303
+#: src/04-configuration.md:302
 msgid ""
 "Serves a webapp build under `/_app/`. Needs a gateway built with the "
 "`webapp` feature. See [Serving the Webapp](./30-serving-the-webapp.md)."
@@ -1567,7 +1558,7 @@ msgstr ""
 "Serve um build do webapp em `/_app/`. Exige um gateway compilado com a "
 "feature `webapp`. Veja [Servindo o Webapp](./30-serving-the-webapp.md)."
 
-#: src/04-configuration.md:305
+#: src/04-configuration.md:304
 msgid ""
 "```toml\n"
 "[api.webapp]\n"
@@ -1585,13 +1576,13 @@ msgstr ""
 "GET /app-config\n"
 "```"
 
-#: src/04-configuration.md:315
+#: src/04-configuration.md:314
 msgid ""
 "[Downstream APIs](./06-downstream-apis.md) — Configure routes and security"
 msgstr ""
 "[APIs Downstream](./06-downstream-apis.md) — Configure rotas e segurança"
 
-#: src/04-configuration.md:316
+#: src/04-configuration.md:315
 msgid ""
 "[Deploy Locally](./05-deploy-locally.md) — Full environment with Docker "
 "Compose"
@@ -3424,7 +3415,7 @@ msgstr "Habilitando o 2FA (jornada do usuário)"
 msgid "**Step 1 — Start activation:**"
 msgstr "**Passo 1 — Inicie a ativação:**"
 
-#: src/11-authentication-flows.md:90 src/11-authentication-flows.md:266
+#: src/11-authentication-flows.md:90 src/11-authentication-flows.md:268
 msgid "Response:"
 msgstr "Resposta:"
 
@@ -3781,11 +3772,21 @@ msgstr ""
 "O bootstrap de staff não retorna mais um token de sessão (`200 {}`); depois "
 "dele, entre pelo login hospedado."
 
-#: src/11-authentication-flows.md:241
+#: src/11-authentication-flows.md:238
+msgid ""
+"Temporary JWTs and the `tmpExpiresIn` key of `[auth.internal.define]`. "
+"Config files that still set it keep loading: the key is ignored. Remove it "
+"from your config."
+msgstr ""
+"Os JWTs temporários e a chave `tmpExpiresIn` de `[auth.internal.define]`. "
+"Arquivos de configuração que ainda a definem continuam carregando: a chave é "
+"ignorada. Remova-a da sua configuração."
+
+#: src/11-authentication-flows.md:243
 msgid "Connection strings (service tokens)"
 msgstr "Strings de conexão (tokens de serviço)"
 
-#: src/11-authentication-flows.md:243
+#: src/11-authentication-flows.md:245
 msgid ""
 "A connection string is a long-lived API token tied to a specific account, "
 "tenant, and role. Use them for:"
@@ -3793,7 +3794,7 @@ msgstr ""
 "Uma connection string é um token de API de longa duração vinculado a uma "
 "conta, tenant e papel específicos. Use-as para:"
 
-#: src/11-authentication-flows.md:246
+#: src/11-authentication-flows.md:248
 msgid ""
 "**Machine-to-machine calls** — scripts, cron jobs, or services that don't "
 "have a user session."
@@ -3801,7 +3802,7 @@ msgstr ""
 "**Chamadas de máquina a máquina** — scripts, cron jobs ou serviços que não "
 "têm uma sessão de usuário."
 
-#: src/11-authentication-flows.md:247
+#: src/11-authentication-flows.md:249
 msgid ""
 "**Telegram Mini Apps** — the gateway issues a connection string when a user "
 "logs in via Telegram (see [Alternative Identity Providers](./10-alternative-"
@@ -3811,17 +3812,17 @@ msgstr ""
 "usuário faz login via Telegram (veja [Provedores de Identidade Alternativos]"
 "(./10-alternative-idps.md))."
 
-#: src/11-authentication-flows.md:249
+#: src/11-authentication-flows.md:251
 msgid "**Long-running sessions** — when the standard JWT expiry is too short."
 msgstr ""
 "**Sessões de longa duração** — quando o prazo padrão de expiração do JWT é "
 "muito curto."
 
-#: src/11-authentication-flows.md:251
+#: src/11-authentication-flows.md:253
 msgid "Creating a connection string"
 msgstr "Criando uma string de conexão"
 
-#: src/11-authentication-flows.md:253
+#: src/11-authentication-flows.md:255
 msgid ""
 "```http\n"
 "POST /_adm/beginners/tokens\n"
@@ -3837,31 +3838,31 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/11-authentication-flows.md:269 src/10-alternative-idps.md:283
+#: src/11-authentication-flows.md:271 src/10-alternative-idps.md:283
 msgid "\"connectionString\""
 msgstr ""
 
-#: src/11-authentication-flows.md:269
+#: src/11-authentication-flows.md:271
 msgid "\"acc=<uuid>;tid=<uuid>;r=manager;edt=2027-01-01T00:00:00Z;sig=<hmac>\""
 msgstr ""
 
-#: src/11-authentication-flows.md:270 src/10-alternative-idps.md:284
+#: src/11-authentication-flows.md:272 src/10-alternative-idps.md:284
 msgid "\"expiresAt\""
 msgstr ""
 
-#: src/11-authentication-flows.md:270
+#: src/11-authentication-flows.md:272
 msgid "\"2027-01-01T00:00:00Z\""
 msgstr ""
 
-#: src/11-authentication-flows.md:274
+#: src/11-authentication-flows.md:276
 msgid "Listing your connection strings"
 msgstr "Listando suas strings de conexão"
 
-#: src/11-authentication-flows.md:281
+#: src/11-authentication-flows.md:283
 msgid "Using a connection string"
 msgstr "Usando uma string de conexão"
 
-#: src/11-authentication-flows.md:283
+#: src/11-authentication-flows.md:285
 msgid ""
 "Instead of `Authorization: Bearer`, send the connection string in its own "
 "header:"
@@ -3869,7 +3870,7 @@ msgstr ""
 "Em vez de `Authorization: Bearer`, envie a connection string em seu próprio "
 "cabeçalho:"
 
-#: src/11-authentication-flows.md:289
+#: src/11-authentication-flows.md:291
 msgid ""
 "The gateway checks `x-mycelium-connection-string` first. If absent, it falls "
 "back to `Authorization: Bearer`. Do not mix them — a connection string sent "
@@ -3879,11 +3880,11 @@ msgstr ""
 "recorre a `Authorization: Bearer`. Não os misture — uma connection string "
 "enviada como `Authorization: Bearer` falhará na validação JWT."
 
-#: src/11-authentication-flows.md:295
+#: src/11-authentication-flows.md:297
 msgid "OAuth2 / external providers"
 msgstr "OAuth2 / provedores externos"
 
-#: src/11-authentication-flows.md:297
+#: src/11-authentication-flows.md:299
 msgid ""
 "If you configure external OAuth2 providers (Google, Microsoft, Auth0), users "
 "authenticate directly with the provider and present the provider's JWT to "
@@ -3895,7 +3896,7 @@ msgstr ""
 "provedor ao Mycelium. O Mycelium valida a assinatura do token usando o "
 "endpoint JWKS do provedor."
 
-#: src/11-authentication-flows.md:301
+#: src/11-authentication-flows.md:303
 msgid ""
 "See [Configuration → External Authentication](./04-configuration.md#external-"
 "oauth2-providers) for setup instructions."
@@ -3903,15 +3904,15 @@ msgstr ""
 "Veja [Configuração → Autenticação Externa](./04-configuration.md#external-"
 "oauth2-providers) para instruções de configuração."
 
-#: src/11-authentication-flows.md:306
+#: src/11-authentication-flows.md:308
 msgid "Fetching your own profile"
 msgstr "Buscando seu próprio perfil"
 
-#: src/11-authentication-flows.md:308
+#: src/11-authentication-flows.md:310
 msgid "Any authenticated user can fetch their full profile:"
 msgstr "Qualquer usuário autenticado pode buscar seu perfil completo:"
 
-#: src/11-authentication-flows.md:315
+#: src/11-authentication-flows.md:317
 msgid ""
 "This is the same profile that Mycelium injects as `x-mycelium-profile` into "
 "downstream requests. Useful for debugging or displaying account/tenant "
@@ -14435,6 +14436,10 @@ msgstr ""
 "ciclo é o fluxo de identidade/perfil de uma requisição; use-os para comparar "
 "a primeira requisição (geralmente mais `resolved`) vs. requisições "
 "posteriores (geralmente mais `from_cache`)."
+
+#~ msgid "Lifetime of temporary JWTs (default 300). No current flow issues one"
+#~ msgstr ""
+#~ "Validade dos JWTs temporários (padrão 300). Nenhum fluxo atual emite um"
 
 #~ msgid "Activate user via email token"
 #~ msgstr "Ativar usuário via token de e-mail"

@@ -174,7 +174,6 @@ clients = [
 |---|---|
 | `jwtSecret` | Secret that signs the session JWTs |
 | `jwtExpiresIn` | Session JWT lifetime in seconds (default 43200) |
-| `tmpExpiresIn` | Lifetime of temporary JWTs (default 300). No current flow issues one |
 | `clients` | Hosted login clients. `redirectUris` are matched exactly (no prefix or wildcard). The client's origin must be in `api.allowedOrigins` to call `POST /_adm/hosted-login/token` |
 
 Note the table shape: `internal = "enabled"` alone does **not** work; it must wrap a table

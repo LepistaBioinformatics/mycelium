@@ -14,14 +14,8 @@ pub async fn encode_jwt(
     user: User,
     auth_config: InternalOauthConfig,
     core_config: AccountLifeCycle,
-    is_temporary: bool,
 ) -> Result<(String, Duration), HttpResponse> {
-    let expires_in = match match is_temporary {
-        true => auth_config.tmp_expires_in,
-        false => auth_config.jwt_expires_in,
-    }
-    .async_get_or_error()
-    .await
+    let expires_in = match auth_config.jwt_expires_in.async_get_or_error().await
     {
         Ok(exp) => exp,
         Err(err) => {

@@ -374,10 +374,6 @@ password = { vault = { path = "myc/queue", key = "password" } }  # required
 # # defaults to 43200 (12 hours) if omitted.
 # # jwtExpiresIn = 43200
 #
-# # How long a temporary JWT is valid, in seconds (no current login flow
-# # issues one). Optional --
-# # defaults to 300 (5 minutes) if omitted.
-# # tmpExpiresIn = 300
 internal = "disabled"
 
 # External authentication providers. Each `[[auth.external.define]]` entry

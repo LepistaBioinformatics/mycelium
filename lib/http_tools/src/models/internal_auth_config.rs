@@ -7,16 +7,10 @@ pub struct InternalOauthConfig {
     pub jwt_secret: SecretResolver<String>,
     #[serde(default = "default_jwt_expires_in")]
     pub jwt_expires_in: SecretResolver<i64>,
-    #[serde(default = "default_tmp_expires_in")]
-    pub tmp_expires_in: SecretResolver<i64>,
 }
 
 fn default_jwt_expires_in() -> SecretResolver<i64> {
     SecretResolver::Value(43200)
-}
-
-fn default_tmp_expires_in() -> SecretResolver<i64> {
-    SecretResolver::Value(300)
 }
 
 #[cfg(test)]
@@ -29,6 +23,16 @@ mod tests {
         let config: InternalOauthConfig = toml::from_str(toml).unwrap();
 
         assert_eq!(config.jwt_expires_in, SecretResolver::Value(43200));
-        assert_eq!(config.tmp_expires_in, SecretResolver::Value(300));
+    }
+
+    #[test]
+    fn internal_oauth_config_ignores_removed_tmp_expires_in() {
+        let toml = r#"
+            jwtSecret = "placeholder"
+            tmpExpiresIn = 300
+        "#;
+        let config: InternalOauthConfig = toml::from_str(toml).unwrap();
+
+        assert_eq!(config.jwt_expires_in, SecretResolver::Value(43200));
     }
 }
