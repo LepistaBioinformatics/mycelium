@@ -1,7 +1,7 @@
 use crate::domain::{
     dtos::{
         email::Email,
-        user::{Provider, SecretHash, User},
+        user::{Provider, User},
     },
     entities::{UserFetching, UserRegistration, UserUpdating},
 };
@@ -13,7 +13,6 @@ use mycelium_base::{
     },
     utils::errors::{use_case_err, MappedErrors},
 };
-use uuid::Uuid;
 
 /// Return the principal User for an email whose ownership was just proven
 /// (magic link or hosted login code).
@@ -57,8 +56,8 @@ async fn upgrade_to_principal(
     }
 }
 
-/// The password hash is a random sentinel: users created this way never
-/// need a password.
+/// Users created this way are local (`Provider::Internal`): the email
+/// ownership proof is their native authentication factor.
 async fn create_principal_user(
     email: Email,
     user_registration_repo: Box<&dyn UserRegistration>,
@@ -73,14 +72,111 @@ async fn create_principal_user(
         Local::now(),
         None,
         None,
-        Some(Provider::Internal(SecretHash::hash_secret(
-            Uuid::new_v4().to_string().as_bytes(),
-        ))),
+        Some(Provider::Internal),
     );
     let new_user = new_user.with_principal(true);
 
     match user_registration_repo.get_or_create(new_user).await? {
         GetOrCreateResponseKind::Created(user) => Ok(user),
         GetOrCreateResponseKind::NotCreated(user, _) => Ok(user),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::dtos::user::MultiFactorAuthentication;
+
+    use async_trait::async_trait;
+    use uuid::Uuid;
+
+    // ? -----------------------------------------------------------------------
+    // ? Mock repositories
+    // ? -----------------------------------------------------------------------
+
+    struct NotFoundUserFetching;
+
+    #[async_trait]
+    impl UserFetching for NotFoundUserFetching {
+        async fn get_user_by_email(
+            &self,
+            _: Email,
+        ) -> Result<FetchResponseKind<User, String>, MappedErrors> {
+            unimplemented!()
+        }
+
+        async fn get_user_by_id(
+            &self,
+            _: Uuid,
+        ) -> Result<FetchResponseKind<User, String>, MappedErrors> {
+            unimplemented!()
+        }
+
+        async fn get_not_redacted_user_by_email(
+            &self,
+            _: Email,
+        ) -> Result<FetchResponseKind<User, String>, MappedErrors> {
+            Ok(FetchResponseKind::NotFound(None))
+        }
+    }
+
+    struct EchoUserRegistration;
+
+    #[async_trait]
+    impl UserRegistration for EchoUserRegistration {
+        async fn get_or_create(
+            &self,
+            user: User,
+        ) -> Result<GetOrCreateResponseKind<User>, MappedErrors> {
+            let mut created = user;
+            created.id = Some(Uuid::new_v4());
+
+            Ok(GetOrCreateResponseKind::Created(created))
+        }
+    }
+
+    struct UnimplementedUserUpdating;
+
+    #[async_trait]
+    impl UserUpdating for UnimplementedUserUpdating {
+        async fn update(
+            &self,
+            _: User,
+        ) -> Result<UpdatingResponseKind<User>, MappedErrors> {
+            unimplemented!()
+        }
+
+        async fn update_mfa(
+            &self,
+            _: Uuid,
+            _: MultiFactorAuthentication,
+        ) -> Result<UpdatingResponseKind<bool>, MappedErrors> {
+            unimplemented!()
+        }
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? Test cases
+    // ? -----------------------------------------------------------------------
+
+    #[tokio::test]
+    async fn missing_user_is_created_as_internal_principal(
+    ) -> Result<(), MappedErrors> {
+        let fetching = NotFoundUserFetching;
+        let registration = EchoUserRegistration;
+        let updating = UnimplementedUserUpdating;
+
+        let user = ensure_principal_user_by_email(
+            Email::from_string("new@example.com".to_string())?,
+            Box::new(&fetching),
+            Box::new(&registration),
+            Box::new(&updating),
+        )
+        .await?;
+
+        assert_eq!(user.provider(), Some(Provider::Internal));
+        assert!(user.is_principal());
+
+        Ok(())
     }
 }

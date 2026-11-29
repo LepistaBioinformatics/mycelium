@@ -212,7 +212,7 @@ pub fn methods() -> Vec<serde_json::Value> {
         serde_json::json!({
             "name": method_names::BEGINNERS_USERS,
             "summary": "Create default user",
-            "description": "Registers a new user. Optional Bearer token to register with provider; otherwise password required.",
+            "description": "Registers a new user bound to an external identity provider. A Bearer token issued by that provider is required.",
             "tags": [{ "name": "beginners" }, { "name": "users" }],
             "params": [{ "name": "params", "required": true, "schema": create_default_user_schema }],
             "result": { "name": "result", "description": "Success message", "schema": { "type": "object" } },

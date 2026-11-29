@@ -64,7 +64,7 @@ impl SecretHash {
 #[serde(rename_all = "camelCase")]
 pub enum Provider {
     External(String),
-    Internal(SecretHash),
+    Internal,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq, ToSchema)]
@@ -269,11 +269,7 @@ pub struct User {
     /// The user provider.
     ///
     /// Provider is a optional field but it should be None only during the
-    /// collection of the user data from database. Such None initialization
-    /// prevents that password hashes and salts should be exposed to the
-    /// outside.
-    ///
-    /// ! Thus, be careful on change this field.
+    /// collection of the user data from database.
     ///
     provider: Option<Provider>,
 
@@ -285,24 +281,14 @@ pub struct User {
 }
 
 impl Serialize for User {
-    /// This method is required to avoid that the password hash and salt are
-    /// exposed to the outside.
+    /// This method is required to avoid that MFA secrets are exposed to the
+    /// outside.
     ///
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: ::serde::ser::Serializer,
     {
         let mut user = self.clone();
-        user.provider = match self.provider.to_owned() {
-            Some(Provider::Internal(_)) => Some(Provider::Internal(
-                SecretHash::new_from_hash("".to_string()),
-            )),
-            Some(Provider::External(external)) => {
-                Some(Provider::External(external))
-            }
-            None => None,
-        };
-
         user.mfa = user.mfa.redact_secrets();
 
         let mut state = serializer.serialize_struct("User", 12)?;
@@ -493,7 +479,7 @@ impl User {
     /// Mycelium with an internal provider or not.
     pub fn with_internal_provider(&self) -> Result<bool, MappedErrors> {
         match self.provider {
-            Some(Provider::Internal(_)) => Ok(true),
+            Some(Provider::Internal) => Ok(true),
             Some(Provider::External(_)) => Ok(false),
             None => use_case_err(
                 "User is probably registered but mycelium is unable to

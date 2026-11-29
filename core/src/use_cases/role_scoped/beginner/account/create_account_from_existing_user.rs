@@ -98,7 +98,7 @@ pub async fn create_user_account(
         FetchResponseKind::Found(user) => user,
     };
 
-    if let Some(Provider::Internal(_)) = user.provider() {
+    if let Some(Provider::Internal) = user.provider() {
         if !user.is_active {
             return use_case_err("User is not active".to_string())
                 .with_exp_true()

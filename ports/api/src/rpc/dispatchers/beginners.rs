@@ -462,9 +462,6 @@ pub async fn dispatch_beginners(
         method_names::BEGINNERS_USERS => {
             let req =
                 req.ok_or_else(|| invalid_params("Request context required"))?;
-            let life_cycle = life_cycle_settings
-                .ok_or_else(|| invalid_params("Life cycle config required"))?
-                .get_ref();
             let provider = match parse_issuer_from_request(req.to_owned()).await
             {
                 Err(GatewayError::Unauthorized(_)) => None,
@@ -485,13 +482,7 @@ pub async fn dispatch_beginners(
                 p.email,
                 p.first_name,
                 p.last_name,
-                p.password,
                 provider,
-                life_cycle.to_owned(),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
             )

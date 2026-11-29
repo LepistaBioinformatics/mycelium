@@ -173,7 +173,6 @@ pub struct CreateDefaultUserParams {
     pub email: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
-    pub password: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]

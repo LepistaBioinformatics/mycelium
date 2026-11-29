@@ -6,7 +6,6 @@
 use crate::domain::dtos::{email::Email, user::SecretHash};
 
 use mycelium_base::utils::errors::{dto_err, MappedErrors};
-use rand::{thread_rng, Rng};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -36,23 +35,6 @@ where
             email,
             token,
         }
-    }
-
-    pub(crate) fn new_with_random_token(
-        user_id: Uuid,
-        email: Email,
-        min: u32,
-        max: u32,
-    ) -> Self {
-        let random_number = thread_rng().gen_range(min..max);
-        let fixed_size_string = format!("{:06}", random_number);
-
-        let token = match fixed_size_string.try_into() {
-            Ok(token) => token,
-            Err(_) => panic!("Error converting random number to token"),
-        };
-
-        UserRelatedMeta::<TokenType>::new(user_id, email.to_owned(), token)
     }
 
     pub fn encrypted_token(&mut self) -> Result<(), MappedErrors> {

@@ -113,16 +113,11 @@ impl UserRegistration for UserRegistrationSqlDbRepository {
             tracing::trace!("Inserted new user: {created_user:?}");
 
             // Create identity provider
-            let provider_params = match provider {
-                Provider::External(name) => IdentityProviderModel {
-                    user_id: created_user.id.clone(),
-                    name: Some(name),
-                    password_hash: None,
-                },
-                Provider::Internal(pass) => IdentityProviderModel {
-                    user_id: created_user.id.clone(),
-                    name: None,
-                    password_hash: Some(pass.hash),
+            let provider_params = IdentityProviderModel {
+                user_id: created_user.id.clone(),
+                name: match provider {
+                    Provider::External(name) => Some(name),
+                    Provider::Internal => None,
                 },
             };
 

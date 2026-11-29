@@ -153,7 +153,6 @@ pub struct CreateDefaultUserBody {
     email: String,
     first_name: Option<String>,
     last_name: Option<String>,
-    password: Option<String>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -196,19 +195,21 @@ pub async fn check_email_registration_status_url() -> impl Responder {
 
 /// Register user
 ///
-/// This route should be used to register a new user. If the Bearer token is
-/// included in the request, the user will be registered with the provider
-/// informed in the token. Otherwise, the password is required.
+/// This route should be used to register a new user with an external
+/// identity provider. The Bearer token is required: the user will be
+/// registered with the provider informed in the token. Local users are
+/// created by the hosted login.
 ///
 #[utoipa::path(
     post,
     operation_id = "create_default_user",
     params(
         (
-            "Authorization" = Option<String>,
+            "Authorization" = String,
             Header,
-            description = "An optional Bearer token. When included, the user \
-            will be registered with the provider informed in the token.",
+            description = "A Bearer token issued by an external identity \
+            provider. The user will be registered with the provider informed \
+            in the token.",
         )
     ),
     request_body = CreateDefaultUserBody,
@@ -240,7 +241,6 @@ pub async fn check_email_registration_status_url() -> impl Responder {
 pub async fn create_default_user_url(
     req: HttpRequest,
     body: web::Json<CreateDefaultUserBody>,
-    life_cycle_settings: web::Data<AccountLifeCycle>,
     sql_app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
     let provider = match parse_issuer_from_request(req.clone()).await {
@@ -263,13 +263,7 @@ pub async fn create_default_user_url(
         body.email.to_owned(),
         body.first_name.to_owned(),
         body.last_name.to_owned(),
-        body.password.to_owned(),
         provider,
-        life_cycle_settings.get_ref().to_owned(),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
-        Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
     )

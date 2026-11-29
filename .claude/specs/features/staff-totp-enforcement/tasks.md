@@ -94,7 +94,7 @@ no behavior change.
 
 ### T2: Remove password login and password reset
 
-**Status**: Done
+**Status**: Done (90c4e0d6)
 
 **What**: Delete REST `/login`, `/start-password-reset`, `/reset-password`; RPC
 `checkEmailPasswordValidity`, `startPasswordRedefinition`, `checkTokenAndResetPassword` (method
@@ -119,6 +119,8 @@ codes kept, doc-commented as deprecated.
 
 ### T3: `Provider::Internal` without hash
 
+**Status**: Done
+
 **What**: `enum Provider { External(String), Internal }`; `ensure_principal_user_by_email`
 creates `Internal`; `create_default_user` drops `password` and requires a provider name (error
 otherwise); REST body drops `password`; adapters map `name IS NULL ⇒ Internal` and stop writing
@@ -128,10 +130,10 @@ otherwise); REST body drops `password`; adapters map `name IS NULL ⇒ Internal`
 **Depends on**: T2
 **Requirement**: TOTP-11, TOTP-14
 **Done when**:
-- [ ] Unit test: `create_default_user` without provider → error
-- [ ] Unit test: `ensure_principal_user_by_email` creates `Provider::Internal`
-- [ ] SQLite user repo tests updated (registration/fetch round-trip of `Internal` and `External`)
-- [ ] Gate: full
+- [x] Unit test: `create_default_user` without provider → error
+- [x] Unit test: `ensure_principal_user_by_email` creates `Provider::Internal`
+- [x] SQLite user repo tests updated (registration/fetch round-trip of `Internal` and `External`)
+- [x] Gate: full
 **Tests**: unit
 **Gate**: full
 
