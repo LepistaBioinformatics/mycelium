@@ -75,6 +75,7 @@ key rejected. Gate: quick.
 **Tests**: none (traits) — **Gate**: full
 
 ### L5: Postgres storage
+**Status**: Done (aa16b0ee)
 **What**: migration `adapters/diesel_postgres/sql/migrations/<date>_01_login_tracking.sql`
 (idempotent, grants per convention), `up.sql` fold, schema, models, repos registered in
 `SqlAppModule`.

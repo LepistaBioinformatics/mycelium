@@ -10,6 +10,7 @@ pub mod guest_user;
 pub mod hosted_login;
 pub mod instance_settings;
 pub mod licensed_resources;
+pub mod login_tracking;
 pub mod message;
 pub mod notification_dispatch;
 pub mod profile;
@@ -31,6 +32,7 @@ use guest_user::*;
 use hosted_login::*;
 use instance_settings::*;
 use licensed_resources::*;
+use login_tracking::*;
 use message::*;
 use notification_dispatch::*;
 use optional_written_by_parser::*;
@@ -81,10 +83,14 @@ module! {
             HostedLoginSessionUpdatingSqlDbRepository,
             InstanceSettingsFetchingSqlDbRepository,
             InstanceSettingsRegistrationSqlDbRepository,
+            KnownDeviceFetchingSqlDbRepository,
+            KnownDeviceRegistrationSqlDbRepository,
             ProfileFetchingSqlDbRepository,
             LicensedResourcesFetchingSqlDbRepository,
             LocalMessageReadSqlDbRepository,
             LocalMessageWriteSqlDbRepository,
+            LoginEventFetchingSqlDbRepository,
+            LoginEventRegistrationSqlDbRepository,
             NotificationDispatchRegistrationSqlDbRepository,
             ResourceAuditLogFetchingSqlDbRepository,
             ResourceAuditLogRegistrationSqlDbRepository,
