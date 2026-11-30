@@ -34,10 +34,10 @@
 
 [core.accountLifeCycle]
 domainName = "Mycelium (standalone)"           # required -- display name, used in emails/UI
-domainUrl = "http://localhost:8080"            # required -- public base URL, used to build links in emails (e.g. magic-link URLs)
+domainUrl = "http://localhost:8080"            # required -- public base URL, used to build links in emails (e.g. invitation links)
 
 # The display name shown as the sender for lifecycle emails (invites,
-# magic links). Optional -- if omitted, no display name is sent, only the
+# sign-in codes). Optional -- if omitted, no display name is sent, only the
 # address below.
 noreplyName = "Mycelium"
 
@@ -234,7 +234,7 @@ path = "./data/mycelium.db"
 # Absent by default: the standalone build then falls back to the file
 # transport (see `[localEmail]` below) or, if that is also absent, the stub
 # transport, which renders each email (subject/recipient/links/body, including
-# the magic-link URL) human-readably to stdout. Uncomment and fill in to send
+# the hosted-login sign-in code) human-readably to stdout. Uncomment and fill in to send
 # real email from a standalone build without needing full mode's
 # Postgres/Redis/Vault. `port`/`host`/`username`/`password` accept the same
 # secret-resolver shapes as full mode (plain value, `{ env = "..." }`). All
@@ -285,10 +285,6 @@ path = "./data/mycelium.db"
 # defaults to 43200 (12 hours) if omitted.
 # jwtExpiresIn = 43200
 
-# How long a magic-link/temporary token is valid, in seconds. Optional --
-# defaults to 300 (5 minutes) if omitted.
-# tmpExpiresIn = 300
-
 # Placeholder -- standalone mode resolves the real secret itself (see the
 # note above), this value is never read. Still a required key.
 jwtSecret = "replaced-at-boot-by-standalone-secret-resolution"
@@ -303,6 +299,16 @@ jwtSecret = "replaced-at-boot-by-standalone-secret-resolution"
 # clients = [
 #   { clientId = "webapp", redirectUris = ["http://localhost:5173/callback"] },
 # ]
+
+# TOTP policy. Optional -- when omitted no account type is forced to use TOTP
+# (users who enrolled on their own are still challenged at login). Covered
+# accounts must enroll a TOTP app during hosted login before a session is
+# issued, and cannot disable it. Values: "staff" | "manager". "manager" also
+# covers staff accounts (staff hold manager privileges). Tenant managers are
+# never covered. Unknown values make the gateway refuse to start.
+#
+# [auth.totp]
+# requiredFor = ["staff", "manager"]
 
 # ------------------------------------------------------------------------------
 # API PORT SETTINGS

@@ -1,33 +1,25 @@
+use super::{
+    fetch_registered_user, notify_totp_change, refuse_invalid_totp_code,
+};
 use crate::{
     domain::{
-        dtos::{
-            email::Email,
-            native_error_codes::NativeErrorCodes,
-            user::{MultiFactorAuthentication, Totp},
-        },
+        dtos::{email::Email, native_error_codes::NativeErrorCodes},
         entities::{
             EncryptionKeyFetching, LocalMessageWrite, TenantFetching,
             UserFetching, UserUpdating,
         },
-        utils::{build_aad, AAD_FIELD_TOTP_SECRET},
     },
     models::AccountLifeCycle,
-    settings::DEFAULT_TOTP_DOMAIN,
-    use_cases::support::dispatch_notification,
+    use_cases::shared::totp::{mark_totp_verified, refuse_verified_totp},
 };
 
-use mycelium_base::{
-    entities::FetchResponseKind,
-    utils::errors::{use_case_err, MappedErrors},
-};
-use totp_rs::{Algorithm, Secret, TOTP};
-use uuid::Uuid;
+use mycelium_base::utils::errors::{use_case_err, MappedErrors};
 
+/// Finish TOTP enrollment with a code from the authenticator app.
 #[tracing::instrument(name = "totp_finish_activation", skip_all)]
 pub async fn totp_finish_activation(
     email: Email,
     token: String,
-    tenant_id: Option<Uuid>,
     life_cycle_settings: AccountLifeCycle,
     user_fetching_repo: Box<&dyn UserFetching>,
     user_updating_repo: Box<&dyn UserUpdating>,
@@ -35,182 +27,202 @@ pub async fn totp_finish_activation(
     tenant_fetching_repo: Box<&dyn TenantFetching>,
     encryption_key_fetching_repo: Box<&dyn EncryptionKeyFetching>,
 ) -> Result<(), MappedErrors> {
-    // ? -----------------------------------------------------------------------
-    // ? Fetch user from email
-    // ? -----------------------------------------------------------------------
+    let user = fetch_registered_user(&email, user_fetching_repo).await?;
 
-    let mut user = match user_fetching_repo
-        .get_not_redacted_user_by_email(email.to_owned())
-        .await?
-    {
-        FetchResponseKind::NotFound(_) => {
-            return use_case_err(format!(
-                "User not already registered: {}",
-                email.email()
-            ))
-            .with_code(NativeErrorCodes::MYC00009)
-            .with_exp_true()
-            .as_error()
-        }
-        FetchResponseKind::Found(user) => user,
-    };
+    refuse_verified_totp(&user)?;
+    let step = refuse_invalid_totp_code(
+        &user,
+        &token,
+        &life_cycle_settings,
+        encryption_key_fetching_repo,
+    )
+    .await?;
 
-    if let Totp::Enabled { verified, .. } = user.mfa().totp {
-        if verified {
-            return use_case_err(format!(
-                "User already has TOTP enabled: {}",
-                email.email()
-            ))
-            .with_code(NativeErrorCodes::MYC00021)
-            .with_exp_true()
-            .as_error();
-        }
-    }
-
-    if let Totp::Disabled = user.mfa().totp {
+    if !mark_totp_verified(&user, step, user_updating_repo).await? {
         return use_case_err(format!(
-            "User does not have TOTP enabled: {}",
+            "TOTP changed while the code was checked: {}",
             email.email()
         ))
-        .with_code(NativeErrorCodes::MYC00022)
+        .with_code(NativeErrorCodes::MYC00023)
         .with_exp_true()
         .as_error();
     }
 
-    // ? -----------------------------------------------------------------------
-    // ? Fetch the tenant DEK
-    // ? -----------------------------------------------------------------------
-
-    let kek = life_cycle_settings.derive_kek_bytes().await?;
-    let dek = encryption_key_fetching_repo
-        .get_or_provision_dek(tenant_id, &kek)
-        .await?;
-
-    let aad: Vec<u8> = build_aad(tenant_id, AAD_FIELD_TOTP_SECRET);
-
-    let encrypted_user_totp = user.mfa().totp.clone();
-
-    let decrypted_user_totp = encrypted_user_totp
-        .decrypt_me(&dek, &life_cycle_settings, &aad)
-        .await?;
-
-    let user_secret_option = match decrypted_user_totp {
-        Totp::Enabled { secret, .. } => secret,
-        _ => {
-            return use_case_err(format!(
-                "User does not have TOTP enabled: {}",
-                email.email()
-            ))
-            .with_code(NativeErrorCodes::MYC00022)
-            .with_exp_true()
-            .as_error();
-        }
-    };
-
-    let user_secret = match user_secret_option {
-        Some(secret) => secret,
-        None => {
-            return use_case_err(format!(
-                "User does not have TOTP correctly configured: {}",
-                email.email()
-            ))
-            .with_code(NativeErrorCodes::MYC00022)
-            .with_exp_true()
-            .as_error();
-        }
-    };
-
-    let account_email = email.email();
-    let issuer = DEFAULT_TOTP_DOMAIN.to_string();
-
-    let totp = match TOTP::new(
-        Algorithm::SHA1,
-        6,
-        1,
-        30,
-        Secret::Encoded(user_secret).to_bytes().unwrap(),
-        Some(issuer.to_owned()),
-        account_email.to_owned(),
-    ) {
-        Ok(totp) => totp,
-        Err(err) => {
-            return use_case_err(format!("Error during TOTP activation: {err}"))
-                .as_error()
-        }
-    };
-
-    let is_valid = match totp.check_current(&token) {
-        Ok(is_valid) => is_valid,
-        Err(err) => {
-            return use_case_err(format!("Error during TOTP activation: {err}"))
-                .as_error()
-        }
-    };
-
-    if !is_valid {
-        return use_case_err(format!("Invalid TOTP token: {}", email.email()))
-            .with_code(NativeErrorCodes::MYC00023)
-            .with_exp_true()
-            .as_error();
-    }
-
-    // ? -----------------------------------------------------------------------
-    // ? Update user and persist changes in datastore
-    // ? -----------------------------------------------------------------------
-
-    match encrypted_user_totp {
-        Totp::Enabled { issuer, secret, .. } => {
-            user.with_mfa(MultiFactorAuthentication {
-                totp: Totp::Enabled {
-                    verified: true,
-                    issuer,
-                    secret,
-                },
-            });
-        }
-        _ => {
-            return use_case_err(format!(
-                "User does not have TOTP correctly configured: {}",
-                email.email()
-            ))
-            .with_code(NativeErrorCodes::MYC00022)
-            .with_exp_true()
-            .as_error();
-        }
-    }
-
-    let user_id = match user.id {
-        Some(id) => id,
-        None => {
-            return use_case_err(format!(
-                "Unexpected error: User with email {email} has no id",
-                email = email.email()
-            ))
-            .as_error()
-        }
-    };
-
-    user_updating_repo.update_mfa(user_id, user.mfa()).await?;
-
-    // ? -----------------------------------------------------------------------
-    // ? Inform user about TOTP activation
-    // ? -----------------------------------------------------------------------
-
-    if let Err(err) = dispatch_notification(
-        vec![],
+    notify_totp_change(
         "email/mfa-activation-validated",
-        life_cycle_settings.to_owned(),
-        email.to_owned(),
-        None,
+        email,
+        life_cycle_settings,
         message_sending_repo,
         tenant_fetching_repo,
     )
     .await
-    {
-        return use_case_err(format!("Unable to send email: {err}"))
-            .with_code(NativeErrorCodes::MYC00010)
-            .as_error();
+}
+
+// * ---------------------------------------------------------------------------
+// * TESTS
+// * ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        domain::{
+            dtos::user::{MultiFactorAuthentication, Totp, User},
+            entities::{
+                MockEncryptionKeyFetching, MockLocalMessageWrite,
+                MockTenantFetching, MockUserFetching, MockUserUpdating,
+            },
+            utils::{build_aad, AAD_FIELD_TOTP_SECRET},
+        },
+        models::{HmacSecretEntry, HmacSecretSet},
+        use_cases::shared::totp::build_totp_generator,
     };
 
-    Ok(())
+    use chrono::Local;
+    use myc_config::secret_resolver::SecretResolver;
+    use mycelium_base::entities::{CreateResponseKind, FetchResponseKind};
+    use uuid::Uuid;
+
+    const DEK: [u8; 32] = [7; 32];
+    const SECRET: &str = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+
+    fn life_cycle() -> AccountLifeCycle {
+        AccountLifeCycle {
+            domain_name: SecretResolver::Value("example.com".to_string()),
+            domain_url: None,
+            locale: None,
+            token_expiration: SecretResolver::Value(3600),
+            noreply_name: None,
+            noreply_email: SecretResolver::Value(
+                "noreply@example.com".to_string(),
+            ),
+            support_name: None,
+            support_email: SecretResolver::Value(
+                "support@example.com".to_string(),
+            ),
+            token_secret: SecretResolver::Value(Uuid::new_v4().to_string()),
+            hmac_primary_version: 1,
+            hmac_secrets: HmacSecretSet::new(vec![HmacSecretEntry {
+                version: 1,
+                secret: SecretResolver::Value("test-hmac".to_string()),
+            }]),
+            staff_bootstrap_secret: None,
+        }
+    }
+
+    fn email() -> Email {
+        Email::from_string("user-01@example.com".to_string()).unwrap()
+    }
+
+    fn user_with_pending_totp() -> User {
+        let mut user = User::new(
+            Some(Uuid::new_v4()),
+            "user-01".to_string(),
+            email(),
+            None,
+            None,
+            true,
+            Local::now(),
+            None,
+            None,
+            None,
+        );
+        let totp = Totp::Enabled {
+            verified: false,
+            issuer: "Mycelium".to_string(),
+            secret: Some(SECRET.to_string()),
+            last_verified_step: None,
+        }
+        .encrypt_me(&DEK, &build_aad(None, AAD_FIELD_TOTP_SECRET))
+        .unwrap();
+        user.with_mfa(MultiFactorAuthentication { totp })
+    }
+
+    fn user_repo(user: User) -> MockUserFetching {
+        let mut repo = MockUserFetching::new();
+        repo.expect_get_not_redacted_user_by_email()
+            .returning(move |_| Ok(FetchResponseKind::Found(user.clone())));
+        repo
+    }
+
+    fn dek_repo() -> MockEncryptionKeyFetching {
+        let mut repo = MockEncryptionKeyFetching::new();
+        repo.expect_get_or_provision_dek().returning(|_, _| Ok(DEK));
+        repo
+    }
+
+    fn message_repo(times: usize) -> MockLocalMessageWrite {
+        let mut repo = MockLocalMessageWrite::new();
+        repo.expect_send()
+            .times(times)
+            .returning(|_| Ok(CreateResponseKind::Created(None)));
+        repo
+    }
+
+    /// Conditional write of a verified TOTP with the accepted step,
+    /// conditioned on the MFA read; `written` is what the store answers.
+    fn conditional_write(user: &User, written: bool) -> MockUserUpdating {
+        let read_mfa = user.mfa();
+        let mut repo = MockUserUpdating::new();
+        repo.expect_update_mfa().times(0);
+        repo.expect_compare_and_update_mfa()
+            .times(1)
+            .withf(move |_, expected, mfa| {
+                *expected == read_mfa
+                    && matches!(
+                        mfa.totp,
+                        Totp::Enabled {
+                            verified: true,
+                            last_verified_step: Some(_),
+                            ..
+                        }
+                    )
+            })
+            .returning(move |_, _, _| Ok(written));
+        repo
+    }
+
+    async fn finish(
+        user: User,
+        updating: &MockUserUpdating,
+        messages: &MockLocalMessageWrite,
+    ) -> Result<(), MappedErrors> {
+        let mut tenants = MockTenantFetching::new();
+        tenants.expect_get_tenant_public_by_id().times(0);
+        let code = build_totp_generator(SECRET, &email())
+            .unwrap()
+            .generate_current()
+            .unwrap();
+
+        totp_finish_activation(
+            email(),
+            code,
+            life_cycle(),
+            Box::new(&user_repo(user)),
+            Box::new(updating),
+            Box::new(messages),
+            Box::new(&tenants),
+            Box::new(&dek_repo()),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn totp_finish_activation_persists_verified_step_and_notifies(
+    ) -> Result<(), MappedErrors> {
+        let user = user_with_pending_totp();
+        let updating = conditional_write(&user, true);
+
+        finish(user, &updating, &message_repo(1)).await
+    }
+
+    #[tokio::test]
+    async fn totp_finish_activation_with_mfa_changed_meanwhile_is_refused() {
+        let user = user_with_pending_totp();
+        let updating = conditional_write(&user, false);
+
+        let result = finish(user, &updating, &message_repo(0)).await;
+
+        assert!(result.unwrap_err().has_str_code("MYC00023"));
+    }
 }

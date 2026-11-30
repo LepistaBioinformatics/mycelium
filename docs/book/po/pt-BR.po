@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Mycelium API Gateway Documentation\n"
-"POT-Creation-Date: 2026-11-23T00:53:26-03:00\n"
+"POT-Creation-Date: 2026-11-29T20:22:13-03:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -231,9 +231,11 @@ msgstr "Quando uma requisição chega, o Mycelium verifica:"
 
 #: src/00-introduction.md:38
 msgid ""
-"**Who are you?** (authentication — via magic link, OAuth2, Telegram, etc.)"
+"**Who are you?** (authentication — via the hosted email-code login, OAuth2, "
+"Telegram, etc.)"
 msgstr ""
-"**Quem é você?** (autenticação — via magic link, OAuth2, Telegram, etc.)"
+"**Quem é você?** (autenticação — pelo login hospedado com código por e-mail, "
+"OAuth2, Telegram etc.)"
 
 #: src/00-introduction.md:39
 msgid ""
@@ -318,15 +320,19 @@ msgstr "Como funciona a autenticação"
 
 #: src/00-introduction.md:70
 msgid ""
-"Mycelium ships with built-in email + magic-link login. No passwords required "
-"— the user enters their email, receives a one-time link, and gets a JWT "
-"token."
+"Mycelium ships with a built-in hosted email login. There are no passwords: "
+"the user enters their email on a page served by the gateway, types the one-"
+"time code sent by email (and a TOTP code, when the account has one or the "
+"TOTP policy requires it), and the client receives a JWT. See [Authentication "
+"Flows](./11-authentication-flows.md)."
 msgstr ""
-"O Mycelium inclui login integrado por e-mail + magic link. Nenhuma senha é "
-"necessária — o usuário informa seu e-mail, recebe um link de uso único e "
-"obtém um token JWT."
+"O Mycelium vem com um login hospedado por e-mail embutido. Não há senhas: o "
+"usuário informa o e-mail em uma página servida pelo gateway, digita o código "
+"de uso único enviado por e-mail (e um código TOTP, quando a conta tiver um "
+"ou a política de TOTP exigir) e o cliente recebe um JWT. Veja [Fluxos de "
+"Autenticação](./11-authentication-flows.md)."
 
-#: src/00-introduction.md:73
+#: src/00-introduction.md:75
 msgid ""
 "You can also connect external OAuth2 providers (Google, Microsoft, Auth0) or "
 "alternative identity providers like Telegram. See [Alternative Identity "
@@ -337,13 +343,13 @@ msgstr ""
 "[Provedores de Identidade Alternativos](./10-alternative-idps.md) para "
 "detalhes."
 
-#: src/00-introduction.md:78 src/02-installation.md:104
-#: src/03-quick-start.md:130 src/04-configuration.md:276
+#: src/00-introduction.md:80 src/02-installation.md:104
+#: src/03-quick-start.md:150 src/04-configuration.md:312
 #: src/05-deploy-locally.md:123
 msgid "Next steps"
 msgstr "Próximos passos"
 
-#: src/00-introduction.md:80
+#: src/00-introduction.md:82
 msgid ""
 "[Installation](./02-installation.md) — Install the gateway binary or Docker "
 "image"
@@ -351,24 +357,24 @@ msgstr ""
 "[Instalação](./02-installation.md) — Instale o binário do gateway ou a "
 "imagem Docker"
 
-#: src/00-introduction.md:81
+#: src/00-introduction.md:83
 msgid "[Quick Start](./03-quick-start.md) — Get a running instance in minutes"
 msgstr ""
 "[Início Rápido](./03-quick-start.md) — Coloque uma instância em execução em "
 "minutos"
 
-#: src/00-introduction.md:82
+#: src/00-introduction.md:84
 msgid "[Configuration](./04-configuration.md) — Full configuration reference"
 msgstr ""
 "[Configuração](./04-configuration.md) — Referência completa de configuração"
 
-#: src/00-introduction.md:83 src/05-deploy-locally.md:126
+#: src/00-introduction.md:85 src/05-deploy-locally.md:126
 msgid ""
 "[Downstream APIs](./06-downstream-apis.md) — Register your backend services"
 msgstr ""
 "[APIs Downstream](./06-downstream-apis.md) — Registre seus serviços backend"
 
-#: src/00-introduction.md:84
+#: src/00-introduction.md:86
 msgid ""
 "[Authorization Model](./01-authorization.md) — Understand how access "
 "decisions are made"
@@ -552,9 +558,9 @@ msgstr ""
 "[Implantação Local](./05-deploy-locally.md) — Configuração completa com "
 "Docker Compose e todas as dependências"
 
-#: src/02-installation.md:111 src/03-quick-start.md:139
+#: src/02-installation.md:111 src/03-quick-start.md:159
 #: src/05-deploy-locally.md:105 src/30-serving-the-webapp.md:139
-#: src/06-downstream-apis.md:422 src/10-alternative-idps.md:469
+#: src/06-downstream-apis.md:422 src/10-alternative-idps.md:472
 #: src/07-running-tests.md:73 src/08-release-process.md:313
 #: src/09-log-cache-tests.md:175
 msgid "Troubleshooting"
@@ -636,6 +642,7 @@ msgid ""
 "supportEmail = \"support@example.com\"\n"
 "locale = \"en-US\"\n"
 "tokenSecret = \"your-secret-key-change-me-in-production\"\n"
+"staffBootstrapSecret = \"your-secret-bootstrap-change-me\"\n"
 "\n"
 "[core.webhook]\n"
 "acceptInvalidCertificates = true\n"
@@ -661,11 +668,15 @@ msgid ""
 "hostname = \"localhost:6379\"\n"
 "password = \"\"\n"
 "\n"
-"[auth]\n"
-"internal = \"enabled\"\n"
+"[auth.internal.define]\n"
 "jwtSecret = \"your-jwt-secret-change-me-in-production\"\n"
 "jwtExpiresIn = 86400\n"
-"tmpExpiresIn = 3600\n"
+"\n"
+"[auth.hostedLogin.define]\n"
+"clients = [\n"
+"  { clientId = \"webapp\", redirectUris = [\"http://localhost:5173/"
+"callback\"] },\n"
+"]\n"
 "\n"
 "[api]\n"
 "serviceIp = \"0.0.0.0\"\n"
@@ -688,11 +699,11 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/03-quick-start.md:81
+#: src/03-quick-start.md:85
 msgid "Step 2 — Start the gateway"
 msgstr "Passo 2 — Inicie o gateway"
 
-#: src/03-quick-start.md:84 src/04-configuration.md:6
+#: src/03-quick-start.md:88 src/04-configuration.md:6
 #: src/21-envelope-encryption-migration.md:56
 #: src/21-envelope-encryption-migration.md:65
 #: src/21-envelope-encryption-migration.md:77
@@ -700,15 +711,15 @@ msgstr "Passo 2 — Inicie o gateway"
 msgid "settings/config.toml"
 msgstr "settings/config.toml"
 
-#: src/03-quick-start.md:87
+#: src/03-quick-start.md:91
 msgid "With Docker:"
 msgstr "Com Docker:"
 
-#: src/03-quick-start.md:99
+#: src/03-quick-start.md:103
 msgid "Step 3 — Verify it's running"
 msgstr "Passo 3 — Verifique se está em execução"
 
-#: src/03-quick-start.md:105
+#: src/03-quick-start.md:109
 msgid ""
 "A successful response means the gateway is up and connected to the database "
 "and Redis."
@@ -716,17 +727,68 @@ msgstr ""
 "Uma resposta bem-sucedida indica que o gateway está em execução e conectado "
 "ao banco de dados e ao Redis."
 
-#: src/03-quick-start.md:109
-msgid "Step 4 — Register your first downstream service (optional)"
-msgstr "Passo 4 — Registre seu primeiro serviço downstream (opcional)"
+#: src/03-quick-start.md:113
+msgid "Step 4 — Claim the first staff account"
+msgstr "Passo 4 — Reivindicar a primeira conta staff"
 
-#: src/03-quick-start.md:111
+#: src/03-quick-start.md:115
+msgid ""
+"A fresh instance has no administrator. With `staffBootstrapSecret` set, "
+"nobody can sign in until the first `Staff` account is claimed:"
+msgstr ""
+"Uma instância nova não tem administrador. Com `staffBootstrapSecret` "
+"definido, ninguém consegue entrar até que a primeira conta `Staff` seja "
+"reivindicada:"
+
+#: src/03-quick-start.md:118
+msgid "Open `http://localhost:8080/_adm/instance/bootstrap`."
+msgstr "Abra `http://localhost:8080/_adm/instance/bootstrap`."
+
+#: src/03-quick-start.md:119
+msgid ""
+"Enter the bootstrap secret and the email of the first administrator, then "
+"request a code."
+msgstr ""
+"Informe o segredo de bootstrap e o e-mail do primeiro administrador e "
+"solicite um código."
+
+#: src/03-quick-start.md:120
+msgid ""
+"Enter the 6-digit code sent to that email. The account is claimed; no "
+"session is issued."
+msgstr ""
+"Digite o código de 6 dígitos enviado a esse e-mail. A conta é reivindicada; "
+"nenhuma sessão é emitida."
+
+#: src/03-quick-start.md:121
+msgid ""
+"Sign in normally through the hosted login (for example from the webapp, "
+"using the `webapp` client above). If `[auth.totp] requiredFor` covers staff, "
+"the first login asks you to enroll an authenticator app."
+msgstr ""
+"Entre normalmente pelo login hospedado (por exemplo, a partir do webapp, "
+"usando o cliente `webapp` acima). Se `[auth.totp] requiredFor` cobrir staff, "
+"o primeiro login pede que você cadastre um aplicativo autenticador."
+
+#: src/03-quick-start.md:125
+msgid ""
+"See [Authentication Flows](./11-authentication-flows.md) for the login and "
+"TOTP details."
+msgstr ""
+"Veja [Fluxos de Autenticação](./11-authentication-flows.md) para os detalhes "
+"do login e do TOTP."
+
+#: src/03-quick-start.md:129
+msgid "Step 5 — Register your first downstream service (optional)"
+msgstr "Passo 5 — Registrar seu primeiro serviço downstream (opcional)"
+
+#: src/03-quick-start.md:131
 msgid "Add this block to your `config.toml` to proxy a backend service:"
 msgstr ""
 "Adicione este bloco ao seu `config.toml` para fazer proxy de um serviço "
 "backend:"
 
-#: src/03-quick-start.md:113
+#: src/03-quick-start.md:133
 msgid ""
 "```toml\n"
 "[api.services]\n"
@@ -742,16 +804,16 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/03-quick-start.md:126
+#: src/03-quick-start.md:146
 msgid "Restart the gateway after any config change."
 msgstr "Reinicie o gateway após qualquer alteração de configuração."
 
-#: src/03-quick-start.md:132
+#: src/03-quick-start.md:152
 msgid "[Configuration](./04-configuration.md) — Understand every config option"
 msgstr ""
 "[Configuração](./04-configuration.md) — Entenda cada opção de configuração"
 
-#: src/03-quick-start.md:133
+#: src/03-quick-start.md:153
 msgid ""
 "[Downstream APIs](./06-downstream-apis.md) — Add authentication and role "
 "checks to your routes"
@@ -759,7 +821,7 @@ msgstr ""
 "[APIs Downstream](./06-downstream-apis.md) — Adicione autenticação e "
 "verificação de papéis às suas rotas"
 
-#: src/03-quick-start.md:134
+#: src/03-quick-start.md:154
 msgid ""
 "[Deploy Locally](./05-deploy-locally.md) — Full Docker Compose environment "
 "with all dependencies"
@@ -767,7 +829,7 @@ msgstr ""
 "[Implantação Local](./05-deploy-locally.md) — Ambiente completo com Docker "
 "Compose e todas as dependências"
 
-#: src/03-quick-start.md:135
+#: src/03-quick-start.md:155
 msgid ""
 "[Alternative Identity Providers](./10-alternative-idps.md) — Add Telegram or "
 "OAuth2 login"
@@ -775,7 +837,7 @@ msgstr ""
 "[Provedores de Identidade Alternativos](./10-alternative-idps.md) — Adicione "
 "login via Telegram ou OAuth2"
 
-#: src/03-quick-start.md:141
+#: src/03-quick-start.md:161
 msgid ""
 "**Gateway won't start** — Check TOML syntax, then verify database and Redis "
 "connectivity:"
@@ -783,11 +845,11 @@ msgstr ""
 "**O gateway não inicia** — Verifique a sintaxe TOML e, em seguida, confirme "
 "a conectividade com o banco de dados e o Redis:"
 
-#: src/03-quick-start.md:143
+#: src/03-quick-start.md:163
 msgid "\"SELECT 1\""
 msgstr "\"SELECT 1\""
 
-#: src/03-quick-start.md:147
+#: src/03-quick-start.md:167
 msgid "**Port 8080 already in use** — Change `servicePort` in `config.toml`."
 msgstr "**Porta 8080 já em uso** — Altere `servicePort` em `config.toml`."
 
@@ -862,15 +924,26 @@ msgstr ""
 "verificação de e-mail."
 
 #: src/04-configuration.md:38
-msgid "**`[smtp]`** — Email server (for magic-link login emails)."
-msgstr "**`[smtp]`** — Servidor de e-mail (para os e-mails de magic link)."
+msgid ""
+"**`[smtp]`** — Email server (for the sign-in codes of the hosted login)."
+msgstr ""
+"**`[smtp]`** — Servidor de e-mail (para os códigos de acesso do login "
+"hospedado)."
 
 #: src/04-configuration.md:39
 msgid "**`[api].allowedOrigins`** — Allowed CORS origins for your frontend."
 msgstr ""
 "**`[api].allowedOrigins`** — Origens CORS permitidas para o seu frontend."
 
-#: src/04-configuration.md:41
+#: src/04-configuration.md:40
+msgid ""
+"**`[auth.hostedLogin.define]`** — At least one hosted login client, so users "
+"can sign in."
+msgstr ""
+"**`[auth.hostedLogin.define]`** — Pelo menos um cliente do login hospedado, "
+"para que os usuários possam entrar."
+
+#: src/04-configuration.md:42
 msgid ""
 "Everything else has sensible defaults. See the [Quick Start](./03-quick-"
 "start.md) for a copy-pasteable minimal config."
@@ -878,20 +951,20 @@ msgstr ""
 "Todo o restante possui padrões razoáveis. Consulte o [Início Rápido](./03-"
 "quick-start.md) para uma configuração mínima pronta para copiar e colar."
 
-#: src/04-configuration.md:45
+#: src/04-configuration.md:46
 msgid "Section reference"
 msgstr "Referência de seções"
 
-#: src/04-configuration.md:47
+#: src/04-configuration.md:48
 msgid "`[vault.define]` — Secret management"
 msgstr "`[vault.define]` — Gerenciamento de segredos"
 
-#: src/04-configuration.md:49
+#: src/04-configuration.md:50
 msgid "Optional. Required only if you use Vault-sourced values anywhere."
 msgstr ""
 "Opcional. Necessário apenas se você usar valores provenientes do Vault."
 
-#: src/04-configuration.md:51
+#: src/04-configuration.md:52
 msgid ""
 "```toml\n"
 "[vault.define]\n"
@@ -901,66 +974,66 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:58 src/04-configuration.md:81
-#: src/04-configuration.md:103 src/04-configuration.md:184
-#: src/04-configuration.md:211 src/06-downstream-apis.md:440
-#: src/06-downstream-apis.md:455 src/12-response-callbacks.md:165
-#: src/12-response-callbacks.md:187 src/20-encryption-inventory.md:16
-#: src/20-encryption-inventory.md:49
+#: src/04-configuration.md:59 src/04-configuration.md:82
+#: src/04-configuration.md:105 src/04-configuration.md:173
+#: src/04-configuration.md:220 src/04-configuration.md:247
+#: src/06-downstream-apis.md:440 src/06-downstream-apis.md:455
+#: src/12-response-callbacks.md:165 src/12-response-callbacks.md:187
+#: src/20-encryption-inventory.md:16 src/20-encryption-inventory.md:49
 msgid "Field"
 msgstr "Campo"
 
-#: src/04-configuration.md:58 src/04-configuration.md:81
-#: src/04-configuration.md:103 src/04-configuration.md:184
-#: src/04-configuration.md:211 src/06-downstream-apis.md:187
-#: src/06-downstream-apis.md:440 src/06-downstream-apis.md:455
-#: src/12-response-callbacks.md:165 src/12-response-callbacks.md:187
-#: src/16-webhooks.md:98 src/17-error-codes.md:95 src/17-error-codes.md:109
-#: src/14-json-rpc.md:64 src/14-json-rpc.md:80 src/14-json-rpc.md:92
-#: src/14-json-rpc.md:106 src/14-json-rpc.md:115 src/14-json-rpc.md:121
-#: src/14-json-rpc.md:127 src/14-json-rpc.md:133 src/14-json-rpc.md:144
-#: src/14-json-rpc.md:152 src/14-json-rpc.md:170 src/14-json-rpc.md:188
-#: src/14-json-rpc.md:198 src/14-json-rpc.md:213 src/14-json-rpc.md:224
-#: src/14-json-rpc.md:234 src/14-json-rpc.md:241 src/14-json-rpc.md:255
-#: src/14-json-rpc.md:262 src/14-json-rpc.md:269 src/14-json-rpc.md:277
-#: src/14-json-rpc.md:289 src/14-json-rpc.md:296 src/14-json-rpc.md:303
-#: src/14-json-rpc.md:310 src/14-json-rpc.md:323 src/14-json-rpc.md:338
-#: src/14-json-rpc.md:348 src/18-cli.md:52 src/20-encryption-inventory.md:34
-#: src/08-release-process.md:196
+#: src/04-configuration.md:59 src/04-configuration.md:82
+#: src/04-configuration.md:105 src/04-configuration.md:173
+#: src/04-configuration.md:220 src/04-configuration.md:247
+#: src/06-downstream-apis.md:187 src/06-downstream-apis.md:440
+#: src/06-downstream-apis.md:455 src/12-response-callbacks.md:165
+#: src/12-response-callbacks.md:187 src/16-webhooks.md:98
+#: src/17-error-codes.md:110 src/17-error-codes.md:124 src/14-json-rpc.md:64
+#: src/14-json-rpc.md:80 src/14-json-rpc.md:92 src/14-json-rpc.md:106
+#: src/14-json-rpc.md:115 src/14-json-rpc.md:121 src/14-json-rpc.md:127
+#: src/14-json-rpc.md:133 src/14-json-rpc.md:144 src/14-json-rpc.md:152
+#: src/14-json-rpc.md:171 src/14-json-rpc.md:189 src/14-json-rpc.md:199
+#: src/14-json-rpc.md:214 src/14-json-rpc.md:225 src/14-json-rpc.md:235
+#: src/14-json-rpc.md:242 src/14-json-rpc.md:256 src/14-json-rpc.md:263
+#: src/14-json-rpc.md:270 src/14-json-rpc.md:278 src/14-json-rpc.md:290
+#: src/14-json-rpc.md:297 src/14-json-rpc.md:304 src/14-json-rpc.md:311
+#: src/14-json-rpc.md:324 src/14-json-rpc.md:339 src/14-json-rpc.md:349
+#: src/20-encryption-inventory.md:34 src/08-release-process.md:196
 msgid "Description"
 msgstr "Descrição"
 
-#: src/04-configuration.md:60 src/12-response-callbacks.md:195
+#: src/04-configuration.md:61 src/12-response-callbacks.md:195
 msgid "`url`"
 msgstr ""
 
-#: src/04-configuration.md:60
+#: src/04-configuration.md:61
 msgid "Vault server URL including port"
 msgstr "URL do servidor Vault incluindo a porta"
 
-#: src/04-configuration.md:61
+#: src/04-configuration.md:62
 msgid "`versionWithNamespace`"
 msgstr "`versionWithNamespace`"
 
-#: src/04-configuration.md:61
+#: src/04-configuration.md:62
 msgid "API version and KV path prefix (e.g. `v1/kv`)"
 msgstr "Versão da API e prefixo do caminho KV (ex.: `v1/kv`)"
 
-#: src/04-configuration.md:62
+#: src/04-configuration.md:63 src/14-json-rpc.md:156 src/14-json-rpc.md:157
 msgid "`token`"
 msgstr "`token`"
 
-#: src/04-configuration.md:62
+#: src/04-configuration.md:63
 msgid "Vault auth token. Use env var or Vault for this value in production"
 msgstr ""
 "Token de autenticação do Vault. Use variável de ambiente ou Vault para esse "
 "valor em produção"
 
-#: src/04-configuration.md:66
+#: src/04-configuration.md:67
 msgid "`[core.accountLifeCycle]` — Identity and email settings"
 msgstr "`[core.accountLifeCycle]` — Configurações de identidade e e-mail"
 
-#: src/04-configuration.md:68
+#: src/04-configuration.md:69
 msgid ""
 "```toml\n"
 "[core.accountLifeCycle]\n"
@@ -976,105 +1049,121 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:83
+#: src/04-configuration.md:84
 msgid "`domainName`"
 msgstr ""
 
-#: src/04-configuration.md:83
+#: src/04-configuration.md:84
 msgid "Human-friendly name shown in emails"
 msgstr "Nome amigável exibido nos e-mails"
 
-#: src/04-configuration.md:84
+#: src/04-configuration.md:85
 msgid "`domainUrl`"
 msgstr "`domainUrl`"
 
-#: src/04-configuration.md:84
+#: src/04-configuration.md:85
 msgid "Your frontend URL — used in email links"
 msgstr "URL do seu frontend — usada nos links de e-mail"
 
-#: src/04-configuration.md:85
+#: src/04-configuration.md:86
 msgid "`tokenExpiration`"
 msgstr "`tokenExpiration`"
 
-#: src/04-configuration.md:85
+#: src/04-configuration.md:86
 msgid "Email verification token lifetime in seconds"
 msgstr "Tempo de vida do token de verificação de e-mail em segundos"
 
-#: src/04-configuration.md:86
+#: src/04-configuration.md:87
 msgid "`noreplyEmail`"
 msgstr "`noreplyEmail`"
 
-#: src/04-configuration.md:86
+#: src/04-configuration.md:87
 msgid "From-address for system emails"
 msgstr "Endereço de origem para e-mails do sistema"
 
-#: src/04-configuration.md:87
+#: src/04-configuration.md:88
 msgid "`supportEmail`"
 msgstr "`supportEmail`"
 
-#: src/04-configuration.md:87
+#: src/04-configuration.md:88
 msgid "Reply-to address for support"
 msgstr "Endereço de resposta para suporte"
 
-#: src/04-configuration.md:88
+#: src/04-configuration.md:89
 msgid "`locale`"
 msgstr "`locale`"
 
-#: src/04-configuration.md:88
+#: src/04-configuration.md:89
 msgid "Email language (e.g. `en-US`, `pt-BR`)"
 msgstr "Idioma do e-mail (ex.: `en-US`, `pt-BR`)"
 
-#: src/04-configuration.md:89
+#: src/04-configuration.md:90
 msgid "`tokenSecret`"
 msgstr "`tokenSecret`"
 
-#: src/04-configuration.md:89
+#: src/04-configuration.md:90
 msgid "Secret for signing email verification tokens"
 msgstr "Segredo para assinar tokens de verificação de e-mail"
 
-#: src/04-configuration.md:93
+#: src/04-configuration.md:91
+msgid "`staffBootstrapSecret`"
+msgstr ""
+
+#: src/04-configuration.md:91
+msgid ""
+"Optional. Enables the one-time staff bootstrap page (`/_adm/instance/"
+"bootstrap`) that claims the first `Staff` account; while it is unclaimed, "
+"nobody can sign in. See [Account Types](./15-account-types.md#first-staff-"
+"account)"
+msgstr ""
+"Opcional. Habilita a página única de bootstrap de staff (`/_adm/instance/"
+"bootstrap`), que reivindica a primeira conta `Staff`; enquanto ela não for "
+"reivindicada, ninguém consegue entrar. Veja [Tipos de Conta](./15-account-"
+"types.md#first-staff-account)"
+
+#: src/04-configuration.md:95
 msgid "`[core.webhook]` — Webhook dispatch"
 msgstr "`[core.webhook]` — Envio de webhooks"
 
-#: src/04-configuration.md:105
+#: src/04-configuration.md:107
 msgid "`acceptInvalidCertificates`"
 msgstr ""
 
-#: src/04-configuration.md:105
+#: src/04-configuration.md:107
 msgid "Allow self-signed TLS certs on webhook targets (use `true` in dev only)"
 msgstr ""
 "Permitir certificados TLS autoassinados nos destinos de webhook (use `true` "
 "apenas em desenvolvimento)"
 
-#: src/04-configuration.md:106
+#: src/04-configuration.md:108
 msgid "`consumeIntervalInSecs`"
 msgstr "`consumeIntervalInSecs`"
 
-#: src/04-configuration.md:106
+#: src/04-configuration.md:108
 msgid "How often to flush the webhook queue"
 msgstr "Com que frequência esvaziar a fila de webhooks"
 
-#: src/04-configuration.md:107
+#: src/04-configuration.md:109
 msgid "`consumeBatchSize`"
 msgstr "`consumeBatchSize`"
 
-#: src/04-configuration.md:107
+#: src/04-configuration.md:109
 msgid "Events per flush"
 msgstr "Eventos por ciclo de envio"
 
-#: src/04-configuration.md:108 src/06-downstream-apis.md:189
+#: src/04-configuration.md:110 src/06-downstream-apis.md:189
 msgid "`maxAttempts`"
 msgstr "`maxAttempts`"
 
-#: src/04-configuration.md:108
+#: src/04-configuration.md:110
 msgid "Retry limit per event"
 msgstr "Limite de tentativas por evento"
 
-#: src/04-configuration.md:112
+#: src/04-configuration.md:114
 msgid "`[diesel]` — Database"
 msgstr "`[diesel]` — Banco de dados"
 
-#: src/04-configuration.md:114
+#: src/04-configuration.md:116
 msgid ""
 "```toml\n"
 "[diesel]\n"
@@ -1083,22 +1172,22 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:119
+#: src/04-configuration.md:121
 msgid "Use Vault for the URL in production:"
 msgstr "Use o Vault para a URL em produção:"
 
-#: src/04-configuration.md:120
+#: src/04-configuration.md:122
 msgid ""
 "```toml\n"
 "databaseUrl = { vault = { path = \"myc/database\", key = \"url\" } }\n"
 "```"
 msgstr ""
 
-#: src/04-configuration.md:126
+#: src/04-configuration.md:128
 msgid "`[smtp]` and `[queue]` — Email"
 msgstr "`[smtp]` e `[queue]` — E-mail"
 
-#: src/04-configuration.md:128
+#: src/04-configuration.md:130
 msgid ""
 "```toml\n"
 "[smtp]\n"
@@ -1112,11 +1201,11 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:141
+#: src/04-configuration.md:143
 msgid "`[redis]` — Cache"
 msgstr "`[redis]` — Cache"
 
-#: src/04-configuration.md:143
+#: src/04-configuration.md:145
 msgid ""
 "```toml\n"
 "[redis]\n"
@@ -1126,35 +1215,142 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:152
+#: src/04-configuration.md:154
 msgid "`[auth]` — Authentication"
 msgstr "`[auth]` — Autenticação"
 
-#: src/04-configuration.md:154
-msgid "Internal login (email + magic link)"
-msgstr "Login interno (e-mail + magic link)"
-
 #: src/04-configuration.md:156
+msgid "Internal login (hosted email login)"
+msgstr "Login interno (login hospedado por e-mail)"
+
+#: src/04-configuration.md:158
+msgid ""
+"The gateway issues its own JWTs through the hosted login: the user enters an "
+"email on a page served by the gateway, then the one-time code sent to that "
+"email, then a TOTP code when one is required. There is no password login. "
+"Both tables below are needed:"
+msgstr ""
+"O gateway emite seus próprios JWTs pelo login hospedado: o usuário informa "
+"um e-mail em uma página servida pelo gateway, depois o código de uso único "
+"enviado a esse e-mail e, por fim, um código TOTP quando exigido. Não há "
+"login por senha. As duas tabelas abaixo são necessárias:"
+
+#: src/04-configuration.md:162
 msgid ""
 "```toml\n"
-"[auth]\n"
-"internal = \"enabled\"\n"
+"[auth.internal.define]\n"
 "jwtSecret = \"random-secret\"\n"
-"jwtExpiresIn = 86400     # 24 hours\n"
-"tmpExpiresIn = 3600      # temporary tokens (password reset, account "
-"creation)\n"
+"jwtExpiresIn = 86400     # session JWT lifetime (24 hours)\n"
+"\n"
+"[auth.hostedLogin.define]\n"
+"clients = [\n"
+"  { clientId = \"webapp\", redirectUris = [\"https://app.example.com/"
+"callback\"] },\n"
+"]\n"
 "```"
 msgstr ""
 
-#: src/04-configuration.md:164
+#: src/04-configuration.md:175
+msgid "`jwtSecret`"
+msgstr ""
+
+#: src/04-configuration.md:175
+msgid "Secret that signs the session JWTs"
+msgstr "Segredo que assina os JWTs de sessão"
+
+#: src/04-configuration.md:176
+msgid "`jwtExpiresIn`"
+msgstr ""
+
+#: src/04-configuration.md:176
+msgid "Session JWT lifetime in seconds (default 43200)"
+msgstr "Validade do JWT de sessão, em segundos (padrão 43200)"
+
+#: src/04-configuration.md:177
+msgid "`clients`"
+msgstr ""
+
+#: src/04-configuration.md:177
+msgid ""
+"Hosted login clients. `redirectUris` are matched exactly (no prefix or "
+"wildcard). The client's origin must be in `api.allowedOrigins` to call "
+"`POST /_adm/hosted-login/token`"
+msgstr ""
+"Clientes do login hospedado. `redirectUris` são comparadas de forma exata "
+"(sem prefixo nem curinga). A origem do cliente precisa estar em "
+"`api.allowedOrigins` para chamar `POST /_adm/hosted-login/token`"
+
+#: src/04-configuration.md:179
+msgid ""
+"Note the table shape: `internal = \"enabled\"` alone does **not** work; it "
+"must wrap a table (`[auth.internal.define]`)."
+msgstr ""
+"Atenção ao formato da tabela: `internal = \"enabled\"` sozinho **não** "
+"funciona; é preciso envolver uma tabela (`[auth.internal.define]`)."
+
+#: src/04-configuration.md:182 src/11-authentication-flows.md:139
+msgid "TOTP policy"
+msgstr "Política de TOTP"
+
+#: src/04-configuration.md:184
+msgid ""
+"```toml\n"
+"[auth.totp]\n"
+"requiredFor = [\"staff\", \"manager\"]   # default: []\n"
+"```"
+msgstr ""
+
+#: src/04-configuration.md:189 src/11-authentication-flows.md:148
+#: src/27-downstream-profile-signature.md:28
+msgid "Value"
+msgstr "Valor"
+
+#: src/04-configuration.md:189 src/11-authentication-flows.md:148
+msgid "Covers"
+msgstr "Cobre"
+
+#: src/04-configuration.md:191 src/11-authentication-flows.md:150
+msgid "`\"staff\"`"
+msgstr ""
+
+#: src/04-configuration.md:191 src/11-authentication-flows.md:150
+msgid "`Staff` accounts"
+msgstr "Contas `Staff`"
+
+#: src/04-configuration.md:192 src/11-authentication-flows.md:151
+msgid "`\"manager\"`"
+msgstr ""
+
+#: src/04-configuration.md:192 src/11-authentication-flows.md:151
+msgid "`Manager` **and** `Staff` accounts (staff hold manager privileges)"
+msgstr "Contas `Manager` **e** `Staff` (staff têm privilégios de manager)"
+
+#: src/04-configuration.md:194
+msgid ""
+"`TenantManager` accounts are never covered. Unknown values make the gateway "
+"refuse to start. Covered accounts must enroll an authenticator app during "
+"the hosted login before a session is issued, cannot disable TOTP, and cannot "
+"sign in through Telegram. Users who enrolled on their own are always "
+"challenged, covered or not. See [Authentication Flows → TOTP policy](./11-"
+"authentication-flows.md#totp-policy)."
+msgstr ""
+"Contas `TenantManager` nunca são cobertas. Valores desconhecidos impedem o "
+"gateway de iniciar. Contas cobertas precisam cadastrar um aplicativo "
+"autenticador durante o login hospedado antes que uma sessão seja emitida, "
+"não podem desativar o TOTP e não podem entrar pelo Telegram. Usuários que se "
+"cadastraram por conta própria sempre recebem o desafio, cobertos ou não. "
+"Veja [Fluxos de Autenticação → Política de TOTP](./11-authentication-"
+"flows.md#totp-policy)."
+
+#: src/04-configuration.md:200
 msgid "External OAuth2 providers"
 msgstr "Provedores OAuth2 externos"
 
-#: src/04-configuration.md:166
+#: src/04-configuration.md:202
 msgid "Add one block per provider:"
 msgstr "Adicione um bloco por provedor:"
 
-#: src/04-configuration.md:168
+#: src/04-configuration.md:204
 msgid ""
 "```toml\n"
 "# Google\n"
@@ -1173,43 +1369,43 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:186
+#: src/04-configuration.md:222
 msgid "`issuer`"
 msgstr ""
 
-#: src/04-configuration.md:186
+#: src/04-configuration.md:222
 msgid "Provider's identity URL"
 msgstr "URL de identidade do provedor"
 
-#: src/04-configuration.md:187
+#: src/04-configuration.md:223
 msgid "`jwksUri`"
 msgstr ""
 
-#: src/04-configuration.md:187
+#: src/04-configuration.md:223
 msgid "URL of the provider's public keys (for JWT verification)"
 msgstr "URL das chaves públicas do provedor (para verificação de JWT)"
 
-#: src/04-configuration.md:188
+#: src/04-configuration.md:224
 msgid "`userInfoUrl`"
 msgstr ""
 
-#: src/04-configuration.md:188
+#: src/04-configuration.md:224
 msgid "URL to fetch the user's email and claims"
 msgstr "URL para buscar o e-mail e as declarações do usuário"
 
-#: src/04-configuration.md:189
+#: src/04-configuration.md:225
 msgid "`audience`"
 msgstr ""
 
-#: src/04-configuration.md:189
+#: src/04-configuration.md:225
 msgid "Client ID or API identifier registered with the provider"
 msgstr "ID de cliente ou identificador de API registrado no provedor"
 
-#: src/04-configuration.md:193
+#: src/04-configuration.md:229
 msgid "`[api]` — Server and routing"
 msgstr "`[api]` — Servidor e roteamento"
 
-#: src/04-configuration.md:195
+#: src/04-configuration.md:231
 msgid ""
 "```toml\n"
 "[api]\n"
@@ -1228,60 +1424,60 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:213
+#: src/04-configuration.md:249
 msgid "`serviceIp`"
 msgstr ""
 
-#: src/04-configuration.md:213
+#: src/04-configuration.md:249
 msgid "Bind address. `0.0.0.0` listens on all interfaces"
 msgstr "Endereço de escuta. `0.0.0.0` ouve em todas as interfaces"
 
-#: src/04-configuration.md:214
+#: src/04-configuration.md:250
 msgid "`servicePort`"
 msgstr ""
 
-#: src/04-configuration.md:214
+#: src/04-configuration.md:250
 msgid "HTTP port"
 msgstr "Porta HTTP"
 
-#: src/04-configuration.md:215
+#: src/04-configuration.md:251
 msgid "`serviceWorkers`"
 msgstr ""
 
-#: src/04-configuration.md:215
+#: src/04-configuration.md:251
 msgid "Worker threads. Match to CPU count"
 msgstr "Threads de trabalho. Corresponda à contagem de CPUs"
 
-#: src/04-configuration.md:216
+#: src/04-configuration.md:252
 msgid "`gatewayTimeout`"
 msgstr ""
 
-#: src/04-configuration.md:216
+#: src/04-configuration.md:252
 msgid "Request timeout in seconds"
 msgstr "Tempo limite de requisição em segundos"
 
-#: src/04-configuration.md:217
+#: src/04-configuration.md:253
 msgid "`allowedOrigins`"
 msgstr ""
 
-#: src/04-configuration.md:217
+#: src/04-configuration.md:253
 msgid "CORS whitelist. Use `[\"*\"]` in dev only"
 msgstr ""
 
-#: src/04-configuration.md:218
+#: src/04-configuration.md:254
 msgid "`healthCheckInterval`"
 msgstr ""
 
-#: src/04-configuration.md:218
+#: src/04-configuration.md:254
 msgid "How often to probe downstream health endpoints (seconds)"
 msgstr ""
 "Com que frequência verificar os endpoints de saúde downstream (segundos)"
 
-#: src/04-configuration.md:222
+#: src/04-configuration.md:258
 msgid "`[api.logging]` — Log output"
 msgstr "`[api.logging]` — Saída de log"
 
-#: src/04-configuration.md:224
+#: src/04-configuration.md:260
 msgid ""
 "```toml\n"
 "[api.logging]\n"
@@ -1291,22 +1487,22 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:231
+#: src/04-configuration.md:267
 msgid "File target:"
 msgstr "Destino em arquivo:"
 
-#: src/04-configuration.md:232
+#: src/04-configuration.md:268
 msgid ""
 "```toml\n"
 "target = { file = { path = \"logs/api.log\" } }\n"
 "```"
 msgstr ""
 
-#: src/04-configuration.md:236
+#: src/04-configuration.md:272
 msgid "OpenTelemetry collector:"
 msgstr "Coletor OpenTelemetry:"
 
-#: src/04-configuration.md:237
+#: src/04-configuration.md:273
 msgid ""
 "```toml\n"
 "target = { collector = { name = \"mycelium-api\", host = \"otel-collector\", "
@@ -1314,11 +1510,11 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:243
+#: src/04-configuration.md:279
 msgid "`[api.tls.define]` — TLS (optional)"
 msgstr "`[api.tls.define]` — TLS (opcional)"
 
-#: src/04-configuration.md:245
+#: src/04-configuration.md:281
 msgid ""
 "```toml\n"
 "[api.tls.define]\n"
@@ -1327,22 +1523,22 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:251
+#: src/04-configuration.md:287
 msgid "To disable TLS:"
 msgstr "Para desabilitar o TLS:"
 
-#: src/04-configuration.md:252
+#: src/04-configuration.md:288
 msgid ""
 "```toml\n"
 "tls = \"disabled\"\n"
 "```"
 msgstr ""
 
-#: src/04-configuration.md:258
+#: src/04-configuration.md:294
 msgid "`[api.services]` — Downstream services"
 msgstr "`[api.services]` — Serviços downstream"
 
-#: src/04-configuration.md:260
+#: src/04-configuration.md:296
 msgid ""
 "Route configuration lives here. See [Downstream APIs](./06-downstream-"
 "apis.md) for the full guide."
@@ -1350,11 +1546,11 @@ msgstr ""
 "A configuração de rotas fica aqui. Veja as [APIs Downstream](./06-downstream-"
 "apis.md) para o guia completo."
 
-#: src/04-configuration.md:264
+#: src/04-configuration.md:300
 msgid "`[api.webapp]` — Serve the webapp (optional)"
 msgstr "`[api.webapp]` — Servir o webapp (opcional)"
 
-#: src/04-configuration.md:266
+#: src/04-configuration.md:302
 msgid ""
 "Serves a webapp build under `/_app/`. Needs a gateway built with the "
 "`webapp` feature. See [Serving the Webapp](./30-serving-the-webapp.md)."
@@ -1362,7 +1558,7 @@ msgstr ""
 "Serve um build do webapp em `/_app/`. Exige um gateway compilado com a "
 "feature `webapp`. Veja [Servindo o Webapp](./30-serving-the-webapp.md)."
 
-#: src/04-configuration.md:268
+#: src/04-configuration.md:304
 msgid ""
 "```toml\n"
 "[api.webapp]\n"
@@ -1380,13 +1576,13 @@ msgstr ""
 "GET /app-config\n"
 "```"
 
-#: src/04-configuration.md:278
+#: src/04-configuration.md:314
 msgid ""
 "[Downstream APIs](./06-downstream-apis.md) — Configure routes and security"
 msgstr ""
 "[APIs Downstream](./06-downstream-apis.md) — Configure rotas e segurança"
 
-#: src/04-configuration.md:279
+#: src/04-configuration.md:315
 msgid ""
 "[Deploy Locally](./05-deploy-locally.md) — Full environment with Docker "
 "Compose"
@@ -2062,7 +2258,7 @@ msgid ""
 msgstr ""
 
 #: src/26-postgres-only-mode.md:87 src/26-postgres-only-mode.md:88
-#: src/18-cli.md:110
+#: src/18-cli.md:81
 msgid "\"$DATABASE_URL\""
 msgstr ""
 
@@ -2257,10 +2453,10 @@ msgstr ""
 #: src/23-standalone-mode.md:70
 msgid ""
 "By default, standalone builds don't deliver email — outbound mail goes to a "
-"**stub transport** (logs subject, recipient, and any magic-link URL to "
-"`tracing`/stdout) so you can complete flows like magic-link login without "
-"setting up anything. An opt-in **file transport** writes a `.eml` per "
-"message to a configured directory instead."
+"**stub transport** (logs subject, recipient, and body to `tracing`/stdout; "
+"the hosted login's sign-in code is in the subject line) so you can complete "
+"flows like the hosted login without setting up anything. An opt-in **file "
+"transport** writes a `.eml` per message to a configured directory instead."
 msgstr ""
 
 #: src/23-standalone-mode.md:75
@@ -2346,25 +2542,50 @@ msgid ""
 "```toml\n"
 "[auth.internal.define]\n"
 "jwtExpiresIn = 43200                                            # 12 hours\n"
-"tmpExpiresIn = 300                                               # 5 "
-"minutes\n"
 "jwtSecret = \"any-placeholder-value\"                       # resolved per "
 "the order above\n"
 "```"
 msgstr ""
 
-#: src/23-standalone-mode.md:123
+#: src/23-standalone-mode.md:122
 msgid ""
 "When enabled this way, `jwtSecret` follows the exact same resolution order "
 "as `tokenSecret`/HMAC — including honoring an explicit `{ env = \"...\" }` "
 "value."
 msgstr ""
 
+#: src/23-standalone-mode.md:125
+msgid ""
+"Users sign in through the hosted login, which also needs a client (see "
+"[Authentication Flows](./11-authentication-flows.md)):"
+msgstr ""
+
 #: src/23-standalone-mode.md:128
+msgid ""
+"```toml\n"
+"[auth.hostedLogin.define]\n"
+"clients = [\n"
+"  { clientId = \"webapp\", redirectUris = [\"http://localhost:5173/"
+"callback\"] },\n"
+"]\n"
+"```"
+msgstr ""
+
+#: src/23-standalone-mode.md:135
+msgid ""
+"The first staff account is claimed through the staff bootstrap page (see "
+"[Account Types → First staff account](./15-account-types.md#first-staff-"
+"account)); in standalone mode the bootstrap code is printed to stdout by the "
+"stub transport. To recover a single staff member who lost their "
+"authenticator, see the SQLite statement in [TOTP policy → Recovery](./11-"
+"authentication-flows.md#recovery-lost-authenticator)."
+msgstr ""
+
+#: src/23-standalone-mode.md:143
 msgid "Known limitations"
 msgstr ""
 
-#: src/23-standalone-mode.md:130
+#: src/23-standalone-mode.md:145
 msgid ""
 "**No distributed session tracking.** Not a regression today (full mode "
 "doesn't have this either), but future gateway-level rate limiting or retry-"
@@ -2372,14 +2593,14 @@ msgid ""
 "processes."
 msgstr ""
 
-#: src/23-standalone-mode.md:133
+#: src/23-standalone-mode.md:148
 msgid ""
 "**Single instance only — no replication.** The SQLite file and the in-"
 "process cache are node-local. Don't run standalone behind a load balancer "
 "with multiple replicas."
 msgstr ""
 
-#: src/23-standalone-mode.md:135
+#: src/23-standalone-mode.md:150
 msgid ""
 "**The cache does not persist across restarts.** Token _invalidation_ is "
 "durable (it's in SQLite), but the TTL'd profile/JWKS cache starts cold after "
@@ -2387,29 +2608,29 @@ msgid ""
 "correctness problem."
 msgstr ""
 
-#: src/23-standalone-mode.md:138
+#: src/23-standalone-mode.md:153
 msgid ""
 "**SQLite write concurrency is limited** to one writer at a time (WAL mode is "
 "enabled). Fine for single-instance, low-to-moderate write volume; a "
 "bottleneck under heavy concurrent writes."
 msgstr ""
 
-#: src/23-standalone-mode.md:140
+#: src/23-standalone-mode.md:155
 msgid ""
 "**Email is not actually delivered** in stub mode (the default) — read the "
-"magic-link URL from stdout. File mode writes a `.eml` per message to a "
+"sign-in code from stdout. File mode writes a `.eml` per message to a "
 "configured directory instead of sending it. Configure `[smtp]` (see [Email "
 "transport](#email-transport)) for real delivery."
 msgstr ""
 
-#: src/23-standalone-mode.md:143
+#: src/23-standalone-mode.md:158
 msgid ""
 "**The secrets file holds key material in the clear (to the process)** at "
 "rest, protected only by filesystem permissions plus a locally-derived "
 "wrapping key. Protect and back it up (see above)."
 msgstr ""
 
-#: src/23-standalone-mode.md:146
+#: src/23-standalone-mode.md:161
 msgid ""
 "Standalone mode is not a smaller version of full mode's guarantees dressed "
 "up differently — it makes different, documented trade-offs in exchange for "
@@ -2443,7 +2664,7 @@ msgstr ""
 "`[api.webapp]`. Sem qualquer uma delas, `/_app/*` vai para o roteador "
 "downstream como qualquer outro caminho e nada muda."
 
-#: src/30-serving-the-webapp.md:15 src/11-authentication-flows.md:13
+#: src/30-serving-the-webapp.md:15 src/11-authentication-flows.md:14
 #: src/12-response-callbacks.md:13 src/16-webhooks.md:10
 msgid "How it works"
 msgstr "Como funciona"
@@ -3054,125 +3275,173 @@ msgstr ""
 
 #: src/11-authentication-flows.md:3
 msgid ""
-"This page covers the three ways users authenticate with Mycelium and how to "
-"create service-to-service tokens."
+"This page covers how users authenticate with Mycelium, the TOTP second "
+"factor, and how to create service-to-service tokens."
 msgstr ""
-"Esta página aborda as três formas como os usuários se autenticam no Mycelium "
-"e como criar tokens de serviço a serviço."
+"Esta página mostra como os usuários se autenticam no Mycelium, o segundo "
+"fator TOTP e como criar tokens de serviço para serviço."
 
 #: src/11-authentication-flows.md:8
-msgid "Magic link (email login)"
-msgstr "Magic link (login por e-mail)"
+msgid "Hosted login (email code)"
+msgstr "Login hospedado (código por e-mail)"
 
 #: src/11-authentication-flows.md:10
 msgid ""
-"Magic link is the default authentication method. No passwords required — the "
-"user enters their email and receives a one-time link."
+"The hosted login is the only native login. There are no passwords: the "
+"gateway serves the login pages, the user proves they own their email with a "
+"one-time code, and the client gets a JWT through the OAuth 2.0 authorization "
+"code flow with PKCE (S256)."
 msgstr ""
-"O magic link é o método de autenticação padrão. Sem senhas — o usuário "
-"insere seu e-mail e recebe um link de uso único."
+"O login hospedado é o único login nativo. Não há senhas: o gateway serve as "
+"páginas de login, o usuário prova que é dono do e-mail com um código de uso "
+"único e o cliente obtém um JWT pelo fluxo de código de autorização do OAuth "
+"2.0 com PKCE (S256)."
 
-#: src/11-authentication-flows.md:15
+#: src/11-authentication-flows.md:16
 msgid ""
 "```\n"
-"User enters email\n"
+"Client sends the browser to\n"
+"GET /_adm/hosted-login/authorize?"
+"response_type=code&client_id=...&redirect_uri=...\n"
+"    &state=...&code_challenge=...&code_challenge_method=S256\n"
 "    ↓\n"
-"POST /_adm/beginners/users/magic-link/request\n"
+"User enters their email → POST /_adm/hosted-login/email\n"
 "    ↓\n"
-"Mycelium sends a login email with a one-time link\n"
+"Mycelium emails a 6-digit sign-in code\n"
 "    ↓\n"
-"User clicks the link → GET /_adm/beginners/users/magic-link/display/{token}\n"
+"User enters the code → POST /_adm/hosted-login/code\n"
 "    ↓\n"
-"POST /_adm/beginners/users/magic-link/verify  (with the token)\n"
+"(only when a second factor is needed)\n"
+"GET/POST /_adm/hosted-login/totp  — TOTP challenge or forced enrollment\n"
 "    ↓\n"
-"Response: { \"token\": \"jwt...\", \"type\": \"Bearer\" }\n"
+"Browser goes back to redirect_uri?code=<authorization code>&state=...\n"
+"    ↓\n"
+"Client exchanges the code → POST /_adm/hosted-login/token\n"
+"    (form: grant_type=authorization_code, code, redirect_uri, client_id, "
+"code_verifier)\n"
+"    ↓\n"
+"Response: { \"access_token\": \"jwt...\", \"token_type\": \"Bearer\", "
+"\"expires_in\": 86400, \"user\": {...} }\n"
 "```"
 msgstr ""
 
-#: src/11-authentication-flows.md:29
+#: src/11-authentication-flows.md:38
+msgid ""
+"A user who signs in with an email that has no user yet gets one created. "
+"Users created earlier through an external identity provider, or by the "
+"former password login, sign in with the same email and keep their account."
+msgstr ""
+"Quem entra com um e-mail que ainda não tem usuário ganha um usuário novo. "
+"Usuários criados antes por um provedor de identidade externo, ou pelo antigo "
+"login por senha, entram com o mesmo e-mail e mantêm sua conta."
+
+#: src/11-authentication-flows.md:42
 msgid "Enabling it"
 msgstr "Habilitando"
 
-#: src/11-authentication-flows.md:31
-msgid "Internal authentication must be enabled in `config.toml`:"
-msgstr "A autenticação interna deve ser habilitada em `config.toml`:"
+#: src/11-authentication-flows.md:44
+msgid ""
+"Internal authentication and at least one hosted login client must be "
+"configured:"
+msgstr ""
+"A autenticação interna e pelo menos um cliente do login hospedado precisam "
+"estar configurados:"
 
-#: src/11-authentication-flows.md:33
+#: src/11-authentication-flows.md:46
 msgid ""
 "```toml\n"
-"[auth]\n"
-"internal = \"enabled\"\n"
+"[auth.internal.define]\n"
 "jwtSecret = \"your-secret\"\n"
 "jwtExpiresIn = 86400\n"
+"\n"
+"[auth.hostedLogin.define]\n"
+"clients = [\n"
+"  { clientId = \"webapp\", redirectUris = [\"https://app.example.com/"
+"callback\"] },\n"
+"]\n"
 "```"
 msgstr ""
 
-#: src/11-authentication-flows.md:40
+#: src/11-authentication-flows.md:57
 msgid ""
-"SMTP must also be configured so Mycelium can send the email. See "
+"SMTP must also be configured so Mycelium can send the code. See "
 "[Configuration](./04-configuration.md#smtp-and-queue--email)."
 msgstr ""
-"O SMTP também deve estar configurado para que o Mycelium possa enviar o e-"
-"mail. Veja a [Configuração](./04-configuration.md#smtp-and-queue--email)."
+"O SMTP também precisa estar configurado para que o Mycelium possa enviar o "
+"código. Veja a [Configuração](./04-configuration.md#smtp-and-queue--email)."
 
-#: src/11-authentication-flows.md:42
+#: src/11-authentication-flows.md:59
 msgid "Using the JWT"
 msgstr "Usando o JWT"
 
-#: src/11-authentication-flows.md:44
+#: src/11-authentication-flows.md:61
 msgid "After login, include the JWT in every request:"
 msgstr "Após o login, inclua o JWT em cada requisição:"
 
-#: src/11-authentication-flows.md:50
-msgid "The JWT is valid for `jwtExpiresIn` seconds (default: 24 hours)."
-msgstr "O JWT é válido por `jwtExpiresIn` segundos (padrão: 24 horas)."
+#: src/11-authentication-flows.md:67
+msgid "The JWT is valid for `jwtExpiresIn` seconds."
+msgstr "O JWT vale por `jwtExpiresIn` segundos."
 
-#: src/11-authentication-flows.md:54
+#: src/11-authentication-flows.md:71
 msgid "Two-factor authentication (2FA / TOTP)"
 msgstr "Autenticação de dois fatores (2FA / TOTP)"
 
-#: src/11-authentication-flows.md:56
+#: src/11-authentication-flows.md:73
 msgid ""
 "Users can add a second factor using any TOTP authenticator app (Google "
-"Authenticator, Authy, 1Password, etc.)."
+"Authenticator, Authy, 1Password, etc.). Once TOTP is enabled, every hosted "
+"login asks for a TOTP code after the email code, before the authorization "
+"code is issued. No session exists before the second factor is verified."
 msgstr ""
-"Os usuários podem adicionar um segundo fator usando qualquer aplicativo "
-"autenticador TOTP (Google Authenticator, Authy, 1Password, etc.)."
+"Os usuários podem adicionar um segundo fator com qualquer aplicativo "
+"autenticador TOTP (Google Authenticator, Authy, 1Password etc.). Com o TOTP "
+"ativado, todo login hospedado pede um código TOTP depois do código por e-"
+"mail, antes de emitir o código de autorização. Nenhuma sessão existe antes "
+"de o segundo fator ser verificado."
 
-#: src/11-authentication-flows.md:59
+#: src/11-authentication-flows.md:78
+msgid ""
+"The endpoints below always act on the authenticated user (the email comes "
+"from the JWT; it cannot be passed as a parameter)."
+msgstr ""
+"Os endpoints abaixo sempre agem sobre o usuário autenticado (o e-mail vem do "
+"JWT; não pode ser passado como parâmetro)."
+
+#: src/11-authentication-flows.md:81
 msgid "Enabling 2FA (user journey)"
 msgstr "Habilitando o 2FA (jornada do usuário)"
 
-#: src/11-authentication-flows.md:61
+#: src/11-authentication-flows.md:83
 msgid "**Step 1 — Start activation:**"
 msgstr "**Passo 1 — Inicie a ativação:**"
 
-#: src/11-authentication-flows.md:68 src/11-authentication-flows.md:144
+#: src/11-authentication-flows.md:90 src/11-authentication-flows.md:268
 msgid "Response:"
 msgstr "Resposta:"
 
-#: src/11-authentication-flows.md:71
+#: src/11-authentication-flows.md:93
 msgid "\"totpUrl\""
 msgstr ""
 
-#: src/11-authentication-flows.md:71
+#: src/11-authentication-flows.md:93
 msgid ""
 "\"otpauth://totp/MyApp:user@example.com?secret=BASE32SECRET&issuer=MyApp\""
 msgstr ""
 
-#: src/11-authentication-flows.md:75
+#: src/11-authentication-flows.md:97
 msgid ""
 "The user scans the `totpUrl` in their authenticator app (or adds the secret "
-"manually)."
+"manually). Add `?qrCode=true` to get the QR code image instead."
 msgstr ""
-"O usuário escaneia o `totpUrl` no seu aplicativo autenticador (ou adiciona o "
-"segredo manualmente)."
+"O usuário escaneia o `totpUrl` no aplicativo autenticador (ou adiciona o "
+"segredo manualmente). Adicione `?qrCode=true` para receber a imagem do QR "
+"code."
 
-#: src/11-authentication-flows.md:77
+#: src/11-authentication-flows.md:100
 msgid "**Step 2 — Confirm activation:**"
 msgstr "**Passo 2 — Confirme a ativação:**"
 
-#: src/11-authentication-flows.md:79
+#: src/11-authentication-flows.md:102
 msgid ""
 "```http\n"
 "POST /_adm/beginners/users/totp/validate-app\n"
@@ -3183,7 +3452,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/11-authentication-flows.md:87
+#: src/11-authentication-flows.md:110
 msgid ""
 "The `token` is the 6-digit code shown in the authenticator app. This "
 "confirms that the app is correctly configured and activates 2FA on the "
@@ -3193,39 +3462,39 @@ msgstr ""
 "confirma que o aplicativo está corretamente configurado e ativa o 2FA na "
 "conta."
 
-#: src/11-authentication-flows.md:90
+#: src/11-authentication-flows.md:113
+msgid ""
+"The JSON-RPC equivalents are `beginners.users.totpStartActivation` and "
+"`beginners.users.totpFinishActivation` (see [JSON-RPC](./14-json-rpc.md))."
+msgstr ""
+"Os equivalentes em JSON-RPC são `beginners.users.totpStartActivation` e "
+"`beginners.users.totpFinishActivation` (veja [JSON-RPC](./14-json-rpc.md))."
+
+#: src/11-authentication-flows.md:116
 msgid "Logging in with 2FA"
 msgstr "Fazendo login com 2FA"
 
-#: src/11-authentication-flows.md:92
+#: src/11-authentication-flows.md:118
 msgid ""
-"When 2FA is enabled, the magic link login response includes `totp_required: "
-"true`. The client must then call:"
+"The TOTP step is part of the hosted login (`/_adm/hosted-login/totp`). The "
+"user types the current code from their app on the gateway page. A code is "
+"accepted only once: a code of the same 30-second step, or an older one, is "
+"refused even if it is still valid (replay protection). After 5 wrong codes "
+"the login session ends and the user starts again from the email step. The "
+"TOTP stage expires after 600 seconds."
 msgstr ""
-"Quando o 2FA está habilitado, a resposta do login por magic link inclui "
-"`totp_required: true`. O cliente deve então chamar:"
+"A etapa de TOTP faz parte do login hospedado (`/_adm/hosted-login/totp`). O "
+"usuário digita o código atual do aplicativo na página do gateway. Cada "
+"código é aceito uma única vez: um código do mesmo intervalo de 30 segundos, "
+"ou de um anterior, é recusado mesmo que ainda seja válido (proteção contra "
+"replay). Depois de 5 códigos errados a sessão de login termina e o usuário "
+"recomeça pela etapa do e-mail. A etapa de TOTP expira após 600 segundos."
 
-#: src/11-authentication-flows.md:95
-msgid ""
-"```http\n"
-"POST /_adm/beginners/users/totp/check-token\n"
-"Authorization: Bearer <jwt>\n"
-"Content-Type: application/json\n"
-"\n"
-"{ \"token\": \"123456\" }\n"
-"```"
-msgstr ""
-
-#: src/11-authentication-flows.md:103
-msgid "Only after a successful TOTP check does the session have full access."
-msgstr ""
-"Somente após uma verificação TOTP bem-sucedida a sessão terá acesso completo."
-
-#: src/11-authentication-flows.md:105
+#: src/11-authentication-flows.md:124
 msgid "Disabling 2FA"
 msgstr "Desabilitando o 2FA"
 
-#: src/11-authentication-flows.md:107
+#: src/11-authentication-flows.md:126
 msgid ""
 "```http\n"
 "POST /_adm/beginners/users/totp/disable\n"
@@ -3236,15 +3505,288 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/11-authentication-flows.md:115
-msgid "Requires a valid TOTP token to confirm the user's intent."
-msgstr "Requer um token TOTP válido para confirmar a intenção do usuário."
+#: src/11-authentication-flows.md:134
+msgid ""
+"Requires a valid TOTP token to confirm the user's intent. Returns `204`. "
+"Accounts covered by the TOTP policy cannot disable it: the call returns "
+"`403` with code `MYC00044`."
+msgstr ""
+"Exige um token TOTP válido para confirmar a intenção do usuário. Retorna "
+"`204`. Contas cobertas pela política de TOTP não podem desativá-lo: a "
+"chamada retorna `403` com o código `MYC00044`."
 
-#: src/11-authentication-flows.md:119
+#: src/11-authentication-flows.md:141
+msgid "The operator can make TOTP mandatory for administrative account types:"
+msgstr ""
+"O operador pode tornar o TOTP obrigatório para tipos de conta "
+"administrativos:"
+
+#: src/11-authentication-flows.md:143
+msgid ""
+"```toml\n"
+"[auth.totp]\n"
+"requiredFor = [\"staff\", \"manager\"]   # default: [] (nobody is forced)\n"
+"```"
+msgstr ""
+
+#: src/11-authentication-flows.md:153
+msgid ""
+"`TenantManager` accounts are never covered. Unknown values make the gateway "
+"refuse to start."
+msgstr ""
+"Contas `TenantManager` nunca são cobertas. Valores desconhecidos impedem o "
+"gateway de iniciar."
+
+#: src/11-authentication-flows.md:155
+msgid "Behavior at login"
+msgstr "Comportamento no login"
+
+#: src/11-authentication-flows.md:157
+msgid "After the email code, the gateway decides the second-factor stage:"
+msgstr ""
+"Depois do código por e-mail, o gateway decide a etapa de segundo fator:"
+
+#: src/11-authentication-flows.md:159
+msgid "User"
+msgstr "Usuário"
+
+#: src/11-authentication-flows.md:159
+msgid "Stage"
+msgstr "Etapa"
+
+#: src/11-authentication-flows.md:161
+msgid "TOTP enabled and verified (covered or not)"
+msgstr "TOTP ativado e verificado (coberto ou não)"
+
+#: src/11-authentication-flows.md:161
+msgid "**Challenge** — enter the current TOTP code"
+msgstr "**Desafio** — digite o código TOTP atual"
+
+#: src/11-authentication-flows.md:162
+msgid "Covered by `requiredFor`, no verified TOTP"
+msgstr "Coberto por `requiredFor`, sem TOTP verificado"
+
+#: src/11-authentication-flows.md:162
+msgid ""
+"**Enrollment** — the page shows a QR code and the secret; the first valid "
+"code activates TOTP and completes the login"
+msgstr ""
+"**Cadastro** — a página mostra um QR code e o segredo; o primeiro código "
+"válido ativa o TOTP e conclui o login"
+
+#: src/11-authentication-flows.md:163
+msgid "Not covered, no TOTP"
+msgstr "Não coberto, sem TOTP"
+
+#: src/11-authentication-flows.md:163
+msgid "No second factor — the login completes after the email code"
+msgstr "Sem segundo fator — o login termina após o código por e-mail"
+
+#: src/11-authentication-flows.md:165
+msgid ""
+"The enrollment secret stays the same when the page is reloaded within the "
+"same login. Without a successful enrollment, no session is issued."
+msgstr ""
+"O segredo de cadastro continua o mesmo quando a página é recarregada dentro "
+"do mesmo login. Sem um cadastro bem-sucedido, nenhuma sessão é emitida."
+
+#: src/11-authentication-flows.md:168
+msgid "Other effects"
+msgstr "Outros efeitos"
+
+#: src/11-authentication-flows.md:170
+msgid "Covered users cannot disable TOTP (`MYC00044`, HTTP `403`)."
+msgstr "Usuários cobertos não podem desativar o TOTP (`MYC00044`, HTTP `403`)."
+
+#: src/11-authentication-flows.md:171
+msgid ""
+"Covered accounts cannot sign in through Telegram, which has no TOTP step "
+"(`MYC00044`, HTTP `403`). See [Alternative Identity Providers](./10-"
+"alternative-idps.md)."
+msgstr ""
+"Contas cobertas não podem entrar pelo Telegram, que não tem etapa de TOTP "
+"(`MYC00044`, HTTP `403`). Veja [Provedores de Identidade Alternativos](./10-"
+"alternative-idps.md)."
+
+#: src/11-authentication-flows.md:173
+msgid ""
+"External OIDC providers are not subject to the policy: MFA there belongs to "
+"the provider."
+msgstr ""
+"Provedores OIDC externos não estão sujeitos à política: lá, o MFA é "
+"responsabilidade do provedor."
+
+#: src/11-authentication-flows.md:175
+msgid "Recovery (lost authenticator)"
+msgstr "Recuperação (autenticador perdido)"
+
+#: src/11-authentication-flows.md:177
+msgid ""
+"**A staff member resets the user's TOTP.** The user's TOTP is disabled, the "
+"action is audited and the user is notified by email. A covered user goes "
+"through enrollment again at the next login."
+msgstr ""
+"**Um staff redefine o TOTP do usuário.** O TOTP do usuário é desativado, a "
+"ação é auditada e o usuário é avisado por e-mail. Um usuário coberto passa "
+"de novo pelo cadastro no próximo login."
+
+#: src/11-authentication-flows.md:181
+msgid ""
+"```http\n"
+"POST /_adm/staffs/users/reset-totp\n"
+"Authorization: Bearer <staff-jwt>\n"
+"Content-Type: application/json\n"
+"\n"
+"{ \"email\": \"user@example.com\" }\n"
+"```"
+msgstr ""
+
+#: src/11-authentication-flows.md:189
+msgid ""
+"Returns `204`. JSON-RPC: `staff.users.resetTotp` with `{ \"email\": "
+"\"user@example.com\" }`. Staff cannot reset their own TOTP this way "
+"(`MYC00018`); an unknown email returns `MYC00009`."
+msgstr ""
+"Retorna `204`. JSON-RPC: `staff.users.resetTotp` com `{ \"email\": "
+"\"user@example.com\" }`. Um staff não pode redefinir o próprio TOTP dessa "
+"forma (`MYC00018`); um e-mail desconhecido retorna `MYC00009`."
+
+#: src/11-authentication-flows.md:192
+msgid ""
+"**Single staff who lost the device.** With no other staff to reset it, "
+"disable the TOTP directly in the database. Use the email in lower case, as "
+"the gateway stores it:"
+msgstr ""
+"**Único staff que perdeu o dispositivo.** Sem outro staff para redefinir, "
+"desative o TOTP diretamente no banco de dados. Use o e-mail em minúsculas, "
+"como o gateway o armazena:"
+
+#: src/11-authentication-flows.md:195
+msgid "PostgreSQL:"
+msgstr "PostgreSQL:"
+
+#: src/11-authentication-flows.md:198 src/11-authentication-flows.md:206
+#: src/15-account-types.md:35
+msgid "\"user\""
+msgstr ""
+
+#: src/11-authentication-flows.md:199 src/11-authentication-flows.md:207
+msgid "'{\"totp\":\"disabled\"}'"
+msgstr ""
+
+#: src/11-authentication-flows.md:200 src/11-authentication-flows.md:208
+msgid "'staff@example.com'"
+msgstr ""
+
+#: src/11-authentication-flows.md:203
+msgid "SQLite (standalone mode):"
+msgstr "SQLite (modo standalone):"
+
+#: src/11-authentication-flows.md:211
+msgid ""
+"The statement updates every user row with that email (one per account). If "
+"the account is covered by `requiredFor`, the next hosted login goes through "
+"enrollment again. Restrict and audit database access: this procedure "
+"bypasses the gateway."
+msgstr ""
+"O comando atualiza todas as linhas de usuário com esse e-mail (uma por "
+"conta). Se a conta for coberta por `requiredFor`, o próximo login hospedado "
+"passa de novo pelo cadastro. Restrinja e audite o acesso ao banco: este "
+"procedimento contorna o gateway."
+
+#: src/11-authentication-flows.md:217
+msgid "Removed in 10.0.0"
+msgstr "Removido na 10.0.0"
+
+#: src/11-authentication-flows.md:219
+msgid "These flows no longer exist; clients must use the hosted login:"
+msgstr ""
+"Estes fluxos não existem mais; os clientes devem usar o login hospedado:"
+
+#: src/11-authentication-flows.md:221
+msgid ""
+"Password login (`POST /_adm/beginners/users/login`), password reset (`/start-"
+"password-reset`, `/reset-password`) and the RPC methods "
+"`beginners.users.checkEmailPasswordValidity`, "
+"`beginners.users.startPasswordRedefinition`, "
+"`beginners.users.checkTokenAndResetPassword`."
+msgstr ""
+"Login por senha (`POST /_adm/beginners/users/login`), redefinição de senha "
+"(`/start-password-reset`, `/reset-password`) e os métodos RPC "
+"`beginners.users.checkEmailPasswordValidity`, "
+"`beginners.users.startPasswordRedefinition`, "
+"`beginners.users.checkTokenAndResetPassword`."
+
+#: src/11-authentication-flows.md:225
+msgid ""
+"Magic link (`/_adm/beginners/users/magic-link/request`, `/display`, `/"
+"verify`)."
+msgstr ""
+"Magic link (`/_adm/beginners/users/magic-link/request`, `/display`, `/"
+"verify`)."
+
+#: src/11-authentication-flows.md:226
+msgid ""
+"Email-confirmation activation: REST `POST /_adm/beginners/users/validate-"
+"activation-token` and RPC `beginners.users.checkTokenAndActivateUser`. Users "
+"are created active by the hosted login or with an external identity provider."
+msgstr ""
+"Ativação por confirmação de e-mail: REST `POST /_adm/beginners/users/"
+"validate-activation-token` e RPC "
+"`beginners.users.checkTokenAndActivateUser`. Os usuários são criados ativos "
+"pelo login hospedado ou com um provedor de identidade externo."
+
+#: src/11-authentication-flows.md:229
+msgid ""
+"TOTP check of the old temporary password token: REST `/totp/check-token` and "
+"RPC `beginners.users.totpCheckToken`."
+msgstr ""
+"Verificação TOTP do antigo token temporário de senha: REST `/totp/check-"
+"token` e RPC `beginners.users.totpCheckToken`."
+
+#: src/11-authentication-flows.md:231
+msgid "The `email` parameter of the RPC `beginners.users.totp*` methods."
+msgstr "O parâmetro `email` dos métodos RPC `beginners.users.totp*`."
+
+#: src/11-authentication-flows.md:232
+msgid ""
+"The `password` field of `beginners.users.create`, which now requires a "
+"Bearer token from an external identity provider."
+msgstr ""
+"O campo `password` de `beginners.users.create`, que agora exige um token "
+"Bearer de um provedor de identidade externo."
+
+#: src/11-authentication-flows.md:234
+msgid ""
+"The CLI command `myc-cli accounts create-seed-account` (replaced by the "
+"[staff bootstrap](./15-account-types.md#first-staff-account))."
+msgstr ""
+"O comando de CLI `myc-cli accounts create-seed-account` (substituído pelo "
+"[bootstrap de staff](./15-account-types.md#first-staff-account))."
+
+#: src/11-authentication-flows.md:236
+msgid ""
+"The staff bootstrap no longer returns a session token (`200 {}`); sign in "
+"through the hosted login afterwards."
+msgstr ""
+"O bootstrap de staff não retorna mais um token de sessão (`200 {}`); depois "
+"dele, entre pelo login hospedado."
+
+#: src/11-authentication-flows.md:238
+msgid ""
+"Temporary JWTs and the `tmpExpiresIn` key of `[auth.internal.define]`. "
+"Config files that still set it keep loading: the key is ignored. Remove it "
+"from your config."
+msgstr ""
+"Os JWTs temporários e a chave `tmpExpiresIn` de `[auth.internal.define]`. "
+"Arquivos de configuração que ainda a definem continuam carregando: a chave é "
+"ignorada. Remova-a da sua configuração."
+
+#: src/11-authentication-flows.md:243
 msgid "Connection strings (service tokens)"
 msgstr "Strings de conexão (tokens de serviço)"
 
-#: src/11-authentication-flows.md:121
+#: src/11-authentication-flows.md:245
 msgid ""
 "A connection string is a long-lived API token tied to a specific account, "
 "tenant, and role. Use them for:"
@@ -3252,7 +3794,7 @@ msgstr ""
 "Uma connection string é um token de API de longa duração vinculado a uma "
 "conta, tenant e papel específicos. Use-as para:"
 
-#: src/11-authentication-flows.md:124
+#: src/11-authentication-flows.md:248
 msgid ""
 "**Machine-to-machine calls** — scripts, cron jobs, or services that don't "
 "have a user session."
@@ -3260,7 +3802,7 @@ msgstr ""
 "**Chamadas de máquina a máquina** — scripts, cron jobs ou serviços que não "
 "têm uma sessão de usuário."
 
-#: src/11-authentication-flows.md:125
+#: src/11-authentication-flows.md:249
 msgid ""
 "**Telegram Mini Apps** — the gateway issues a connection string when a user "
 "logs in via Telegram (see [Alternative Identity Providers](./10-alternative-"
@@ -3270,17 +3812,17 @@ msgstr ""
 "usuário faz login via Telegram (veja [Provedores de Identidade Alternativos]"
 "(./10-alternative-idps.md))."
 
-#: src/11-authentication-flows.md:127
+#: src/11-authentication-flows.md:251
 msgid "**Long-running sessions** — when the standard JWT expiry is too short."
 msgstr ""
 "**Sessões de longa duração** — quando o prazo padrão de expiração do JWT é "
 "muito curto."
 
-#: src/11-authentication-flows.md:129
+#: src/11-authentication-flows.md:253
 msgid "Creating a connection string"
 msgstr "Criando uma string de conexão"
 
-#: src/11-authentication-flows.md:131
+#: src/11-authentication-flows.md:255
 msgid ""
 "```http\n"
 "POST /_adm/beginners/tokens\n"
@@ -3296,31 +3838,31 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/11-authentication-flows.md:147 src/10-alternative-idps.md:283
+#: src/11-authentication-flows.md:271 src/10-alternative-idps.md:283
 msgid "\"connectionString\""
 msgstr ""
 
-#: src/11-authentication-flows.md:147
+#: src/11-authentication-flows.md:271
 msgid "\"acc=<uuid>;tid=<uuid>;r=manager;edt=2027-01-01T00:00:00Z;sig=<hmac>\""
 msgstr ""
 
-#: src/11-authentication-flows.md:148 src/10-alternative-idps.md:284
+#: src/11-authentication-flows.md:272 src/10-alternative-idps.md:284
 msgid "\"expiresAt\""
 msgstr ""
 
-#: src/11-authentication-flows.md:148
+#: src/11-authentication-flows.md:272
 msgid "\"2027-01-01T00:00:00Z\""
 msgstr ""
 
-#: src/11-authentication-flows.md:152
+#: src/11-authentication-flows.md:276
 msgid "Listing your connection strings"
 msgstr "Listando suas strings de conexão"
 
-#: src/11-authentication-flows.md:159
+#: src/11-authentication-flows.md:283
 msgid "Using a connection string"
 msgstr "Usando uma string de conexão"
 
-#: src/11-authentication-flows.md:161
+#: src/11-authentication-flows.md:285
 msgid ""
 "Instead of `Authorization: Bearer`, send the connection string in its own "
 "header:"
@@ -3328,7 +3870,7 @@ msgstr ""
 "Em vez de `Authorization: Bearer`, envie a connection string em seu próprio "
 "cabeçalho:"
 
-#: src/11-authentication-flows.md:167
+#: src/11-authentication-flows.md:291
 msgid ""
 "The gateway checks `x-mycelium-connection-string` first. If absent, it falls "
 "back to `Authorization: Bearer`. Do not mix them — a connection string sent "
@@ -3338,11 +3880,11 @@ msgstr ""
 "recorre a `Authorization: Bearer`. Não os misture — uma connection string "
 "enviada como `Authorization: Bearer` falhará na validação JWT."
 
-#: src/11-authentication-flows.md:173
+#: src/11-authentication-flows.md:297
 msgid "OAuth2 / external providers"
 msgstr "OAuth2 / provedores externos"
 
-#: src/11-authentication-flows.md:175
+#: src/11-authentication-flows.md:299
 msgid ""
 "If you configure external OAuth2 providers (Google, Microsoft, Auth0), users "
 "authenticate directly with the provider and present the provider's JWT to "
@@ -3354,7 +3896,7 @@ msgstr ""
 "provedor ao Mycelium. O Mycelium valida a assinatura do token usando o "
 "endpoint JWKS do provedor."
 
-#: src/11-authentication-flows.md:179
+#: src/11-authentication-flows.md:303
 msgid ""
 "See [Configuration → External Authentication](./04-configuration.md#external-"
 "oauth2-providers) for setup instructions."
@@ -3362,15 +3904,15 @@ msgstr ""
 "Veja [Configuração → Autenticação Externa](./04-configuration.md#external-"
 "oauth2-providers) para instruções de configuração."
 
-#: src/11-authentication-flows.md:184
+#: src/11-authentication-flows.md:308
 msgid "Fetching your own profile"
 msgstr "Buscando seu próprio perfil"
 
-#: src/11-authentication-flows.md:186
+#: src/11-authentication-flows.md:310
 msgid "Any authenticated user can fetch their full profile:"
 msgstr "Qualquer usuário autenticado pode buscar seu perfil completo:"
 
-#: src/11-authentication-flows.md:193
+#: src/11-authentication-flows.md:317
 msgid ""
 "This is the same profile that Mycelium injects as `x-mycelium-profile` into "
 "downstream requests. Useful for debugging or displaying account/tenant "
@@ -3441,7 +3983,7 @@ msgstr ""
 msgid "Delegated platform administrator"
 msgstr "Administrador de plataforma delegado"
 
-#: src/15-account-types.md:19 src/15-account-types.md:59
+#: src/15-account-types.md:19 src/15-account-types.md:60
 msgid "`Manager`"
 msgstr ""
 
@@ -3449,7 +3991,7 @@ msgstr ""
 msgid "Service, bot, or non-human entity within a tenant"
 msgstr "Serviço, bot ou entidade não humana dentro de um tenant"
 
-#: src/15-account-types.md:20 src/15-account-types.md:69
+#: src/15-account-types.md:20 src/15-account-types.md:70
 msgid "`Subscription`"
 msgstr ""
 
@@ -3458,7 +4000,7 @@ msgid "Service account with a built-in administrative role inside a tenant"
 msgstr ""
 "Conta de serviço com papel administrativo integrado dentro de um tenant"
 
-#: src/15-account-types.md:21 src/15-account-types.md:85
+#: src/15-account-types.md:21 src/15-account-types.md:86
 msgid "`RoleAssociated`"
 msgstr ""
 
@@ -3466,8 +4008,8 @@ msgstr ""
 msgid "Delegated tenant administrator"
 msgstr "Administrador de tenant delegado"
 
-#: src/15-account-types.md:22 src/15-account-types.md:107
-#: src/15-account-types.md:191
+#: src/15-account-types.md:22 src/15-account-types.md:108
+#: src/15-account-types.md:192
 msgid "`TenantManager`"
 msgstr ""
 
@@ -3475,7 +4017,7 @@ msgstr ""
 msgid "Internal system-level actor"
 msgstr "Ator interno de nível de sistema"
 
-#: src/15-account-types.md:23 src/15-account-types.md:117
+#: src/15-account-types.md:23 src/15-account-types.md:118
 msgid "`ActorAssociated`"
 msgstr ""
 
@@ -3492,25 +4034,21 @@ msgstr ""
 "a conta pode fazer e quais operações de gerenciamento se aplicam a ela."
 
 #: src/15-account-types.md:35 src/15-account-types.md:49
-#: src/15-account-types.md:62 src/15-account-types.md:72
-#: src/15-account-types.md:88 src/15-account-types.md:110
-#: src/15-account-types.md:120
+#: src/15-account-types.md:63 src/15-account-types.md:73
+#: src/15-account-types.md:89 src/15-account-types.md:111
+#: src/15-account-types.md:121
 msgid "\"accountType\""
-msgstr ""
-
-#: src/15-account-types.md:35
-msgid "\"user\""
 msgstr ""
 
 #: src/15-account-types.md:38
 msgid ""
 "A personal account belonging to a human user. The default type for end users "
-"who log in via email/password, magic link, OAuth, or any configured external "
-"IdP (e.g. Telegram)."
+"who log in via the hosted email-code login, OAuth, or any configured "
+"external IdP (e.g. Telegram)."
 msgstr ""
 "Uma conta pessoal pertencente a um usuário humano. O tipo padrão para "
-"usuários finais que fazem login via e-mail/senha, magic link, OAuth ou "
-"qualquer IdP externo configurado (ex.: Telegram)."
+"usuários finais que entram pelo login hospedado com código por e-mail, OAuth "
+"ou qualquer IdP externo configurado (ex.: Telegram)."
 
 #: src/15-account-types.md:41
 msgid "Has no administrative privileges by default."
@@ -3550,17 +4088,21 @@ msgstr ""
 
 #: src/15-account-types.md:56
 msgid ""
-"The first `Staff` account is created via the CLI (`myc-cli accounts create-"
-"seed-account`). See [CLI Reference](./18-cli.md)."
+"The first `Staff` account is claimed through the staff bootstrap page (see "
+"[First staff account](#first-staff-account)). Staff accounts can be required "
+"to use TOTP with `[auth.totp] requiredFor` (see [TOTP policy](./11-"
+"authentication-flows.md#totp-policy))."
 msgstr ""
-"A primeira conta `Staff` é criada via CLI (`myc-cli accounts create-seed-"
-"account`). Veja a [Referência da CLI](./18-cli.md)."
+"A primeira conta `Staff` é reivindicada pela página de bootstrap de staff "
+"(veja [Primeira conta staff](#first-staff-account)). Contas staff podem ser "
+"obrigadas a usar TOTP com `[auth.totp] requiredFor` (veja [Política de TOTP]"
+"(./11-authentication-flows.md#totp-policy))."
 
-#: src/15-account-types.md:62 src/19-sdk.md:74
+#: src/15-account-types.md:63 src/19-sdk.md:74
 msgid "\"manager\""
 msgstr "\"manager\""
 
-#: src/15-account-types.md:65
+#: src/15-account-types.md:66
 msgid ""
 "Similar to `Staff` but intended for delegated platform management. Managers "
 "can create system accounts and manage tenant membership at the platform "
@@ -3573,23 +4115,23 @@ msgstr ""
 "para equipes de operações que precisam de acesso amplo, mas não total de "
 "superadministrador."
 
-#: src/15-account-types.md:72
+#: src/15-account-types.md:73
 msgid "\"subscription\""
 msgstr ""
 
-#: src/15-account-types.md:72 src/15-account-types.md:90
-#: src/15-account-types.md:110 src/29-federated-grants.md:79
+#: src/15-account-types.md:73 src/15-account-types.md:91
+#: src/15-account-types.md:111 src/29-federated-grants.md:79
 #: src/29-federated-grants.md:81
 msgid "\"tenantId\""
 msgstr ""
 
-#: src/15-account-types.md:72 src/15-account-types.md:90
-#: src/15-account-types.md:92 src/15-account-types.md:93
-#: src/15-account-types.md:110
+#: src/15-account-types.md:73 src/15-account-types.md:91
+#: src/15-account-types.md:93 src/15-account-types.md:94
+#: src/15-account-types.md:111
 msgid "\"<uuid>\""
 msgstr ""
 
-#: src/15-account-types.md:75
+#: src/15-account-types.md:76
 msgid ""
 "A tenant-scoped account representing a service, bot, or non-human entity "
 "(e.g. an external application, an automated pipeline, an integration). "
@@ -3599,7 +4141,7 @@ msgstr ""
 "não humana (ex.: uma aplicação externa, um pipeline automatizado, uma "
 "integração). Criada por um `TenantManager` dentro de um tenant específico."
 
-#: src/15-account-types.md:79
+#: src/15-account-types.md:80
 msgid ""
 "`User` accounts join a tenant by being _guested_ into a `Subscription` "
 "account with a specific guest role and permission level (see below). The "
@@ -3610,7 +4152,7 @@ msgstr ""
 "(veja abaixo). A conta de assinatura é a âncora para todas as permissões com "
 "escopo por tenant."
 
-#: src/15-account-types.md:83
+#: src/15-account-types.md:84
 msgid ""
 "Managed by the `SubscriptionsManager` role (invite guests, update name and "
 "flags)."
@@ -3618,27 +4160,27 @@ msgstr ""
 "Gerenciada pelo papel `SubscriptionsManager` (convidar convidados, atualizar "
 "nome e flags)."
 
-#: src/15-account-types.md:89
+#: src/15-account-types.md:90
 msgid "\"roleAssociated\""
 msgstr ""
 
-#: src/15-account-types.md:91
+#: src/15-account-types.md:92
 msgid "\"roleName\""
 msgstr ""
 
-#: src/15-account-types.md:91
+#: src/15-account-types.md:92
 msgid "\"subscriptions-manager\""
 msgstr ""
 
-#: src/15-account-types.md:92
+#: src/15-account-types.md:93
 msgid "\"readRoleId\""
 msgstr ""
 
-#: src/15-account-types.md:93
+#: src/15-account-types.md:94
 msgid "\"writeRoleId\""
 msgstr ""
 
-#: src/15-account-types.md:98
+#: src/15-account-types.md:99
 msgid ""
 "A `Subscription`\\-like account that is pinned to a specific named guest "
 "role. Used to create service accounts that carry a built-in administrative "
@@ -3652,7 +4194,7 @@ msgstr ""
 "conta de **Gerente de Assinatura**, que é uma conta `RoleAssociated` "
 "vinculada ao papel de ator de sistema `SubscriptionsManager`."
 
-#: src/15-account-types.md:103
+#: src/15-account-types.md:104
 msgid ""
 "This account type is created automatically when calling the `tenant-manager/"
 "create-subscription-manager-account` endpoint. It is a system-managed type; "
@@ -3662,11 +4204,11 @@ msgstr ""
 "manager/create-subscription-manager-account`. É um tipo gerenciado pelo "
 "sistema; raramente você o cria manualmente."
 
-#: src/15-account-types.md:110
+#: src/15-account-types.md:111
 msgid "\"tenantManager\""
 msgstr ""
 
-#: src/15-account-types.md:113
+#: src/15-account-types.md:114
 msgid ""
 "A management account scoped to a specific tenant. Created by tenant owners "
 "(`TenantOwner` role) to delegate tenant-level administrative tasks. Tenant "
@@ -3679,19 +4221,19 @@ msgstr ""
 "contas de assinatura, gerenciar tags de tenant e convidar gerentes de "
 "assinatura dentro do seu tenant."
 
-#: src/15-account-types.md:120
+#: src/15-account-types.md:121
 msgid "\"actorAssociated\""
 msgstr ""
 
-#: src/15-account-types.md:120
+#: src/15-account-types.md:121
 msgid "\"actor\""
 msgstr ""
 
-#: src/15-account-types.md:120
+#: src/15-account-types.md:121
 msgid "\"<SystemActor>\""
 msgstr ""
 
-#: src/15-account-types.md:123
+#: src/15-account-types.md:124
 msgid ""
 "An internal account bound to a specific `SystemActor` role. Used by Mycelium "
 "itself to represent system-level actors that need a persistent identity "
@@ -3703,11 +4245,11 @@ msgstr ""
 "uma identidade persistente (ex.: para trilhas de auditoria). Você não cria "
 "essas contas manualmente — a plataforma as provisiona conforme necessário."
 
-#: src/15-account-types.md:129
+#: src/15-account-types.md:130
 msgid "Tenant membership (guest relationships)"
 msgstr "Participação em tenant (relacionamentos de convidado)"
 
-#: src/15-account-types.md:131
+#: src/15-account-types.md:132
 msgid ""
 "An account type alone does not grant access to a tenant's resources. Access "
 "is established through **guest relationships**:"
@@ -3715,11 +4257,11 @@ msgstr ""
 "Um tipo de conta por si só não concede acesso aos recursos de um tenant. O "
 "acesso é estabelecido por meio de **relacionamentos de convidado**:"
 
-#: src/15-account-types.md:141
+#: src/15-account-types.md:142
 msgid "How a user joins a tenant"
 msgstr "Como um usuário ingressa em um tenant"
 
-#: src/15-account-types.md:143
+#: src/15-account-types.md:144
 msgid ""
 "A `TenantManager` or `SubscriptionsManager` creates a `Subscription` account "
 "for the tenant."
@@ -3727,7 +4269,7 @@ msgstr ""
 "Um `TenantManager` ou `SubscriptionsManager` cria uma conta `Subscription` "
 "para o tenant."
 
-#: src/15-account-types.md:144
+#: src/15-account-types.md:145
 msgid ""
 "The subscription manager invites a user by email "
 "(`guest_user_to_subscription_account`)."
@@ -3735,11 +4277,11 @@ msgstr ""
 "O gerente de assinaturas convida um usuário por e-mail "
 "(`guest_user_to_subscription_account`)."
 
-#: src/15-account-types.md:145
+#: src/15-account-types.md:146
 msgid "The user receives an invitation email and accepts it."
 msgstr "O usuário recebe um e-mail de convite e o aceita."
 
-#: src/15-account-types.md:146
+#: src/15-account-types.md:147
 msgid ""
 "The user's `User` account is now a _guest_ of the subscription account, "
 "holding a `GuestRole` at a specific permission level (`Read` or `Write`)."
@@ -3748,7 +4290,7 @@ msgstr ""
 "detendo um `GuestRole` em um nível de permissão específico (`Read` ou "
 "`Write`)."
 
-#: src/15-account-types.md:148
+#: src/15-account-types.md:149
 msgid ""
 "When the user sends a request with `x-mycelium-tenant-id`, Mycelium resolves "
 "their profile to include the tenant-scoped permissions from all subscription "
@@ -3758,11 +4300,11 @@ msgstr ""
 "resolve seu perfil para incluir as permissões com escopo por tenant de todas "
 "as contas de assinatura nas quais ele é convidado."
 
-#: src/15-account-types.md:151
+#: src/15-account-types.md:152
 msgid "Guesting to child accounts"
 msgstr "Convidando para contas filhas"
 
-#: src/15-account-types.md:153
+#: src/15-account-types.md:154
 msgid ""
 "If a `Subscription` account has child accounts (set up via `RoleAssociated` "
 "accounts), an `AccountManager` can further delegate access: inviting a user "
@@ -3776,35 +4318,35 @@ msgstr ""
 "para que o usuário opere somente dentro do escopo mais restrito dessa conta "
 "filha, e não da conta de assinatura completa."
 
-#: src/15-account-types.md:158
+#: src/15-account-types.md:159
 msgid "Permission levels within guest roles"
 msgstr "Níveis de permissão nos papéis de convidado"
 
-#: src/15-account-types.md:160
+#: src/15-account-types.md:161
 msgid "Permission"
 msgstr "Permissão"
 
-#: src/15-account-types.md:160
+#: src/15-account-types.md:161
 msgid "What it allows"
 msgstr "O que permite"
 
-#: src/15-account-types.md:162
+#: src/15-account-types.md:163
 msgid "`Read`"
 msgstr ""
 
-#: src/15-account-types.md:162
+#: src/15-account-types.md:163
 msgid "Read-only access within the scope of the role"
 msgstr "Acesso somente leitura dentro do escopo do papel"
 
-#: src/15-account-types.md:163
+#: src/15-account-types.md:164
 msgid "`Write`"
 msgstr ""
 
-#: src/15-account-types.md:163
+#: src/15-account-types.md:164
 msgid "Read and write access within the scope of the role"
 msgstr "Acesso de leitura e escrita dentro do escopo do papel"
 
-#: src/15-account-types.md:165
+#: src/15-account-types.md:166
 msgid ""
 "Downstream routes declare their required permission level in the route "
 "config:"
@@ -3812,7 +4354,7 @@ msgstr ""
 "As rotas downstream declaram o nível de permissão exigido na configuração da "
 "rota:"
 
-#: src/15-account-types.md:167
+#: src/15-account-types.md:168
 msgid ""
 "```toml\n"
 "[group]\n"
@@ -3820,7 +4362,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/15-account-types.md:172
+#: src/15-account-types.md:173
 msgid ""
 "Users whose guest role carries only `Read` permission are rejected with "
 "`403` on write routes."
@@ -3828,11 +4370,11 @@ msgstr ""
 "Usuários cujo papel de convidado carrega apenas permissão `Read` são "
 "rejeitados com `403` nas rotas de escrita."
 
-#: src/15-account-types.md:176
+#: src/15-account-types.md:177
 msgid "Administrative roles (SystemActor)"
 msgstr "Papéis administrativos (SystemActor)"
 
-#: src/15-account-types.md:178
+#: src/15-account-types.md:179
 msgid ""
 "Every administrative route and JSON-RPC namespace is guarded by a role. In "
 "REST, the role appears as the path segment immediately after `/_adm/`."
@@ -3840,124 +4382,124 @@ msgstr ""
 "Cada rota administrativa e namespace JSON-RPC é protegido por um papel. No "
 "REST, o papel aparece como o segmento de caminho imediatamente após `/_adm/`."
 
-#: src/15-account-types.md:181
+#: src/15-account-types.md:182
 msgid "Role (`SystemActor`)"
 msgstr "Papel (`SystemActor`)"
 
-#: src/15-account-types.md:181
+#: src/15-account-types.md:182
 msgid "URL path"
 msgstr "Caminho URL"
 
-#: src/15-account-types.md:181
+#: src/15-account-types.md:182
 msgid "Typical scope"
 msgstr "Escopo típico"
 
-#: src/15-account-types.md:183
+#: src/15-account-types.md:184
 msgid "`Beginners`"
 msgstr ""
 
-#: src/15-account-types.md:183
+#: src/15-account-types.md:184
 msgid "`/_adm/beginners/`"
 msgstr ""
 
-#: src/15-account-types.md:183
+#: src/15-account-types.md:184
 msgid "Any authenticated user — own profile, tokens, invitations"
 msgstr "Qualquer usuário autenticado — perfil próprio, tokens, convites"
 
-#: src/15-account-types.md:184
+#: src/15-account-types.md:185
 msgid "`SubscriptionsManager`"
 msgstr ""
 
-#: src/15-account-types.md:184
+#: src/15-account-types.md:185
 msgid "`/_adm/subscriptions-manager/`"
 msgstr ""
 
-#: src/15-account-types.md:184
+#: src/15-account-types.md:185
 msgid "Invite guests, manage subscription accounts within a tenant"
 msgstr ""
 "Convidar convidados, gerenciar contas de assinatura dentro de um tenant"
 
-#: src/15-account-types.md:185
+#: src/15-account-types.md:186
 msgid "`UsersManager`"
 msgstr ""
 
-#: src/15-account-types.md:185
+#: src/15-account-types.md:186
 msgid "`/_adm/users-manager/`"
 msgstr ""
 
-#: src/15-account-types.md:185
+#: src/15-account-types.md:186
 msgid "Approve, activate, archive, suspend user accounts (platform)"
 msgstr "Aprovar, ativar, arquivar, suspender contas de usuário (plataforma)"
 
-#: src/15-account-types.md:186
+#: src/15-account-types.md:187
 msgid "`AccountManager`"
 msgstr ""
 
-#: src/15-account-types.md:186
+#: src/15-account-types.md:187
 msgid "`/_adm/account-manager/`"
 msgstr ""
 
-#: src/15-account-types.md:186
+#: src/15-account-types.md:187
 msgid "Invite guests to child accounts"
 msgstr "Convidar convidados para contas filhas"
 
-#: src/15-account-types.md:187
+#: src/15-account-types.md:188
 msgid "`GuestsManager`"
 msgstr ""
 
-#: src/15-account-types.md:187
+#: src/15-account-types.md:188
 msgid "`/_adm/guests-manager/`"
 msgstr ""
 
-#: src/15-account-types.md:187
+#: src/15-account-types.md:188
 msgid "Create, update, delete guest roles"
 msgstr "Criar, atualizar, excluir papéis de convidado"
 
-#: src/15-account-types.md:188
+#: src/15-account-types.md:189
 msgid "`GatewayManager`"
 msgstr ""
 
-#: src/15-account-types.md:188
+#: src/15-account-types.md:189
 msgid "`/_adm/gateway-manager/`"
 msgstr ""
 
-#: src/15-account-types.md:188
+#: src/15-account-types.md:189
 msgid "Read-only inspection of routes and services"
 msgstr "Inspeção somente leitura de rotas e serviços"
 
-#: src/15-account-types.md:189
+#: src/15-account-types.md:190
 msgid "`SystemManager`"
 msgstr ""
 
-#: src/15-account-types.md:189
+#: src/15-account-types.md:190
 msgid "`/_adm/system-manager/`"
 msgstr ""
 
-#: src/15-account-types.md:189
+#: src/15-account-types.md:190
 msgid "Error codes, outbound webhooks (platform-wide)"
 msgstr "Códigos de erro, webhooks de saída (em toda a plataforma)"
 
-#: src/15-account-types.md:190
+#: src/15-account-types.md:191
 msgid "`TenantOwner`"
 msgstr ""
 
-#: src/15-account-types.md:190
+#: src/15-account-types.md:191
 msgid "`/_adm/tenant-owner/`"
 msgstr ""
 
-#: src/15-account-types.md:190
+#: src/15-account-types.md:191
 msgid "Ownership-level operations on a specific tenant"
 msgstr "Operações de nível de proprietário em um tenant específico"
 
-#: src/15-account-types.md:191
+#: src/15-account-types.md:192
 msgid "`/_adm/tenant-manager/`"
 msgstr ""
 
-#: src/15-account-types.md:191
+#: src/15-account-types.md:192
 msgid "Delegated management within a specific tenant"
 msgstr "Gerenciamento delegado dentro de um tenant específico"
 
-#: src/15-account-types.md:193
+#: src/15-account-types.md:194
 msgid ""
 "`Staff` and `Manager` accounts additionally access the `managers.*` JSON-RPC "
 "namespace and REST paths under `/_adm/managers/`, which sit above the per-"
@@ -3967,7 +4509,7 @@ msgstr ""
 "e os caminhos REST em `/_adm/managers/`, que ficam acima da hierarquia de "
 "papéis por tenant."
 
-#: src/15-account-types.md:196
+#: src/15-account-types.md:197
 msgid ""
 "`Beginners` is not an administrative role — it is the namespace for self-"
 "service operations any authenticated user may perform."
@@ -3975,15 +4517,15 @@ msgstr ""
 "`Beginners` não é um papel administrativo — é o namespace para operações de "
 "autoatendimento que qualquer usuário autenticado pode realizar."
 
-#: src/15-account-types.md:201
+#: src/15-account-types.md:202
 msgid "Role hierarchy"
 msgstr "Hierarquia de papéis"
 
-#: src/15-account-types.md:236
+#: src/15-account-types.md:237
 msgid "How roles are enforced"
 msgstr "Como os papéis são aplicados"
 
-#: src/15-account-types.md:238
+#: src/15-account-types.md:239
 msgid ""
 "When a request arrives at an admin route (e.g. `POST /_adm/tenant-"
 "owner/...`), Mycelium:"
@@ -3991,11 +4533,11 @@ msgstr ""
 "Quando uma requisição chega a uma rota administrativa (ex.: `POST /_adm/"
 "tenant-owner/...`), o Mycelium:"
 
-#: src/15-account-types.md:240
+#: src/15-account-types.md:241
 msgid "Validates the token (JWT or connection string)."
 msgstr "Valida o token (JWT ou string de conexão)."
 
-#: src/15-account-types.md:241
+#: src/15-account-types.md:242
 msgid ""
 "Resolves the caller's profile, which includes their account type, tenant "
 "memberships, and guest roles."
@@ -4003,7 +4545,7 @@ msgstr ""
 "Resolve o perfil do chamador, que inclui o tipo de conta, associações de "
 "tenant e papéis de convidado."
 
-#: src/15-account-types.md:243
+#: src/15-account-types.md:244
 msgid ""
 "Checks whether the resolved profile satisfies the required `SystemActor` for "
 "that route."
@@ -4011,14 +4553,14 @@ msgstr ""
 "Verifica se o perfil resolvido satisfaz o `SystemActor` necessário para essa "
 "rota."
 
-#: src/15-account-types.md:244
+#: src/15-account-types.md:245
 msgid ""
 "For tenant-scoped operations, also checks the `x-mycelium-tenant-id` header."
 msgstr ""
 "Para operações com escopo por tenant, também verifica o cabeçalho `x-"
 "mycelium-tenant-id`."
 
-#: src/15-account-types.md:245
+#: src/15-account-types.md:246
 msgid ""
 "Returns `403` if the role or permission is missing; forwards to the use-case "
 "layer on match."
@@ -4026,23 +4568,61 @@ msgstr ""
 "Retorna `403` se o papel ou a permissão estiver ausente; encaminha para a "
 "camada de caso de uso em caso de correspondência."
 
-#: src/15-account-types.md:249
-msgid "Seed account"
-msgstr "Conta seed"
+#: src/15-account-types.md:250
+msgid "First staff account"
+msgstr "Primeira conta staff"
 
-#: src/15-account-types.md:251
+#: src/15-account-types.md:252
 msgid ""
-"The first `Staff` account in a fresh installation is created from the CLI "
-"before any user can log in:"
+"The first `Staff` account in a fresh installation is claimed once, through a "
+"page served by the gateway. It replaces the former CLI command `myc-cli "
+"accounts create-seed-account`, removed in 10.0.0."
 msgstr ""
-"A primeira conta `Staff` em uma instalação nova é criada pela CLI antes que "
-"qualquer usuário possa fazer login:"
+"A primeira conta `Staff` de uma instalação nova é reivindicada uma única "
+"vez, por uma página servida pelo gateway. Ela substitui o antigo comando de "
+"CLI `myc-cli accounts create-seed-account`, removido na 10.0.0."
+
+#: src/15-account-types.md:256
+msgid ""
+"Set `core.accountLifeCycle.staffBootstrapSecret` in the configuration. While "
+"it is set and the instance is unclaimed, nobody can sign in."
+msgstr ""
+"Defina `core.accountLifeCycle.staffBootstrapSecret` na configuração. "
+"Enquanto ele estiver definido e a instância não for reivindicada, ninguém "
+"consegue entrar."
+
+#: src/15-account-types.md:258
+msgid ""
+"Open `/_adm/instance/bootstrap`, enter the secret and the administrator's "
+"email, and request a code."
+msgstr ""
+"Abra `/_adm/instance/bootstrap`, informe o segredo e o e-mail do "
+"administrador e solicite um código."
 
 #: src/15-account-types.md:260
-msgid "See [CLI Reference](./18-cli.md) for the full command reference."
+msgid ""
+"Enter the 6-digit code sent to that email. The account is claimed as "
+"`Staff`. No session is issued (`200 {}`)."
 msgstr ""
-"Consulte [Referência da CLI](./18-cli.md) para a referência completa de "
-"comandos."
+"Digite o código de 6 dígitos enviado a esse e-mail. A conta é reivindicada "
+"como `Staff`. Nenhuma sessão é emitida (`200 {}`)."
+
+#: src/15-account-types.md:262
+msgid ""
+"Sign in through the hosted login. When `[auth.totp] requiredFor` covers "
+"staff, this first login asks the administrator to enroll an authenticator "
+"app."
+msgstr ""
+"Entre pelo login hospedado. Quando `[auth.totp] requiredFor` cobre staff, "
+"esse primeiro login pede que o administrador cadastre um aplicativo "
+"autenticador."
+
+#: src/15-account-types.md:265
+msgid ""
+"See [Authentication Flows](./11-authentication-flows.md) for the login flow."
+msgstr ""
+"Veja [Fluxos de Autenticação](./11-authentication-flows.md) para o fluxo de "
+"login."
 
 #: src/06-downstream-apis.md:3
 msgid ""
@@ -5099,10 +5679,6 @@ msgstr ""
 "`protected` e `protectedByRoles`, e rotas com identidade no corpo), o "
 "gateway adiciona:"
 
-#: src/27-downstream-profile-signature.md:28
-msgid "Value"
-msgstr "Valor"
-
 #: src/27-downstream-profile-signature.md:30
 msgid "Unchanged: Base64 of ZSTD-compressed JSON"
 msgstr "Inalterado: Base64 de JSON comprimido com ZSTD"
@@ -5193,8 +5769,8 @@ msgstr ""
 "cliente, inclusive assinaturas forjadas, são removidos na entrada; esses "
 "headers devolvidos por um downstream são removidos da resposta."
 
-#: src/27-downstream-profile-signature.md:64 src/10-alternative-idps.md:293
-#: src/10-alternative-idps.md:373
+#: src/27-downstream-profile-signature.md:64 src/10-alternative-idps.md:296
+#: src/10-alternative-idps.md:376
 msgid "Gateway configuration"
 msgstr "Configuração do gateway"
 
@@ -5407,9 +5983,9 @@ msgstr ""
 msgid "Variable"
 msgstr "Variável"
 
-#: src/27-downstream-profile-signature.md:140 src/28-identity-linking.md:91
+#: src/27-downstream-profile-signature.md:140 src/28-identity-linking.md:92
 #: src/29-federated-grants.md:42 src/29-federated-grants.md:246
-#: src/17-error-codes.md:41 src/14-json-rpc.md:372
+#: src/17-error-codes.md:41 src/17-error-codes.md:50 src/14-json-rpc.md:374
 #: src/22-hmac-key-rotation.md:122
 msgid "Meaning"
 msgstr "Significado"
@@ -6105,17 +6681,17 @@ msgstr ""
 #: src/27-downstream-profile-signature.md:336
 msgid ""
 "The public artifacts contain individual assertions and the actual exit "
-"status. Captured profiles, JWS values, magic links, credentials and raw "
+"status. Captured profiles, JWS values, login codes, credentials and raw "
 "service logs remain in a private temporary directory and are deleted at "
 "cleanup. A failed run stays failed even when earlier assertions passed. "
 "These results do not imply that the remote GitHub workflow has run."
 msgstr ""
-"Os artefatos públicos contêm verificações individuais e código de saída "
-"real. Profiles capturados, JWS, magic links, credenciais e logs brutos dos "
-"serviços permanecem em diretório temporário privado e são apagados na "
-"limpeza. Uma execução que falha continua registrada como falha, mesmo que "
-"verificações anteriores tenham passado. Esses resultados não significam que "
-"o workflow remoto do GitHub foi executado."
+"Os artefatos públicos contêm asserções individuais e o status de saída real. "
+"Perfis capturados, valores JWS, códigos de login, credenciais e logs brutos "
+"dos serviços permanecem em um diretório temporário privado e são apagados na "
+"limpeza. Uma execução que falhou continua falha mesmo que asserções "
+"anteriores tenham passado. Estes resultados não implicam que o workflow "
+"remoto do GitHub tenha rodado."
 
 #: src/27-downstream-profile-signature.md:342
 msgid ""
@@ -6234,13 +6810,13 @@ msgstr ""
 #: src/29-federated-grants.md:237 src/14-json-rpc.md:64 src/14-json-rpc.md:80
 #: src/14-json-rpc.md:92 src/14-json-rpc.md:106 src/14-json-rpc.md:115
 #: src/14-json-rpc.md:121 src/14-json-rpc.md:127 src/14-json-rpc.md:133
-#: src/14-json-rpc.md:144 src/14-json-rpc.md:152 src/14-json-rpc.md:170
-#: src/14-json-rpc.md:188 src/14-json-rpc.md:198 src/14-json-rpc.md:213
-#: src/14-json-rpc.md:224 src/14-json-rpc.md:234 src/14-json-rpc.md:241
-#: src/14-json-rpc.md:255 src/14-json-rpc.md:262 src/14-json-rpc.md:269
-#: src/14-json-rpc.md:277 src/14-json-rpc.md:289 src/14-json-rpc.md:296
-#: src/14-json-rpc.md:303 src/14-json-rpc.md:310 src/14-json-rpc.md:323
-#: src/14-json-rpc.md:338 src/14-json-rpc.md:348 src/19-sdk.md:89
+#: src/14-json-rpc.md:144 src/14-json-rpc.md:152 src/14-json-rpc.md:171
+#: src/14-json-rpc.md:189 src/14-json-rpc.md:199 src/14-json-rpc.md:214
+#: src/14-json-rpc.md:225 src/14-json-rpc.md:235 src/14-json-rpc.md:242
+#: src/14-json-rpc.md:256 src/14-json-rpc.md:263 src/14-json-rpc.md:270
+#: src/14-json-rpc.md:278 src/14-json-rpc.md:290 src/14-json-rpc.md:297
+#: src/14-json-rpc.md:304 src/14-json-rpc.md:311 src/14-json-rpc.md:324
+#: src/14-json-rpc.md:339 src/14-json-rpc.md:349 src/19-sdk.md:89
 msgid "Method"
 msgstr "Método"
 
@@ -6280,67 +6856,68 @@ msgstr ""
 
 #: src/28-identity-linking.md:76
 msgid ""
-"**TOTP is not asked during linking.** The issuer signs the user in with the "
-"emailed-code hosted login, which has no TOTP step yet. A user who protects "
-"password logins with TOTP gets a weaker check when linking."
+"**TOTP during linking.** The issuer signs the user in with its hosted login, "
+"so the issuer's TOTP stage applies: users with TOTP enabled, and accounts "
+"covered by the issuer's `[auth.totp] requiredFor`, enter their TOTP code (or "
+"enroll) before the link is approved."
 msgstr ""
 
-#: src/28-identity-linking.md:79
+#: src/28-identity-linking.md:80
 msgid ""
 "**External identity providers.** A user who only signs in to the issuer "
 "through an external IdP cannot link from the issuer's pages, since they only "
 "offer the hosted login."
 msgstr ""
 
-#: src/28-identity-linking.md:82
+#: src/28-identity-linking.md:83
 msgid ""
 "While federation is on, the issuer's hosted login endpoints accept the "
 "internal client `mycelium-federation-link`, even if `auth.hostedLogin` is "
 "not configured. Its only redirect URI is the issuer's own callback."
 msgstr ""
 
-#: src/28-identity-linking.md:85
+#: src/28-identity-linking.md:86
 msgid ""
 "Signing in on the issuer with an email that has no account there creates "
 "one, as the hosted login always does. A link to such an account carries no "
 "grants."
 msgstr ""
 
-#: src/28-identity-linking.md:89 src/29-federated-grants.md:244
+#: src/28-identity-linking.md:90 src/29-federated-grants.md:244
 msgid "Settings"
 msgstr ""
 
-#: src/28-identity-linking.md:91 src/29-federated-grants.md:246
+#: src/28-identity-linking.md:92 src/29-federated-grants.md:246
 msgid "Setting"
 msgstr ""
 
-#: src/28-identity-linking.md:91 src/29-federated-grants.md:246
+#: src/28-identity-linking.md:92 src/29-federated-grants.md:246
 msgid "Where"
 msgstr ""
 
-#: src/28-identity-linking.md:93
+#: src/28-identity-linking.md:94
 msgid "`linkRequestTtlSecs`"
 msgstr ""
 
-#: src/28-identity-linking.md:93 src/29-federated-grants.md:248
+#: src/28-identity-linking.md:94 src/29-federated-grants.md:248
 #: src/29-federated-grants.md:249 src/29-federated-grants.md:250
 #: src/29-federated-grants.md:251
 msgid "`[core.federation]`"
 msgstr ""
 
-#: src/28-identity-linking.md:93
+#: src/28-identity-linking.md:94
 msgid "Lifetime of an initiation URL, and of the issuer's pending consent"
 msgstr ""
 
-#: src/28-identity-linking.md:94
+#: src/28-identity-linking.md:95
 msgid "`allowDifferentEmails`"
 msgstr ""
 
-#: src/28-identity-linking.md:94 src/29-federated-grants.md:252
+#: src/28-identity-linking.md:95 src/29-federated-grants.md:252
 msgid "Peer policy"
 msgstr ""
 
-#: src/28-identity-linking.md:94
+#: src/28-identity-linking.md:95
 msgid "Allows linking accounts whose emails differ (default: no)"
 msgstr ""
 
@@ -6994,13 +7571,14 @@ msgstr ""
 
 #: src/10-alternative-idps.md:3
 msgid ""
-"By default, Mycelium authenticates users through email + magic link. "
-"Alternative IdPs let users prove who they are using an account they already "
-"have on another platform — for example, Telegram."
+"By default, Mycelium authenticates users through its hosted email-code "
+"login. Alternative IdPs let users prove who they are using an account they "
+"already have on another platform — for example, Telegram."
 msgstr ""
-"Por padrão, o Mycelium autentica usuários via e-mail + magic link. Os IdPs "
-"alternativos permitem que os usuários provem quem são usando uma conta que "
-"já possuem em outra plataforma — por exemplo, o Telegram."
+"Por padrão, o Mycelium autentica os usuários pelo seu login hospedado com "
+"código por e-mail. IdPs alternativos permitem que os usuários provem quem "
+"são usando uma conta que já têm em outra plataforma — por exemplo, o "
+"Telegram."
 
 #: src/10-alternative-idps.md:6
 msgid ""
@@ -7033,15 +7611,15 @@ msgstr "JWT — `Authorization: Bearer <jwt>`"
 
 #: src/10-alternative-idps.md:19
 msgid ""
-"Issued by email+password login and magic-link verification. A standard JSON "
-"Web Token. Clients send it as `Authorization: Bearer <jwt>`. The gateway "
-"verifies the JWT signature to extract the caller's email, then resolves the "
-"full profile."
+"Issued by the hosted login (`POST /_adm/hosted-login/token`). A standard "
+"JSON Web Token. Clients send it as `Authorization: Bearer <jwt>`. The "
+"gateway verifies the JWT signature to extract the caller's email, then "
+"resolves the full profile."
 msgstr ""
-"Emitido pelo login por e-mail+senha e verificação de magic link. Um JSON Web "
+"Emitido pelo login hospedado (`POST /_adm/hosted-login/token`). Um JSON Web "
 "Token padrão. Os clientes o enviam como `Authorization: Bearer <jwt>`. O "
-"gateway verifica a assinatura JWT para extrair o e-mail do chamador e então "
-"resolve o perfil completo."
+"gateway verifica a assinatura do JWT para extrair o e-mail de quem chama e "
+"então resolve o perfil completo."
 
 #: src/10-alternative-idps.md:23
 msgid "Connection string — `x-mycelium-connection-string: <string>`"
@@ -7292,11 +7870,11 @@ msgstr "Passo 1 — Armazene as credenciais do bot no Mycelium"
 
 #: src/10-alternative-idps.md:118
 msgid ""
-"Carlos calls this endpoint using his JWT (issued when he logged in via magic-"
-"link):"
+"Carlos calls this endpoint using his JWT (issued when he signed in through "
+"the hosted login):"
 msgstr ""
-"Carlos chama este endpoint usando seu JWT (emitido quando ele fez login via "
-"magic link):"
+"Carlos chama este endpoint usando seu JWT (emitido quando ele entrou pelo "
+"login hospedado):"
 
 #: src/10-alternative-idps.md:120
 msgid ""
@@ -7417,11 +7995,9 @@ msgstr ""
 "afirma ser, pois está assinado com o token do bot."
 
 #: src/10-alternative-idps.md:174
-msgid ""
-"The Mini App sends (using Maria's JWT from her original magic-link login):"
+msgid "The Mini App sends (using Maria's JWT from her original hosted login):"
 msgstr ""
-"O Mini App envia (usando o JWT de Maria do seu login original via magic "
-"link):"
+"O Mini App envia (usando o JWT da Maria, do login hospedado original dela):"
 
 #: src/10-alternative-idps.md:176
 msgid ""
@@ -7495,16 +8071,16 @@ msgid ""
 "employees can check their remaining vacation days, submit expense reports, "
 "and view assigned tasks. The backend API that serves this data is protected "
 "by Mycelium: it only responds to authenticated users and injects their "
-"profile into every request. The Mini App cannot ask Maria to type her email "
-"and password — she's already inside Telegram. Telegram is the identity."
+"profile into every request. The Mini App cannot send Maria through the email-"
+"code login — she's already inside Telegram. Telegram is the identity."
 msgstr ""
-"**O problema:** A Acme construiu um aplicativo web dentro do Telegram "
-"(`@AcmeHRBot`) onde os funcionários podem verificar seus dias de férias "
-"restantes, enviar relatórios de despesas e visualizar tarefas atribuídas. A "
-"API backend que serve esses dados é protegida pelo Mycelium: ela só responde "
-"a usuários autenticados e injeta o perfil deles em cada requisição. O Mini "
-"App não pode pedir a Maria que digite seu e-mail e senha — ela já está "
-"dentro do Telegram. O Telegram é a identidade."
+"**O problema:** a Acme criou um aplicativo web dentro do Telegram "
+"(`@AcmeHRBot`) onde os funcionários consultam os dias de férias restantes, "
+"enviam relatórios de despesas e veem as tarefas atribuídas. A API de backend "
+"que serve esses dados é protegida pelo Mycelium: ela só responde a usuários "
+"autenticados e injeta o perfil deles em cada requisição. O Mini App não pode "
+"levar a Maria pelo login com código por e-mail — ela já está dentro do "
+"Telegram. O Telegram é a identidade."
 
 #: src/10-alternative-idps.md:216
 msgid ""
@@ -7520,7 +8096,7 @@ msgstr ""
 "backend vê uma requisição autenticada normal e nunca sabe que o usuário fez "
 "login via Telegram."
 
-#: src/10-alternative-idps.md:221 src/10-alternative-idps.md:330
+#: src/10-alternative-idps.md:221 src/10-alternative-idps.md:333
 msgid "Full journey"
 msgstr "Jornada completa"
 
@@ -7615,17 +8191,27 @@ msgstr "Retorna `401` se `initData` for inválido ou expirado."
 
 #: src/10-alternative-idps.md:290
 msgid ""
+"Returns `403` (`MYC00044`) if the linked account type is covered by "
+"`[auth.totp] requiredFor`. Telegram login has no TOTP step, so covered "
+"accounts (staff, managers) must use the hosted login."
+msgstr ""
+"Retorna `403` (`MYC00044`) se o tipo da conta vinculada for coberto por "
+"`[auth.totp] requiredFor`. O login pelo Telegram não tem etapa de TOTP, "
+"então contas cobertas (staff, managers) devem usar o login hospedado."
+
+#: src/10-alternative-idps.md:293
+msgid ""
 "Returns `404` if Telegram user ID is not linked to any account in this "
 "tenant."
 msgstr ""
 "Retorna `404` se o ID do usuário do Telegram não está vinculado a nenhuma "
 "conta neste tenant."
 
-#: src/10-alternative-idps.md:291
+#: src/10-alternative-idps.md:294
 msgid "Returns `422` if the tenant has not completed admin Step 1."
 msgstr "Retorna `422` se o tenant não concluiu o Passo 1 de administrador."
 
-#: src/10-alternative-idps.md:295
+#: src/10-alternative-idps.md:298
 msgid ""
 "No special gateway config is needed for this use case. The HR API uses the "
 "same groups as any other service:"
@@ -7633,7 +8219,7 @@ msgstr ""
 "Nenhuma configuração especial de gateway é necessária para este caso de uso. "
 "A API de RH usa os mesmos grupos que qualquer outro serviço:"
 
-#: src/10-alternative-idps.md:298
+#: src/10-alternative-idps.md:301
 msgid ""
 "```toml\n"
 "[[hr-api]]\n"
@@ -7647,11 +8233,11 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/10-alternative-idps.md:311
+#: src/10-alternative-idps.md:314
 msgid "Use Case B — Customer Support Bot with Authenticated Messages"
 msgstr "Caso de Uso B — Bot de Suporte ao Cliente com Mensagens Autenticadas"
 
-#: src/10-alternative-idps.md:313
+#: src/10-alternative-idps.md:316
 msgid ""
 "**The problem:** Acme runs a customer support bot (`@AcmeSupportBot`). When "
 "a customer writes \"my order hasn't arrived\", the support handler needs to "
@@ -7665,7 +8251,7 @@ msgstr ""
 "abertos. Sem identidade, o bot só pode responder genericamente. Com "
 "identidade, ele pode personalizar a resposta."
 
-#: src/10-alternative-idps.md:318
+#: src/10-alternative-idps.md:321
 msgid ""
 "The support handler is a downstream service behind Mycelium. It cannot issue "
 "JWTs or do its own authentication — it just wants to receive the message "
@@ -7677,7 +8263,7 @@ msgstr ""
 "mensagem _e_ saber quem a enviou. O Mycelium gerencia a resolução de "
 "identidade de forma transparente."
 
-#: src/10-alternative-idps.md:322
+#: src/10-alternative-idps.md:325
 msgid ""
 "**The solution:** Configure a gateway route with `identitySource = "
 "\"telegram\"`. When Telegram sends an update, Mycelium extracts the sender's "
@@ -7690,7 +8276,7 @@ msgstr ""
 "remetente do corpo da mensagem, encontra a conta do Mycelium vinculada e "
 "injeta o perfil antes de encaminhar a atualização para o handler de suporte."
 
-#: src/10-alternative-idps.md:327
+#: src/10-alternative-idps.md:330
 msgid ""
 "The support handler never sees unauthenticated messages on this route. If "
 "the sender hasn't linked their Telegram account, Mycelium returns `401` and "
@@ -7700,7 +8286,7 @@ msgstr ""
 "remetente não vinculou sua conta do Telegram, o Mycelium retorna `401` e a "
 "mensagem não é encaminhada."
 
-#: src/10-alternative-idps.md:332
+#: src/10-alternative-idps.md:335
 msgid ""
 "```\n"
 "Customer (Maria) sends \"my order hasn't arrived\" to @AcmeSupportBot\n"
@@ -7749,7 +8335,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/10-alternative-idps.md:375
+#: src/10-alternative-idps.md:378
 msgid ""
 "```toml\n"
 "[[acme-support-bot]]\n"
@@ -7767,11 +8353,11 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/10-alternative-idps.md:388
+#: src/10-alternative-idps.md:391
 msgid "Two fields are required:"
 msgstr "Dois campos são obrigatórios:"
 
-#: src/10-alternative-idps.md:390
+#: src/10-alternative-idps.md:393
 msgid ""
 "**`allowedSources`** — before even parsing the body, Mycelium checks the "
 "`Host` header of the incoming request. Only requests whose `Host` matches "
@@ -7784,7 +8370,7 @@ msgstr ""
 "corresponde a esta lista são processadas. Isso impede que um atacante envie "
 "atualizações falsas."
 
-#: src/10-alternative-idps.md:395
+#: src/10-alternative-idps.md:398
 msgid ""
 "**`identitySource = \"telegram\"`** — tells Mycelium to extract the sender's "
 "identity from the body (via `message.from.id` or the equivalent field in "
@@ -7796,7 +8382,7 @@ msgstr ""
 "em vez de procurar um cabeçalho`Authorization`ou`x-mycelium-connection-"
 "string\\`."
 
-#: src/10-alternative-idps.md:399
+#: src/10-alternative-idps.md:402
 msgid ""
 "If `allowedSources` is missing and `identitySource` is set, the gateway "
 "rejects the request."
@@ -7804,11 +8390,11 @@ msgstr ""
 "Se `allowedSources` estiver ausente e `identitySource` estiver definido, o "
 "gateway rejeita a requisição."
 
-#: src/10-alternative-idps.md:401
+#: src/10-alternative-idps.md:404
 msgid "Important constraints"
 msgstr "Restrições importantes"
 
-#: src/10-alternative-idps.md:403
+#: src/10-alternative-idps.md:406
 msgid ""
 "**The user must have previously linked their Telegram account.** Messages "
 "from users who haven't linked return `401`. Consider having the bot reply "
@@ -7819,7 +8405,7 @@ msgstr ""
 "bot responder com um link para o Mini App onde o usuário pode concluir a "
 "etapa de vinculação."
 
-#: src/10-alternative-idps.md:406
+#: src/10-alternative-idps.md:409
 msgid ""
 "The `group` field still applies. Use `protected` if all you need is the "
 "user's profile. Use `protectedByRoles` if you want to further restrict which "
@@ -7829,7 +8415,7 @@ msgstr ""
 "do perfil do usuário. Use `protectedByRoles` se você quiser restringir ainda "
 "mais quais usuários podem interagir com o bot."
 
-#: src/10-alternative-idps.md:408
+#: src/10-alternative-idps.md:411
 msgid ""
 "Your support handler receives the **full Telegram Update JSON** unchanged in "
 "the request body. The profile is injected as a header, not embedded in the "
@@ -7839,11 +8425,11 @@ msgstr ""
 "inalterado no corpo da requisição. O perfil é injetado como cabeçalho, não "
 "embutido no corpo."
 
-#: src/10-alternative-idps.md:413
+#: src/10-alternative-idps.md:416
 msgid "What works without tenant config"
 msgstr "O que funciona sem configuração de tenant"
 
-#: src/10-alternative-idps.md:415
+#: src/10-alternative-idps.md:418
 msgid ""
 "**The problem:** Acme has two tenants — `acme-hr` and `acme-operations`. The "
 "HR tenant has Telegram configured; the operations tenant does not. Maria "
@@ -7855,60 +8441,60 @@ msgstr ""
 "pertence a ambos os tenants e já vinculou seu Telegram pelo Mini App do "
 "tenant de RH."
 
-#: src/10-alternative-idps.md:419
+#: src/10-alternative-idps.md:422
 msgid "What can Maria do in the operations tenant?"
 msgstr "O que Maria pode fazer no tenant de operações?"
 
-#: src/10-alternative-idps.md:421
+#: src/10-alternative-idps.md:424
 msgid "Operation"
 msgstr "Operação"
 
-#: src/10-alternative-idps.md:421
+#: src/10-alternative-idps.md:424
 msgid "Requires tenant config?"
 msgstr "Requer configuração de tenant?"
 
-#: src/10-alternative-idps.md:421
+#: src/10-alternative-idps.md:424
 msgid "Maria in acme-operations"
 msgstr "Maria em acme-operations"
 
-#: src/10-alternative-idps.md:423
+#: src/10-alternative-idps.md:426
 msgid "Link Telegram identity"
 msgstr "Vincular identidade do Telegram"
 
-#: src/10-alternative-idps.md:423
+#: src/10-alternative-idps.md:426
 msgid "**Yes** — verifies `initData` HMAC against the tenant's bot token"
 msgstr ""
 "**Sim** — verifica o HMAC do `initData` contra o token do bot do tenant"
 
-#: src/10-alternative-idps.md:423
+#: src/10-alternative-idps.md:426
 msgid "Cannot link via this tenant"
 msgstr "Não pode vincular via este tenant"
 
-#: src/10-alternative-idps.md:424
+#: src/10-alternative-idps.md:427
 msgid "Login via Telegram"
 msgstr "Login via Telegram"
 
-#: src/10-alternative-idps.md:424
+#: src/10-alternative-idps.md:427
 msgid "**Yes** — same HMAC verification"
 msgstr "**Sim** — mesma verificação de HMAC"
 
-#: src/10-alternative-idps.md:424
+#: src/10-alternative-idps.md:427
 msgid "Cannot log in via Telegram to this tenant"
 msgstr "Não pode fazer login via Telegram neste tenant"
 
-#: src/10-alternative-idps.md:425
+#: src/10-alternative-idps.md:428
 msgid "Appear in webhook route identity resolution"
 msgstr "Aparecer na resolução de identidade de rota de webhook"
 
-#: src/10-alternative-idps.md:425
+#: src/10-alternative-idps.md:428
 msgid "**No** — global lookup by Telegram user ID"
 msgstr "**Não** — busca global por ID de usuário do Telegram"
 
-#: src/10-alternative-idps.md:425
+#: src/10-alternative-idps.md:428
 msgid "Works — her link from acme-hr is found globally"
 msgstr "Funciona — seu vínculo do acme-hr é encontrado globalmente"
 
-#: src/10-alternative-idps.md:427
+#: src/10-alternative-idps.md:430
 msgid ""
 "The key insight: **the link is stored on Maria's personal account, not on "
 "the tenant**. When Mycelium receives a webhook update from operations' bot "
@@ -7922,7 +8508,7 @@ msgstr ""
 "encontra a conta pessoal de Maria — e injeta seu perfil. O tenant de "
 "operações nunca precisou saber sobre o Telegram."
 
-#: src/10-alternative-idps.md:432
+#: src/10-alternative-idps.md:435
 msgid ""
 "```\n"
 "acme-hr  (Telegram configured)          acme-operations  (no Telegram "
@@ -7947,7 +8533,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/10-alternative-idps.md:446
+#: src/10-alternative-idps.md:449
 msgid ""
 "**In practice:** If you are building a webhook-only integration (Use Case B) "
 "for a tenant, you do not need to configure Telegram for that tenant — as "
@@ -7961,123 +8547,123 @@ msgstr ""
 "Se você precisa de login (Caso de Uso A) para esse tenant, o tenant deve ter "
 "seu próprio bot e deve concluir a etapa de provisionamento administrativo."
 
-#: src/10-alternative-idps.md:453
+#: src/10-alternative-idps.md:456
 msgid "Comparison: Use Case A vs. Use Case B"
 msgstr "Comparação: Caso de Uso A vs. Caso de Uso B"
 
-#: src/10-alternative-idps.md:455
+#: src/10-alternative-idps.md:458
 msgid "Use Case A — Login + API calls"
 msgstr "Caso de Uso A — Login + chamadas de API"
 
-#: src/10-alternative-idps.md:455
+#: src/10-alternative-idps.md:458
 msgid "Use Case B — Webhook identity resolution"
 msgstr "Caso de Uso B — Resolução de identidade por webhook"
 
-#: src/10-alternative-idps.md:457
+#: src/10-alternative-idps.md:460
 msgid "**Example**"
 msgstr "**Exemplo**"
 
-#: src/10-alternative-idps.md:457
+#: src/10-alternative-idps.md:460
 msgid "Mini App calling an HR API"
 msgstr "Mini App chamando uma API de RH"
 
-#: src/10-alternative-idps.md:457
+#: src/10-alternative-idps.md:460
 msgid "Support bot knowing who sent a message"
 msgstr "Bot de suporte identificando quem enviou a mensagem"
 
-#: src/10-alternative-idps.md:458
+#: src/10-alternative-idps.md:461
 msgid "**Who calls Mycelium**"
 msgstr "**Quem chama o Mycelium**"
 
-#: src/10-alternative-idps.md:458
+#: src/10-alternative-idps.md:461
 msgid "Your Mini App / AI agent"
 msgstr "Seu Mini App / agente de IA"
 
-#: src/10-alternative-idps.md:458
+#: src/10-alternative-idps.md:461
 msgid "Telegram's servers"
 msgstr "Os servidores do Telegram"
 
-#: src/10-alternative-idps.md:459
+#: src/10-alternative-idps.md:462
 msgid "**Authentication mechanism**"
 msgstr "**Mecanismo de autenticação**"
 
-#: src/10-alternative-idps.md:459
+#: src/10-alternative-idps.md:462
 msgid "`initData` → connection string (JWT)"
 msgstr "`initData` → string de conexão (JWT)"
 
-#: src/10-alternative-idps.md:459
+#: src/10-alternative-idps.md:462
 msgid "Webhook secret + sender ID from body"
 msgstr "Segredo de webhook + ID do remetente do corpo"
 
-#: src/10-alternative-idps.md:460
+#: src/10-alternative-idps.md:463
 msgid "**Tenant Telegram config required**"
 msgstr "**Configuração do Telegram no tenant necessária**"
 
-#: src/10-alternative-idps.md:460
+#: src/10-alternative-idps.md:463
 msgid "Yes — every tenant used for login"
 msgstr "Sim — todo tenant usado para login"
 
-#: src/10-alternative-idps.md:460
+#: src/10-alternative-idps.md:463
 msgid "No — global identity lookup"
 msgstr "Não — busca global de identidade"
 
-#: src/10-alternative-idps.md:461
+#: src/10-alternative-idps.md:464
 msgid "**Gateway route config**"
 msgstr "**Configuração de rota do gateway**"
 
-#: src/10-alternative-idps.md:461
+#: src/10-alternative-idps.md:464
 msgid "Standard `authenticated`/`protected`"
 msgstr "`authenticated`/`protected` padrão"
 
-#: src/10-alternative-idps.md:461
+#: src/10-alternative-idps.md:464
 msgid "`allowedSources` + `identitySource = \"telegram\"`"
 msgstr ""
 
-#: src/10-alternative-idps.md:462
+#: src/10-alternative-idps.md:465
 msgid "**Webhook registration with Telegram**"
 msgstr "**Registro de webhook no Telegram**"
 
-#: src/10-alternative-idps.md:462
+#: src/10-alternative-idps.md:465
 msgid "Not required"
 msgstr "Não obrigatório"
 
-#: src/10-alternative-idps.md:462
+#: src/10-alternative-idps.md:465
 msgid "Required (`setWebhook`)"
 msgstr "Obrigatório (`setWebhook`)"
 
-#: src/10-alternative-idps.md:463
+#: src/10-alternative-idps.md:466
 msgid "**User must have linked identity**"
 msgstr "**O usuário deve ter identidade vinculada**"
 
-#: src/10-alternative-idps.md:463
+#: src/10-alternative-idps.md:466
 msgid "Yes — via any configured tenant"
 msgstr "Sim — via qualquer tenant configurado"
 
-#: src/10-alternative-idps.md:464
+#: src/10-alternative-idps.md:467
 msgid "**Connection string issued**"
 msgstr "**Connection string emitida**"
 
-#: src/10-alternative-idps.md:464
+#: src/10-alternative-idps.md:467
 msgid "Yes — reused for the session"
 msgstr "Sim — reutilizado na sessão"
 
-#: src/10-alternative-idps.md:464
+#: src/10-alternative-idps.md:467
 msgid "No — identity re-resolved per request"
 msgstr "Não — identidade resolvida novamente a cada requisição"
 
-#: src/10-alternative-idps.md:465
+#: src/10-alternative-idps.md:468
 msgid "**What the downstream receives**"
 msgstr "**O que o serviço downstream recebe**"
 
-#: src/10-alternative-idps.md:465
+#: src/10-alternative-idps.md:468
 msgid "`x-mycelium-profile` on any route"
 msgstr "`x-mycelium-profile` em qualquer rota"
 
-#: src/10-alternative-idps.md:465
+#: src/10-alternative-idps.md:468
 msgid "Full Telegram Update body + `x-mycelium-profile`"
 msgstr "Corpo completo do Telegram Update + `x-mycelium-profile`"
 
-#: src/10-alternative-idps.md:471
+#: src/10-alternative-idps.md:474
 msgid ""
 "**`422 telegram_not_configured_for_tenant`** : The tenant has not completed "
 "admin Step 1 (`POST /tenant-owner/telegram/config`). This error appears on "
@@ -8090,7 +8676,7 @@ msgstr ""
 "(a resolução de identidade lá é global e não precisa de configuração de "
 "tenant)."
 
-#: src/10-alternative-idps.md:476
+#: src/10-alternative-idps.md:479
 msgid ""
 "**User is a guest in a tenant with no Telegram config — what still works?"
 "** : Webhook routes with `identitySource = \"telegram\"` still work if the "
@@ -8104,7 +8690,7 @@ msgstr ""
 "vinculação pelo tenant não configurado não são possíveis até que o "
 "proprietário do tenant conclua o Passo 1 administrativo."
 
-#: src/10-alternative-idps.md:481
+#: src/10-alternative-idps.md:484
 msgid ""
 "**`401 invalid_telegram_init_data`** : The `initData` HMAC check failed. "
 "Causes: wrong bot token stored in Mycelium, `initData` expired (Telegram "
@@ -8118,7 +8704,19 @@ msgstr ""
 "a string foi modificada em trânsito. Releia `initData` de "
 "`window.Telegram.WebApp.initData` e tente novamente imediatamente."
 
-#: src/10-alternative-idps.md:486
+#: src/10-alternative-idps.md:489
+msgid ""
+"**`403` (`MYC00044`) on login** : The linked account is a type covered by "
+"`[auth.totp] requiredFor` (see [TOTP policy](./11-authentication-"
+"flows.md#totp-policy)). Such accounts must sign in through the hosted login, "
+"which enforces the second factor."
+msgstr ""
+"**`403` (`MYC00044`) no login** : A conta vinculada é de um tipo coberto por "
+"`[auth.totp] requiredFor` (veja [Política de TOTP](./11-authentication-"
+"flows.md#totp-policy)). Essas contas devem entrar pelo login hospedado, que "
+"exige o segundo fator."
+
+#: src/10-alternative-idps.md:494
 msgid ""
 "**`404` on login** : The Telegram user ID extracted from `initData` is not "
 "linked to any Mycelium account in this tenant. The user must complete the "
@@ -8129,7 +8727,7 @@ msgstr ""
 "concluir a etapa de vinculação primeiro (abrir o Mini App que chama `POST /"
 "auth/telegram/link`)."
 
-#: src/10-alternative-idps.md:491
+#: src/10-alternative-idps.md:499
 msgid ""
 "**`401` on webhook route — message not forwarded** : The sender has not "
 "linked their Telegram account. The gateway returns `401` and does not "
@@ -8145,7 +8743,7 @@ msgstr ""
 "fallback) e enviando ao usuário uma mensagem com um link para o Mini App de "
 "vinculação."
 
-#: src/10-alternative-idps.md:497
+#: src/10-alternative-idps.md:505
 msgid ""
 "**Webhook `401 invalid_webhook_secret`** : The `X-Telegram-Bot-Api-Secret-"
 "Token` header sent by Telegram does not match the secret stored in Mycelium. "
@@ -8158,7 +8756,7 @@ msgstr ""
 "exatamente ao `secret_token` passado para `setWebhook`. Eles devem ser "
 "strings idênticas."
 
-#: src/10-alternative-idps.md:502
+#: src/10-alternative-idps.md:510
 msgid ""
 "**`allowedSources` not working as expected** : `allowedSources` checks the "
 "`Host` header, not `Origin`. Telegram's servers send requests with `Host: "
@@ -8781,19 +9379,19 @@ msgstr ""
 msgid "Via JSON-RPC"
 msgstr "Via JSON-RPC"
 
-#: src/16-webhooks.md:56 src/17-error-codes.md:61 src/17-error-codes.md:76
+#: src/16-webhooks.md:56 src/17-error-codes.md:76 src/17-error-codes.md:91
 #: src/14-json-rpc.md:24 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50 src/14-json-rpc.md:361
+#: src/14-json-rpc.md:50 src/14-json-rpc.md:363
 msgid "\"jsonrpc\""
 msgstr ""
 
-#: src/16-webhooks.md:56 src/17-error-codes.md:61 src/17-error-codes.md:76
+#: src/16-webhooks.md:56 src/17-error-codes.md:76 src/17-error-codes.md:91
 #: src/14-json-rpc.md:24 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50 src/14-json-rpc.md:361
+#: src/14-json-rpc.md:50 src/14-json-rpc.md:363
 msgid "\"2.0\""
 msgstr ""
 
-#: src/16-webhooks.md:57 src/17-error-codes.md:62 src/17-error-codes.md:77
+#: src/16-webhooks.md:57 src/17-error-codes.md:77 src/17-error-codes.md:92
 #: src/14-json-rpc.md:25 src/14-json-rpc.md:35 src/14-json-rpc.md:36
 #: src/14-json-rpc.md:50
 msgid "\"method\""
@@ -8803,7 +9401,7 @@ msgstr ""
 msgid "\"systemManager.webhooks.create\""
 msgstr ""
 
-#: src/16-webhooks.md:58 src/17-error-codes.md:63 src/17-error-codes.md:78
+#: src/16-webhooks.md:58 src/17-error-codes.md:78 src/17-error-codes.md:93
 #: src/14-json-rpc.md:26 src/14-json-rpc.md:35 src/14-json-rpc.md:36
 #: src/14-json-rpc.md:50
 msgid "\"params\""
@@ -8829,9 +9427,9 @@ msgstr ""
 msgid "\"isActive\""
 msgstr ""
 
-#: src/16-webhooks.md:63 src/17-error-codes.md:68 src/17-error-codes.md:79
+#: src/16-webhooks.md:63 src/17-error-codes.md:83 src/17-error-codes.md:94
 #: src/14-json-rpc.md:27 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50 src/14-json-rpc.md:366
+#: src/14-json-rpc.md:50 src/14-json-rpc.md:368
 msgid "\"id\""
 msgstr ""
 
@@ -8918,7 +9516,7 @@ msgstr "Uma conta de usuário é excluída"
 msgid "Managing webhooks"
 msgstr "Gerenciando webhooks"
 
-#: src/16-webhooks.md:98 src/17-error-codes.md:109
+#: src/16-webhooks.md:98 src/17-error-codes.md:124
 msgid "JSON-RPC method"
 msgstr "Método JSON-RPC"
 
@@ -8926,7 +9524,7 @@ msgstr "Método JSON-RPC"
 msgid "REST path"
 msgstr "Caminho REST"
 
-#: src/16-webhooks.md:100 src/14-json-rpc.md:200
+#: src/16-webhooks.md:100 src/14-json-rpc.md:201
 msgid "`systemManager.webhooks.create`"
 msgstr ""
 
@@ -8938,7 +9536,7 @@ msgstr ""
 msgid "Register a new webhook"
 msgstr "Registrar um novo webhook"
 
-#: src/16-webhooks.md:101 src/14-json-rpc.md:201
+#: src/16-webhooks.md:101 src/14-json-rpc.md:202
 msgid "`systemManager.webhooks.list`"
 msgstr ""
 
@@ -8946,11 +9544,11 @@ msgstr ""
 msgid "`GET /_adm/system-manager/webhooks`"
 msgstr ""
 
-#: src/16-webhooks.md:101 src/14-json-rpc.md:201
+#: src/16-webhooks.md:101 src/14-json-rpc.md:202
 msgid "List registered webhooks"
 msgstr "Listar webhooks registrados"
 
-#: src/16-webhooks.md:102 src/14-json-rpc.md:202
+#: src/16-webhooks.md:102 src/14-json-rpc.md:203
 msgid "`systemManager.webhooks.update`"
 msgstr ""
 
@@ -8962,7 +9560,7 @@ msgstr ""
 msgid "Update URL, trigger, or active status"
 msgstr "Atualizar URL, gatilho ou status ativo"
 
-#: src/16-webhooks.md:103 src/14-json-rpc.md:203
+#: src/16-webhooks.md:103 src/14-json-rpc.md:204
 msgid "`systemManager.webhooks.delete`"
 msgstr ""
 
@@ -9080,7 +9678,7 @@ msgstr ""
 "Quando um caso de uso retorna um erro de domínio com um código, o Mycelium "
 "inclui esse código no corpo da resposta HTTP:"
 
-#: src/17-error-codes.md:16 src/17-error-codes.md:65 src/14-json-rpc.md:364
+#: src/17-error-codes.md:16 src/17-error-codes.md:80 src/14-json-rpc.md:366
 msgid "\"message\""
 msgstr "\"message\""
 
@@ -9088,7 +9686,7 @@ msgstr "\"message\""
 msgid "\"Account not found.\""
 msgstr "\"Conta não encontrada.\""
 
-#: src/17-error-codes.md:17 src/17-error-codes.md:64 src/14-json-rpc.md:363
+#: src/17-error-codes.md:17 src/17-error-codes.md:79 src/14-json-rpc.md:365
 msgid "\"code\""
 msgstr "\"code\""
 
@@ -9096,7 +9694,7 @@ msgstr "\"code\""
 msgid "\"MYC00023\""
 msgstr "\"MYC00023\""
 
-#: src/17-error-codes.md:18 src/17-error-codes.md:66
+#: src/17-error-codes.md:18 src/17-error-codes.md:81
 msgid "\"details\""
 msgstr "\"details\""
 
@@ -9150,8 +9748,8 @@ msgstr ""
 "A assinatura de profile adiciona três códigos internos (veja [Assinatura de "
 "Profile Downstream](./27-downstream-profile-signature.md)):"
 
-#: src/17-error-codes.md:41 src/14-json-rpc.md:372
-#: src/22-hmac-key-rotation.md:122
+#: src/17-error-codes.md:41 src/17-error-codes.md:50 src/17-error-codes.md:57
+#: src/14-json-rpc.md:374 src/22-hmac-key-rotation.md:122
 msgid "Code"
 msgstr "Código"
 
@@ -9198,11 +9796,69 @@ msgstr ""
 "um conjunto de chaves publicado inseguro; as requisições falham de forma "
 "fechada"
 
-#: src/17-error-codes.md:49
+#: src/17-error-codes.md:47
+msgid ""
+"The TOTP policy (see [Authentication Flows → TOTP policy](./11-"
+"authentication-flows.md#totp-policy)) adds one public code:"
+msgstr ""
+"A política de TOTP (veja [Fluxos de Autenticação → Política de TOTP](./11-"
+"authentication-flows.md#totp-policy)) adiciona um código público:"
+
+#: src/17-error-codes.md:52
+msgid "`MYC00044`"
+msgstr ""
+
+#: src/17-error-codes.md:52
+msgid ""
+"TOTP is required for this account: a user whose account type is listed in "
+"`[auth.totp] requiredFor` tried to disable TOTP, or to sign in through "
+"Telegram. Returned with HTTP `403`. A staff member can reset the TOTP instead"
+msgstr ""
+"O TOTP é obrigatório para esta conta: um usuário cujo tipo de conta está em "
+"`[auth.totp] requiredFor` tentou desativar o TOTP ou entrar pelo Telegram. "
+"Retornado com HTTP `403`. Um staff pode redefinir o TOTP em vez disso"
+
+#: src/17-error-codes.md:54
+msgid ""
+"Native codes are never reused or renumbered. Codes that are no longer "
+"emitted stay reserved and are marked deprecated:"
+msgstr ""
+"Códigos nativos nunca são reutilizados nem renumerados. Códigos que não são "
+"mais emitidos ficam reservados e marcados como obsoletos:"
+
+#: src/17-error-codes.md:57
+msgid "Former meaning"
+msgstr "Significado anterior"
+
+#: src/17-error-codes.md:57
+msgid "Deprecated since"
+msgstr "Obsoleto desde"
+
+#: src/17-error-codes.md:59
+msgid "`MYC00011`"
+msgstr ""
+
+#: src/17-error-codes.md:59
+msgid "New password is the same as the old one"
+msgstr "A nova senha é igual à anterior"
+
+#: src/17-error-codes.md:59 src/17-error-codes.md:60
+msgid "10.0.0 (password login and reset removed)"
+msgstr "10.0.0 (login e redefinição de senha removidos)"
+
+#: src/17-error-codes.md:60
+msgid "`MYC00012`"
+msgstr ""
+
+#: src/17-error-codes.md:60
+msgid "Unable to validate password"
+msgstr "Não foi possível validar a senha"
+
+#: src/17-error-codes.md:64
 msgid "Custom error codes"
 msgstr "Códigos de erro personalizados"
 
-#: src/17-error-codes.md:51
+#: src/17-error-codes.md:66
 msgid ""
 "You can define additional error codes for your own downstream services. This "
 "lets you publish a shared error vocabulary between the gateway and the "
@@ -9212,7 +9868,7 @@ msgstr ""
 "downstream. Isso permite publicar um vocabulário de erros compartilhado "
 "entre o gateway e os serviços atrás dele."
 
-#: src/17-error-codes.md:54
+#: src/17-error-codes.md:69
 msgid ""
 "Custom codes are managed through the `systemManager.errorCodes.*` JSON-RPC "
 "methods or the equivalent REST routes. Requires the **system-manager** role."
@@ -9221,40 +9877,40 @@ msgstr ""
 "`systemManager.errorCodes.*` ou pelas rotas REST equivalentes. Requer o "
 "papel **system-manager**."
 
-#: src/17-error-codes.md:57 src/14-json-rpc.md:190
+#: src/17-error-codes.md:72 src/14-json-rpc.md:191
 msgid "Create a custom error code"
 msgstr "Criar um código de erro personalizado"
 
-#: src/17-error-codes.md:62
+#: src/17-error-codes.md:77
 msgid "\"systemManager.errorCodes.create\""
 msgstr "\"systemManager.errorCodes.create\""
 
-#: src/17-error-codes.md:64
+#: src/17-error-codes.md:79
 msgid "\"SVC00001\""
 msgstr "\"SVC00001\""
 
-#: src/17-error-codes.md:65
+#: src/17-error-codes.md:80
 msgid "\"User has exceeded their rate limit.\""
 msgstr "\"O usuário excedeu o limite de requisições.\""
 
-#: src/17-error-codes.md:66
+#: src/17-error-codes.md:81
 msgid ""
 "\"The account has made more requests than allowed in the current window.\""
 msgstr "\"A conta fez mais requisições do que o permitido na janela atual.\""
 
-#: src/17-error-codes.md:72 src/14-json-rpc.md:191
+#: src/17-error-codes.md:87 src/14-json-rpc.md:192
 msgid "List all error codes"
 msgstr "Listar todos os códigos de erro"
 
-#: src/17-error-codes.md:77
+#: src/17-error-codes.md:92
 msgid "\"systemManager.errorCodes.list\""
 msgstr "\"systemManager.errorCodes.list\""
 
-#: src/17-error-codes.md:85
+#: src/17-error-codes.md:100
 msgid "Public error code lookup"
 msgstr "Consulta pública de códigos de erro"
 
-#: src/17-error-codes.md:87
+#: src/17-error-codes.md:102
 msgid ""
 "People who receive an error code (e.g. `MYC00023`) can look it up without "
 "signing in. The public endpoint returns only the codes registered with "
@@ -9264,47 +9920,47 @@ msgstr ""
 "fazer login. O endpoint público retorna apenas os códigos registrados com "
 "`isInternal = false`; códigos internos nunca são listados."
 
-#: src/17-error-codes.md:92
+#: src/17-error-codes.md:107
 msgid "\"https://gateway.example.com/error-codes?prefix=MYC&code=23\""
 msgstr "\"https://gateway.example.com/error-codes?prefix=MYC&code=23\""
 
-#: src/17-error-codes.md:95
+#: src/17-error-codes.md:110
 msgid "Query parameter"
 msgstr "Parâmetro de query"
 
-#: src/17-error-codes.md:97
+#: src/17-error-codes.md:112
 msgid "`prefix`"
 msgstr "`prefix`"
 
-#: src/17-error-codes.md:97
+#: src/17-error-codes.md:112
 msgid "Filter by prefix (e.g. `MYC`)"
 msgstr "Filtra pelo prefixo (por exemplo, `MYC`)"
 
-#: src/17-error-codes.md:98
+#: src/17-error-codes.md:113
 msgid "`code`"
 msgstr "`code`"
 
-#: src/17-error-codes.md:98
+#: src/17-error-codes.md:113
 msgid "Filter by error number (e.g. `23` for `MYC00023`)"
 msgstr "Filtra pelo número do erro (por exemplo, `23` para `MYC00023`)"
 
-#: src/17-error-codes.md:99
+#: src/17-error-codes.md:114
 msgid "`pageSize`"
 msgstr "`pageSize`"
 
-#: src/17-error-codes.md:99
+#: src/17-error-codes.md:114
 msgid "Page size; capped at 100"
 msgstr "Tamanho da página; limitado a 100"
 
-#: src/17-error-codes.md:100
+#: src/17-error-codes.md:115
 msgid "`skip`"
 msgstr "`skip`"
 
-#: src/17-error-codes.md:100
+#: src/17-error-codes.md:115
 msgid "Number of records to skip"
 msgstr "Número de registros a pular"
 
-#: src/17-error-codes.md:102
+#: src/17-error-codes.md:117
 msgid ""
 "The response is `200` with a paginated body (`count`, `skip`, `size`, "
 "`records`), `204` when no code matches, and `500` on a repository failure."
@@ -9313,51 +9969,51 @@ msgstr ""
 "`records`), `204` quando nenhum código corresponde e `500` em caso de falha "
 "no repositório."
 
-#: src/17-error-codes.md:107
+#: src/17-error-codes.md:122
 msgid "Error code API reference"
 msgstr "Referência da API de códigos de erro"
 
-#: src/17-error-codes.md:111 src/14-json-rpc.md:190
+#: src/17-error-codes.md:126 src/14-json-rpc.md:191
 msgid "`systemManager.errorCodes.create`"
 msgstr "`systemManager.errorCodes.create`"
 
-#: src/17-error-codes.md:111
+#: src/17-error-codes.md:126
 msgid "Register a new error code"
 msgstr "Registrar um novo código de erro"
 
-#: src/17-error-codes.md:112 src/14-json-rpc.md:191
+#: src/17-error-codes.md:127 src/14-json-rpc.md:192
 msgid "`systemManager.errorCodes.list`"
 msgstr "`systemManager.errorCodes.list`"
 
-#: src/17-error-codes.md:112
+#: src/17-error-codes.md:127
 msgid "List all error codes (native + custom)"
 msgstr "Listar todos os códigos de erro (nativos + personalizados)"
 
-#: src/17-error-codes.md:113 src/14-json-rpc.md:192
+#: src/17-error-codes.md:128 src/14-json-rpc.md:193
 msgid "`systemManager.errorCodes.get`"
 msgstr "`systemManager.errorCodes.get`"
 
-#: src/17-error-codes.md:113
+#: src/17-error-codes.md:128
 msgid "Get a single error code by code string"
 msgstr "Obter um único código de erro pela string do código"
 
-#: src/17-error-codes.md:114 src/14-json-rpc.md:193
+#: src/17-error-codes.md:129 src/14-json-rpc.md:194
 msgid "`systemManager.errorCodes.updateMessageAndDetails`"
 msgstr "`systemManager.errorCodes.updateMessageAndDetails`"
 
-#: src/17-error-codes.md:114
+#: src/17-error-codes.md:129
 msgid "Update an existing code's message and details"
 msgstr "Atualizar a mensagem e detalhes de um código existente"
 
-#: src/17-error-codes.md:115 src/14-json-rpc.md:194
+#: src/17-error-codes.md:130 src/14-json-rpc.md:195
 msgid "`systemManager.errorCodes.delete`"
 msgstr "`systemManager.errorCodes.delete`"
 
-#: src/17-error-codes.md:115
+#: src/17-error-codes.md:130
 msgid "Remove a custom error code"
 msgstr "Remover um código de erro personalizado"
 
-#: src/17-error-codes.md:117
+#: src/17-error-codes.md:132
 msgid ""
 "Native error codes (prefixed `MYC`) are read-only: updating or deleting them "
 "is refused (`MYC00018`), and custom codes cannot be registered under the "
@@ -9840,8 +10496,8 @@ msgstr ""
 "Requer: **autenticado** (qualquer usuário conectado). Nenhum papel de "
 "administrador necessário."
 
-#: src/14-json-rpc.md:104 src/14-json-rpc.md:211 src/14-json-rpc.md:253
-#: src/14-json-rpc.md:287
+#: src/14-json-rpc.md:104 src/14-json-rpc.md:212 src/14-json-rpc.md:254
+#: src/14-json-rpc.md:288
 msgid "**Accounts**"
 msgstr "**Contas**"
 
@@ -9901,7 +10557,7 @@ msgstr ""
 msgid "Get public metadata for a tenant"
 msgstr "Obter metadados públicos de um tenant"
 
-#: src/14-json-rpc.md:125 src/14-json-rpc.md:222 src/14-json-rpc.md:260
+#: src/14-json-rpc.md:125 src/14-json-rpc.md:223 src/14-json-rpc.md:261
 msgid "**Guests**"
 msgstr "**Convidados**"
 
@@ -9970,7 +10626,7 @@ msgstr ""
 msgid "Delete a token"
 msgstr "Excluir um token"
 
-#: src/14-json-rpc.md:142 src/14-json-rpc.md:294
+#: src/14-json-rpc.md:142 src/14-json-rpc.md:295
 msgid "**Metadata**"
 msgstr "**Metadados**"
 
@@ -10002,653 +10658,661 @@ msgstr "Excluir entrada de metadados da conta"
 msgid "**Users and authentication**"
 msgstr "**Usuários e autenticação**"
 
+#: src/14-json-rpc.md:152
+msgid "Params"
+msgstr "Parâmetros"
+
 #: src/14-json-rpc.md:154
 msgid "`beginners.users.create`"
 msgstr ""
 
 #: src/14-json-rpc.md:154
-msgid "Register a new user credential"
-msgstr "Registrar uma nova credencial de usuário"
+msgid "`email`, `firstName?`, `lastName?`"
+msgstr ""
+
+#: src/14-json-rpc.md:154
+msgid ""
+"Register a user bound to an external identity provider (requires a Bearer "
+"token from that provider)"
+msgstr ""
+"Registra um usuário vinculado a um provedor de identidade externo (exige um "
+"token Bearer desse provedor)"
 
 #: src/14-json-rpc.md:155
-msgid "`beginners.users.checkTokenAndActivateUser`"
-msgstr ""
-
-#: src/14-json-rpc.md:155
-msgid "Activate user via email token"
-msgstr "Ativar usuário via token de e-mail"
-
-#: src/14-json-rpc.md:156
-msgid "`beginners.users.startPasswordRedefinition`"
-msgstr ""
-
-#: src/14-json-rpc.md:156
-msgid "Start password reset flow"
-msgstr "Iniciar fluxo de redefinição de senha"
-
-#: src/14-json-rpc.md:157
-msgid "`beginners.users.checkTokenAndResetPassword`"
-msgstr ""
-
-#: src/14-json-rpc.md:157
-msgid "Complete password reset"
-msgstr "Concluir redefinição de senha"
-
-#: src/14-json-rpc.md:158
-msgid "`beginners.users.checkEmailPasswordValidity`"
-msgstr ""
-
-#: src/14-json-rpc.md:158
-msgid "Validate credentials"
-msgstr "Validar credenciais"
-
-#: src/14-json-rpc.md:159
 msgid "`beginners.users.totpStartActivation`"
 msgstr ""
 
-#: src/14-json-rpc.md:159
-msgid "Begin TOTP 2FA setup"
-msgstr "Iniciar configuração do 2FA TOTP"
+#: src/14-json-rpc.md:155
+msgid "`qrCode?`"
+msgstr ""
 
-#: src/14-json-rpc.md:160
+#: src/14-json-rpc.md:155
+msgid "Begin TOTP 2FA setup for the authenticated user"
+msgstr "Inicia a configuração do TOTP 2FA para o usuário autenticado"
+
+#: src/14-json-rpc.md:156
 msgid "`beginners.users.totpFinishActivation`"
 msgstr ""
 
-#: src/14-json-rpc.md:160
-msgid "Complete TOTP 2FA setup"
-msgstr "Concluir configuração do 2FA TOTP"
+#: src/14-json-rpc.md:156
+msgid "Complete TOTP 2FA setup for the authenticated user"
+msgstr "Conclui a configuração do TOTP 2FA para o usuário autenticado"
 
-#: src/14-json-rpc.md:161
-msgid "`beginners.users.totpCheckToken`"
-msgstr ""
-
-#: src/14-json-rpc.md:161
-msgid "Verify a TOTP code"
-msgstr "Verificar um código TOTP"
-
-#: src/14-json-rpc.md:162
+#: src/14-json-rpc.md:157
 msgid "`beginners.users.totpDisable`"
 msgstr ""
 
-#: src/14-json-rpc.md:162
-msgid "Disable TOTP 2FA"
-msgstr "Desativar 2FA TOTP"
+#: src/14-json-rpc.md:157
+msgid ""
+"Disable TOTP 2FA for the authenticated user; refused with `MYC00044` when "
+"the account is covered by `[auth.totp] requiredFor`"
+msgstr ""
+"Desativa o TOTP 2FA do usuário autenticado; recusado com `MYC00044` quando a "
+"conta é coberta por `[auth.totp] requiredFor`"
 
-#: src/14-json-rpc.md:166
+#: src/14-json-rpc.md:159
+msgid ""
+"The `totp*` methods act on the authenticated user; they take no `email`. "
+"There is no login method: sessions come from the hosted login (see "
+"[Authentication Flows](./11-authentication-flows.md)). The password methods "
+"(`checkEmailPasswordValidity`, `startPasswordRedefinition`, "
+"`checkTokenAndResetPassword`), `totpCheckToken` and "
+"`checkTokenAndActivateUser` were removed in 10.0.0."
+msgstr ""
+"Os métodos `totp*` agem sobre o usuário autenticado; eles não recebem "
+"`email`. Não há método de login: as sessões vêm do login hospedado (veja "
+"[Fluxos de Autenticação](./11-authentication-flows.md)). Os métodos de senha "
+"(`checkEmailPasswordValidity`, `startPasswordRedefinition`, "
+"`checkTokenAndResetPassword`), `totpCheckToken` e "
+"`checkTokenAndActivateUser` foram removidos na 10.0.0."
+
+#: src/14-json-rpc.md:167
 msgid "`guestManager` — Guest role management"
 msgstr ""
 
-#: src/14-json-rpc.md:168
+#: src/14-json-rpc.md:169
 msgid "Requires: **guests-manager** role."
 msgstr "Requer: papel de **guests-manager**."
 
-#: src/14-json-rpc.md:172
+#: src/14-json-rpc.md:173
 msgid "`guestManager.guestRoles.create`"
 msgstr ""
 
-#: src/14-json-rpc.md:172
+#: src/14-json-rpc.md:173
 msgid "Create a guest role"
 msgstr "Criar um papel de convidado"
 
-#: src/14-json-rpc.md:173
+#: src/14-json-rpc.md:174
 msgid "`guestManager.guestRoles.list`"
 msgstr ""
 
-#: src/14-json-rpc.md:173
+#: src/14-json-rpc.md:174
 msgid "List guest roles"
 msgstr "Listar papéis de convidado"
 
-#: src/14-json-rpc.md:174
+#: src/14-json-rpc.md:175
 msgid "`guestManager.guestRoles.delete`"
 msgstr ""
 
-#: src/14-json-rpc.md:174
+#: src/14-json-rpc.md:175
 msgid "Delete a guest role"
 msgstr "Excluir um papel de convidado"
 
-#: src/14-json-rpc.md:175
+#: src/14-json-rpc.md:176
 msgid "`guestManager.guestRoles.updateNameAndDescription`"
 msgstr ""
 
-#: src/14-json-rpc.md:175
+#: src/14-json-rpc.md:176
 msgid "Update role name and description"
 msgstr "Atualizar nome e descrição do papel"
 
-#: src/14-json-rpc.md:176
+#: src/14-json-rpc.md:177
 msgid "`guestManager.guestRoles.updatePermission`"
 msgstr ""
 
-#: src/14-json-rpc.md:176
+#: src/14-json-rpc.md:177
 msgid "Update role permission level"
 msgstr "Atualizar nível de permissão do papel"
 
-#: src/14-json-rpc.md:177
+#: src/14-json-rpc.md:178
 msgid "`guestManager.guestRoles.insertRoleChild`"
 msgstr ""
 
-#: src/14-json-rpc.md:177
+#: src/14-json-rpc.md:178
 msgid "Add a child role to a parent"
 msgstr "Adicionar um papel filho a um pai"
 
-#: src/14-json-rpc.md:178
+#: src/14-json-rpc.md:179
 msgid "`guestManager.guestRoles.removeRoleChild`"
 msgstr ""
 
-#: src/14-json-rpc.md:178
+#: src/14-json-rpc.md:179
 msgid "Remove a child role"
 msgstr "Remover um papel filho"
 
-#: src/14-json-rpc.md:182
+#: src/14-json-rpc.md:183
 msgid "`systemManager` — System-level management"
 msgstr ""
 
-#: src/14-json-rpc.md:184
+#: src/14-json-rpc.md:185
 msgid "Requires: **system-manager** role."
 msgstr "Requer: papel de **system-manager**."
 
-#: src/14-json-rpc.md:186
+#: src/14-json-rpc.md:187
 msgid "**Error codes**"
 msgstr "**Códigos de erro**"
 
-#: src/14-json-rpc.md:192
+#: src/14-json-rpc.md:193
 msgid "Get a specific error code"
 msgstr "Obter um código de erro específico"
 
-#: src/14-json-rpc.md:193
+#: src/14-json-rpc.md:194
 msgid "Update error code message and details"
 msgstr "Atualizar mensagem e detalhes do código de erro"
 
-#: src/14-json-rpc.md:194
+#: src/14-json-rpc.md:195
 msgid "Delete an error code"
 msgstr "Excluir um código de erro"
 
-#: src/14-json-rpc.md:196
+#: src/14-json-rpc.md:197
 msgid "**Webhooks**"
 msgstr "**Webhooks**"
 
-#: src/14-json-rpc.md:200
+#: src/14-json-rpc.md:201
 msgid "Register an outbound webhook"
 msgstr "Registrar um webhook de saída"
 
-#: src/14-json-rpc.md:202
+#: src/14-json-rpc.md:203
 msgid "Update a webhook"
 msgstr "Atualizar um webhook"
 
-#: src/14-json-rpc.md:203
+#: src/14-json-rpc.md:204
 msgid "Delete a webhook"
 msgstr "Excluir um webhook"
 
-#: src/14-json-rpc.md:207
+#: src/14-json-rpc.md:208
 msgid "`subscriptionsManager` — Subscription account management"
 msgstr ""
 
-#: src/14-json-rpc.md:209
+#: src/14-json-rpc.md:210
 msgid "Requires: **subscriptions-manager** role."
 msgstr "Requer: papel de **subscriptions-manager**."
 
-#: src/14-json-rpc.md:215
+#: src/14-json-rpc.md:216
 msgid "`subscriptionsManager.accounts.createSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:215
+#: src/14-json-rpc.md:216
 msgid "Create a subscription account"
 msgstr "Criar uma conta de assinatura"
 
-#: src/14-json-rpc.md:216
+#: src/14-json-rpc.md:217
 msgid "`subscriptionsManager.accounts.createRoleAssociatedAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:216
+#: src/14-json-rpc.md:217
 msgid "Create a role-associated account"
 msgstr "Criar uma conta associada a papel"
 
-#: src/14-json-rpc.md:217
+#: src/14-json-rpc.md:218
 msgid "`subscriptionsManager.accounts.list`"
 msgstr ""
 
-#: src/14-json-rpc.md:217
+#: src/14-json-rpc.md:218
 msgid "List subscription accounts"
 msgstr "Listar contas de assinatura"
 
-#: src/14-json-rpc.md:218
+#: src/14-json-rpc.md:219
 msgid "`subscriptionsManager.accounts.get`"
 msgstr ""
 
-#: src/14-json-rpc.md:218
+#: src/14-json-rpc.md:219
 msgid "Get a specific subscription account"
 msgstr "Obter uma conta de assinatura específica"
 
-#: src/14-json-rpc.md:219
+#: src/14-json-rpc.md:220
 msgid "`subscriptionsManager.accounts.updateNameAndFlags`"
 msgstr ""
 
-#: src/14-json-rpc.md:219
+#: src/14-json-rpc.md:220
 msgid "Update account name and flags"
 msgstr "Atualizar nome e flags da conta"
 
-#: src/14-json-rpc.md:220
+#: src/14-json-rpc.md:221
 msgid "`subscriptionsManager.accounts.propagateSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:220
+#: src/14-json-rpc.md:221
 msgid "Propagate account across tenants"
 msgstr "Propagar conta entre tenants"
 
-#: src/14-json-rpc.md:226
+#: src/14-json-rpc.md:227
 msgid "`subscriptionsManager.guests.listLicensedAccountsOfEmail`"
 msgstr ""
 
-#: src/14-json-rpc.md:226
+#: src/14-json-rpc.md:227
 msgid "List licensed accounts for an email"
 msgstr "Listar contas licenciadas para um e-mail"
 
-#: src/14-json-rpc.md:227
+#: src/14-json-rpc.md:228
 msgid "`subscriptionsManager.guests.guestUserToSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:227
+#: src/14-json-rpc.md:228
 msgid "Invite a user to a subscription account"
 msgstr "Convidar um usuário para uma conta de assinatura"
 
-#: src/14-json-rpc.md:228
+#: src/14-json-rpc.md:229
 msgid "`subscriptionsManager.guests.updateFlagsFromSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:228
+#: src/14-json-rpc.md:229
 msgid "Update guest flags"
 msgstr "Atualizar flags de convidado"
 
-#: src/14-json-rpc.md:229
+#: src/14-json-rpc.md:230
 msgid "`subscriptionsManager.guests.revokeUserGuestToSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:229
+#: src/14-json-rpc.md:230
 msgid "Revoke a guest invitation"
 msgstr "Revogar convite de convidado"
 
-#: src/14-json-rpc.md:230
+#: src/14-json-rpc.md:231
 msgid "`subscriptionsManager.guests.listGuestOnSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:230
+#: src/14-json-rpc.md:231
 msgid "List guests on a subscription account"
 msgstr "Listar convidados em uma conta de assinatura"
 
-#: src/14-json-rpc.md:232
+#: src/14-json-rpc.md:233
 msgid "**Guest roles**"
 msgstr "**Papéis de convidado**"
 
-#: src/14-json-rpc.md:236
+#: src/14-json-rpc.md:237
 msgid "`subscriptionsManager.guestRoles.list`"
 msgstr ""
 
-#: src/14-json-rpc.md:236
+#: src/14-json-rpc.md:237
 msgid "List guest roles for a subscription"
 msgstr "Listar papéis de convidado para uma assinatura"
 
-#: src/14-json-rpc.md:237
+#: src/14-json-rpc.md:238
 msgid "`subscriptionsManager.guestRoles.get`"
 msgstr ""
 
-#: src/14-json-rpc.md:237
+#: src/14-json-rpc.md:238
 msgid "Get a specific guest role"
 msgstr "Obter um papel de convidado específico"
 
-#: src/14-json-rpc.md:239 src/14-json-rpc.md:267
+#: src/14-json-rpc.md:240 src/14-json-rpc.md:268
 msgid "**Tags**"
 msgstr "**Tags**"
 
-#: src/14-json-rpc.md:243
+#: src/14-json-rpc.md:244
 msgid "`subscriptionsManager.tags.create`"
 msgstr ""
 
-#: src/14-json-rpc.md:243
+#: src/14-json-rpc.md:244
 msgid "Create a tag"
 msgstr "Criar uma tag"
 
-#: src/14-json-rpc.md:244
+#: src/14-json-rpc.md:245
 msgid "`subscriptionsManager.tags.update`"
 msgstr ""
 
-#: src/14-json-rpc.md:244
+#: src/14-json-rpc.md:245
 msgid "Update a tag"
 msgstr "Atualizar uma tag"
 
-#: src/14-json-rpc.md:245
+#: src/14-json-rpc.md:246
 msgid "`subscriptionsManager.tags.delete`"
 msgstr ""
 
-#: src/14-json-rpc.md:245
+#: src/14-json-rpc.md:246
 msgid "Delete a tag"
 msgstr "Excluir uma tag"
 
-#: src/14-json-rpc.md:249
+#: src/14-json-rpc.md:250
 msgid "`tenantManager` — Tenant internal management"
 msgstr ""
 
-#: src/14-json-rpc.md:251
+#: src/14-json-rpc.md:252
 msgid "Requires: **tenant-manager** role."
 msgstr "Requer: papel de **tenant-manager**."
 
-#: src/14-json-rpc.md:257
+#: src/14-json-rpc.md:258
 msgid "`tenantManager.accounts.createSubscriptionManagerAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:257
+#: src/14-json-rpc.md:258
 msgid "Create a subscription manager account within the tenant"
 msgstr "Criar uma conta de gerente de assinatura dentro do tenant"
 
-#: src/14-json-rpc.md:258
+#: src/14-json-rpc.md:259
 msgid "`tenantManager.accounts.deleteSubscriptionAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:258
+#: src/14-json-rpc.md:259
 msgid "Delete a subscription account"
 msgstr "Excluir uma conta de assinatura"
 
-#: src/14-json-rpc.md:264
+#: src/14-json-rpc.md:265
 msgid "`tenantManager.guests.guestUserToSubscriptionManagerAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:264
+#: src/14-json-rpc.md:265
 msgid "Invite a user as subscription manager"
 msgstr "Convidar um usuário como gerente de assinatura"
 
-#: src/14-json-rpc.md:265
+#: src/14-json-rpc.md:266
 msgid "`tenantManager.guests.revokeUserGuestToSubscriptionManagerAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:265
+#: src/14-json-rpc.md:266
 msgid "Revoke subscription manager invitation"
 msgstr "Revogar convite de gerente de assinatura"
 
-#: src/14-json-rpc.md:271
+#: src/14-json-rpc.md:272
 msgid "`tenantManager.tags.create`"
 msgstr ""
 
-#: src/14-json-rpc.md:271
+#: src/14-json-rpc.md:272
 msgid "Create a tenant tag"
 msgstr "Criar uma tag de tenant"
 
-#: src/14-json-rpc.md:272
+#: src/14-json-rpc.md:273
 msgid "`tenantManager.tags.update`"
 msgstr ""
 
-#: src/14-json-rpc.md:272
+#: src/14-json-rpc.md:273
 msgid "Update a tenant tag"
 msgstr "Atualizar uma tag de tenant"
 
-#: src/14-json-rpc.md:273
+#: src/14-json-rpc.md:274
 msgid "`tenantManager.tags.delete`"
 msgstr ""
 
-#: src/14-json-rpc.md:273
+#: src/14-json-rpc.md:274
 msgid "Delete a tenant tag"
 msgstr "Excluir uma tag de tenant"
 
-#: src/14-json-rpc.md:275 src/14-json-rpc.md:308
+#: src/14-json-rpc.md:276 src/14-json-rpc.md:309
 msgid "**Tenant**"
 msgstr "**Tenant**"
 
-#: src/14-json-rpc.md:279
+#: src/14-json-rpc.md:280
 msgid "`tenantManager.tenant.get`"
 msgstr ""
 
-#: src/14-json-rpc.md:279
+#: src/14-json-rpc.md:280
 msgid "Get tenant details"
 msgstr "Obter detalhes do tenant"
 
-#: src/14-json-rpc.md:283
+#: src/14-json-rpc.md:284
 msgid "`tenantOwner` — Tenant ownership operations"
 msgstr ""
 
-#: src/14-json-rpc.md:285
+#: src/14-json-rpc.md:286
 msgid "Requires: **tenant-owner** role."
 msgstr "Requer: papel de **tenant-owner**."
 
-#: src/14-json-rpc.md:291
+#: src/14-json-rpc.md:292
 msgid "`tenantOwner.accounts.createManagementAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:291
+#: src/14-json-rpc.md:292
 msgid "Create a management account for the tenant"
 msgstr "Criar uma conta de gerenciamento para o tenant"
 
-#: src/14-json-rpc.md:292
+#: src/14-json-rpc.md:293
 msgid "`tenantOwner.accounts.deleteTenantManagerAccount`"
 msgstr ""
 
-#: src/14-json-rpc.md:292
+#: src/14-json-rpc.md:293
 msgid "Delete a tenant manager account"
 msgstr "Excluir uma conta de gerente de tenant"
 
-#: src/14-json-rpc.md:298
+#: src/14-json-rpc.md:299
 msgid "`tenantOwner.meta.create`"
 msgstr ""
 
-#: src/14-json-rpc.md:298
+#: src/14-json-rpc.md:299
 msgid "Create tenant metadata"
 msgstr "Criar metadados de tenant"
 
-#: src/14-json-rpc.md:299
+#: src/14-json-rpc.md:300
 msgid "`tenantOwner.meta.delete`"
 msgstr ""
 
-#: src/14-json-rpc.md:299
+#: src/14-json-rpc.md:300
 msgid "Delete tenant metadata"
 msgstr "Excluir metadados de tenant"
 
-#: src/14-json-rpc.md:301
+#: src/14-json-rpc.md:302
 msgid "**Ownership**"
 msgstr "**Propriedade**"
 
-#: src/14-json-rpc.md:305
+#: src/14-json-rpc.md:306
 msgid "`tenantOwner.owner.guest`"
 msgstr ""
 
-#: src/14-json-rpc.md:305
+#: src/14-json-rpc.md:306
 msgid "Add a co-owner to the tenant"
 msgstr "Adicionar um coproprietário ao tenant"
 
-#: src/14-json-rpc.md:306
+#: src/14-json-rpc.md:307
 msgid "`tenantOwner.owner.revoke`"
 msgstr ""
 
-#: src/14-json-rpc.md:306
+#: src/14-json-rpc.md:307
 msgid "Remove a co-owner from the tenant"
 msgstr "Remover um coproprietário do tenant"
 
-#: src/14-json-rpc.md:312
+#: src/14-json-rpc.md:313
 msgid "`tenantOwner.tenant.updateNameAndDescription`"
 msgstr ""
 
-#: src/14-json-rpc.md:312
+#: src/14-json-rpc.md:313
 msgid "Update tenant name and description"
 msgstr "Atualizar nome e descrição do tenant"
 
-#: src/14-json-rpc.md:313
+#: src/14-json-rpc.md:314
 msgid "`tenantOwner.tenant.updateArchivingStatus`"
 msgstr ""
 
-#: src/14-json-rpc.md:313
+#: src/14-json-rpc.md:314
 msgid "Archive or unarchive the tenant"
 msgstr "Arquivar ou desarquivar o tenant"
 
-#: src/14-json-rpc.md:314
+#: src/14-json-rpc.md:315
 msgid "`tenantOwner.tenant.updateTrashingStatus`"
 msgstr ""
 
-#: src/14-json-rpc.md:314
+#: src/14-json-rpc.md:315
 msgid "Trash or restore the tenant"
 msgstr "Mover para lixeira ou restaurar o tenant"
 
-#: src/14-json-rpc.md:315
+#: src/14-json-rpc.md:316
 msgid "`tenantOwner.tenant.updateVerifyingStatus`"
 msgstr ""
 
-#: src/14-json-rpc.md:315
+#: src/14-json-rpc.md:316
 msgid "Mark the tenant as verified or unverified"
 msgstr "Marcar o tenant como verificado ou não verificado"
 
-#: src/14-json-rpc.md:319
+#: src/14-json-rpc.md:320
 msgid "`userManager` — User account lifecycle (platform admins)"
 msgstr ""
 
-#: src/14-json-rpc.md:321
+#: src/14-json-rpc.md:322
 msgid "Requires: **users-manager** role."
 msgstr "Requer: papel de **users-manager**."
 
-#: src/14-json-rpc.md:325
+#: src/14-json-rpc.md:326
 msgid "`userManager.account.approve`"
 msgstr ""
 
-#: src/14-json-rpc.md:325
+#: src/14-json-rpc.md:326
 msgid "Approve a user account registration"
 msgstr "Aprovar o registro de uma conta de usuário"
 
-#: src/14-json-rpc.md:326
+#: src/14-json-rpc.md:327
 msgid "`userManager.account.disapprove`"
 msgstr ""
 
-#: src/14-json-rpc.md:326
+#: src/14-json-rpc.md:327
 msgid "Disapprove a user account registration"
 msgstr "Reprovar o registro de uma conta de usuário"
 
-#: src/14-json-rpc.md:327
+#: src/14-json-rpc.md:328
 msgid "`userManager.account.activate`"
 msgstr ""
 
-#: src/14-json-rpc.md:327
+#: src/14-json-rpc.md:328
 msgid "Re-activate a suspended user account"
 msgstr "Reativar uma conta de usuário suspensa"
 
-#: src/14-json-rpc.md:328
+#: src/14-json-rpc.md:329
 msgid "`userManager.account.deactivate`"
 msgstr ""
 
-#: src/14-json-rpc.md:328
+#: src/14-json-rpc.md:329
 msgid "Suspend a user account"
 msgstr "Suspender uma conta de usuário"
 
-#: src/14-json-rpc.md:329
+#: src/14-json-rpc.md:330
 msgid "`userManager.account.archive`"
 msgstr ""
 
-#: src/14-json-rpc.md:329
+#: src/14-json-rpc.md:330
 msgid "Archive a user account"
 msgstr "Arquivar uma conta de usuário"
 
-#: src/14-json-rpc.md:330
+#: src/14-json-rpc.md:331
 msgid "`userManager.account.unarchive`"
 msgstr ""
 
-#: src/14-json-rpc.md:330
+#: src/14-json-rpc.md:331
 msgid "Restore an archived user account"
 msgstr "Restaurar uma conta de usuário arquivada"
 
-#: src/14-json-rpc.md:334
+#: src/14-json-rpc.md:335
 msgid "`service` — Service discovery"
 msgstr ""
 
-#: src/14-json-rpc.md:336
+#: src/14-json-rpc.md:337
 msgid "Requires: authenticated."
 msgstr "Requer: autenticado."
 
-#: src/14-json-rpc.md:340
+#: src/14-json-rpc.md:341
 msgid "`service.listDiscoverableServices`"
 msgstr ""
 
-#: src/14-json-rpc.md:340
+#: src/14-json-rpc.md:341
 msgid "List all services marked as discoverable for AI agent use"
 msgstr ""
 "Listar todos os serviços marcados como descobríveis para uso por agentes de "
 "IA"
 
-#: src/14-json-rpc.md:344
-msgid "`staff` — Privilege escalation"
-msgstr ""
+#: src/14-json-rpc.md:345
+msgid "`staff` — Privilege escalation and user recovery"
+msgstr "`staff` — Escalonamento de privilégios e recuperação de usuários"
 
-#: src/14-json-rpc.md:346
+#: src/14-json-rpc.md:347
 msgid "Requires: **staff** role."
 msgstr "Requer: papel de **staff**."
 
-#: src/14-json-rpc.md:350
+#: src/14-json-rpc.md:351
 msgid "`staff.accounts.upgradePrivileges`"
 msgstr ""
 
-#: src/14-json-rpc.md:350
+#: src/14-json-rpc.md:351
 msgid "Upgrade an account to staff privileges"
 msgstr "Elevar uma conta a privilégios de staff"
 
-#: src/14-json-rpc.md:351
+#: src/14-json-rpc.md:352
 msgid "`staff.accounts.downgradePrivileges`"
 msgstr ""
 
-#: src/14-json-rpc.md:351
+#: src/14-json-rpc.md:352
 msgid "Downgrade a staff account to standard privileges"
 msgstr "Rebaixar uma conta de staff para privilégios padrão"
 
-#: src/14-json-rpc.md:355
+#: src/14-json-rpc.md:353
+msgid "`staff.users.resetTotp`"
+msgstr ""
+
+#: src/14-json-rpc.md:353
+msgid ""
+"Reset another user's TOTP (`{ \"email\": \"...\" }`); the user enrolls again "
+"at the next login. Audited and notified by email"
+msgstr ""
+"Redefine o TOTP de outro usuário (`{ \"email\": \"...\" }`); o usuário se "
+"cadastra de novo no próximo login. Auditado e avisado por e-mail"
+
+#: src/14-json-rpc.md:357
 msgid "Error responses"
 msgstr "Respostas de erro"
 
-#: src/14-json-rpc.md:357
+#: src/14-json-rpc.md:359
 msgid "JSON-RPC errors follow the standard format:"
 msgstr "Os erros JSON-RPC seguem o formato padrão:"
 
-#: src/14-json-rpc.md:362
+#: src/14-json-rpc.md:364
 msgid "\"error\""
 msgstr ""
 
-#: src/14-json-rpc.md:364
+#: src/14-json-rpc.md:366
 msgid "\"Invalid request\""
 msgstr ""
 
-#: src/14-json-rpc.md:370
+#: src/14-json-rpc.md:372
 msgid "Standard error codes:"
 msgstr "Códigos de erro padrão:"
 
-#: src/14-json-rpc.md:374
+#: src/14-json-rpc.md:376
 msgid "`-32700`"
 msgstr ""
 
-#: src/14-json-rpc.md:374
+#: src/14-json-rpc.md:376
 msgid "Parse error — invalid JSON"
 msgstr "Erro de análise — JSON inválido"
 
-#: src/14-json-rpc.md:375
+#: src/14-json-rpc.md:377
 msgid "`-32600`"
 msgstr ""
 
-#: src/14-json-rpc.md:375
+#: src/14-json-rpc.md:377
 msgid "Invalid request — not a valid JSON-RPC 2.0 object"
 msgstr "Requisição inválida — não é um objeto JSON-RPC 2.0 válido"
 
-#: src/14-json-rpc.md:376
+#: src/14-json-rpc.md:378
 msgid "`-32601`"
 msgstr ""
 
-#: src/14-json-rpc.md:376
+#: src/14-json-rpc.md:378
 msgid "Method not found"
 msgstr "Método não encontrado"
 
-#: src/14-json-rpc.md:377
+#: src/14-json-rpc.md:379
 msgid "`-32602`"
 msgstr ""
 
-#: src/14-json-rpc.md:377
+#: src/14-json-rpc.md:379
 msgid "Invalid params"
 msgstr "Parâmetros inválidos"
 
-#: src/14-json-rpc.md:378
+#: src/14-json-rpc.md:380
 msgid "`-32603`"
 msgstr ""
 
-#: src/14-json-rpc.md:378
+#: src/14-json-rpc.md:380
 msgid "Internal error"
 msgstr "Erro interno"
 
-#: src/14-json-rpc.md:380
+#: src/14-json-rpc.md:382
 msgid ""
 "Authentication failures return HTTP 401 before the JSON-RPC layer is "
 "reached. Authorization failures (wrong role) return a JSON-RPC error with "
@@ -11079,7 +11743,7 @@ msgstr ""
 "Todos os comandos CLI se conectam diretamente ao PostgreSQL. Forneça a URL "
 "de conexão definindo a variável de ambiente `DATABASE_URL`:"
 
-#: src/18-cli.md:32 src/18-cli.md:100
+#: src/18-cli.md:32 src/18-cli.md:71
 msgid "\"postgres://user:pass@localhost:5432/mycelium\""
 msgstr ""
 
@@ -11096,104 +11760,32 @@ msgid "Commands"
 msgstr ""
 
 #: src/18-cli.md:41
-msgid "`accounts create-seed-account`"
-msgstr ""
+msgid "Removed: `accounts create-seed-account`"
+msgstr "Removido: `accounts create-seed-account`"
 
 #: src/18-cli.md:43
 msgid ""
-"Creates the first **Staff** account in a fresh installation. This account is "
-"used to log in and perform all subsequent provisioning (create tenants, "
-"invite admins, etc.)."
+"The `accounts create-seed-account` command was removed in 10.0.0 together "
+"with password login. The first `Staff` account is now claimed through the "
+"staff bootstrap page (`/_adm/instance/bootstrap`, enabled by "
+"`core.accountLifeCycle.staffBootstrapSecret`); see [Account Types → First "
+"staff account](./15-account-types.md#first-staff-account). Accounts that "
+"were created by the command keep working: they sign in through the hosted "
+"login with the same email."
 msgstr ""
-"Cria a primeira conta **Staff** em uma instalação nova. Esta conta é usada "
-"para fazer login e realizar todo o provisionamento subsequente (criar "
-"tenants, convidar administradores, etc.)."
-
-#: src/18-cli.md:50
-msgid "**Arguments:**"
-msgstr "**Argumentos:**"
+"O comando `accounts create-seed-account` foi removido na 10.0.0 junto com o "
+"login por senha. A primeira conta `Staff` agora é reivindicada pela página "
+"de bootstrap de staff (`/_adm/instance/bootstrap`, habilitada por "
+"`core.accountLifeCycle.staffBootstrapSecret`); veja [Tipos de Conta → "
+"Primeira conta staff](./15-account-types.md#first-staff-account). As contas "
+"criadas pelo comando continuam funcionando: elas entram pelo login hospedado "
+"com o mesmo e-mail."
 
 #: src/18-cli.md:52
-msgid "Argument"
-msgstr ""
-
-#: src/18-cli.md:54
-msgid "`email`"
-msgstr ""
-
-#: src/18-cli.md:54
-msgid "Email address for the new account (used to log in)"
-msgstr "Endereço de e-mail da nova conta (usado para login)"
-
-#: src/18-cli.md:55
-msgid "`account_name`"
-msgstr ""
-
-#: src/18-cli.md:55
-msgid "Display name for the account (e.g. the organization name)"
-msgstr "Nome de exibição da conta (ex.: nome da organização)"
-
-#: src/18-cli.md:56
-msgid "`first_name`"
-msgstr ""
-
-#: src/18-cli.md:56
-msgid "User's first name"
-msgstr "Primeiro nome do usuário"
-
-#: src/18-cli.md:57
-msgid "`last_name`"
-msgstr ""
-
-#: src/18-cli.md:57
-msgid "User's last name"
-msgstr "Sobrenome do usuário"
-
-#: src/18-cli.md:59
-msgid ""
-"**Interactive prompt:** After the positional arguments, the CLI prompts for "
-"a password (hidden input)."
-msgstr ""
-"**Prompt interativo:** Após os argumentos posicionais, a CLI solicita uma "
-"senha (entrada oculta)."
-
-#: src/18-cli.md:61 src/18-cli.md:97
-msgid "**Example:**"
-msgstr "**Exemplo:**"
-
-#: src/18-cli.md:72
-msgid "**Notes:**"
-msgstr "**Observações:**"
-
-#: src/18-cli.md:73
-msgid ""
-"If a seed staff account already exists, the command exits with an "
-"informational message and does not create a duplicate."
-msgstr ""
-"Se uma conta staff seed já existe, o comando encerra com uma mensagem "
-"informativa e não cria uma duplicata."
-
-#: src/18-cli.md:75
-msgid ""
-"The created account has the `Staff` type (platform-wide administrative "
-"privileges)."
-msgstr ""
-"A conta criada tem o tipo `Staff` (privilégios administrativos em toda a "
-"plataforma)."
-
-#: src/18-cli.md:76
-msgid ""
-"After creation, use the magic-link or password login flow to authenticate "
-"and start provisioning tenants."
-msgstr ""
-"Após a criação, use o fluxo de login por magic link ou senha para autenticar "
-"e começar a provisionar tenants."
-
-#: src/18-cli.md:81
 msgid "`native-errors init`"
 msgstr ""
 
-#: src/18-cli.md:83
+#: src/18-cli.md:54
 msgid ""
 "Seeds the database with all native Mycelium error codes. These are the error "
 "codes that the core domain layer emits internally (prefixed `MYC`). Without "
@@ -11205,7 +11797,7 @@ msgstr ""
 "internamente (com prefixo `MYC`). Sem esta etapa, as respostas de erro que "
 "carregam códigos de domínio não terão mensagem legível."
 
-#: src/18-cli.md:91
+#: src/18-cli.md:62
 msgid ""
 "**No arguments.** The command reads `DATABASE_URL` (or prompts "
 "interactively) and inserts all built-in error codes. Codes that already "
@@ -11215,7 +11807,7 @@ msgstr ""
 "interativamente) e insere todos os códigos de erro integrados. Códigos que "
 "já existem são ignorados; apenas novos códigos são inseridos."
 
-#: src/18-cli.md:94
+#: src/18-cli.md:65
 msgid ""
 "**When to run:** Once, during initial installation, and again after "
 "upgrading to a new version of Mycelium that introduces new error codes."
@@ -11224,45 +11816,48 @@ msgstr ""
 "atualizar para uma nova versão do Mycelium que introduz novos códigos de "
 "erro."
 
-#: src/18-cli.md:100
+#: src/18-cli.md:68
+msgid "**Example:**"
+msgstr "**Exemplo:**"
+
+#: src/18-cli.md:71
 #, fuzzy
 msgid "# INFO: 42 native error codes registered\n"
 msgstr "Códigos de erro nativos"
 
-#: src/18-cli.md:106
+#: src/18-cli.md:77
 msgid "Typical installation order"
 msgstr "Ordem típica de instalação"
 
-#: src/18-cli.md:109
+#: src/18-cli.md:80
 msgid ""
 "# 1. Apply the database schema (complete — no separate migrations to run)\n"
 msgstr ""
 
-#: src/18-cli.md:111
+#: src/18-cli.md:82
 #, fuzzy
 msgid "# 2. Seed native error codes\n"
 msgstr "Códigos de erro nativos"
 
-#: src/18-cli.md:114
-#, fuzzy
-msgid "# 3. Create the first admin account\n"
-msgstr "Criar uma conta pessoal"
-
-#: src/18-cli.md:116
-msgid "\"My Platform\""
-msgstr ""
-
-#: src/18-cli.md:117
-msgid "# 4. Start the API server\n"
-msgstr ""
-
-#: src/18-cli.md:122
+#: src/18-cli.md:85
 msgid ""
-"After step 4, log in with `admin@example.com` and the password you set in "
-"step 3."
+"# 3. Start the API server (with core.accountLifeCycle.staffBootstrapSecret "
+"set)\n"
 msgstr ""
-"Após o passo 4, faça login com `admin@example.com` e a senha que você "
-"definiu no passo 3."
+"# 3. Inicie o servidor da API (com "
+"core.accountLifeCycle.staffBootstrapSecret definido)\n"
+
+#: src/18-cli.md:90
+msgid ""
+"Then claim the first staff account at `/_adm/instance/bootstrap` with the "
+"bootstrap secret and the code emailed to the administrator, and sign in "
+"through the hosted login (see [Account Types → First staff account](./15-"
+"account-types.md#first-staff-account))."
+msgstr ""
+"Depois, reivindique a primeira conta staff em `/_adm/instance/bootstrap` com "
+"o segredo de bootstrap e o código enviado por e-mail ao administrador, e "
+"entre pelo login hospedado (veja [Tipos de Conta → Primeira conta staff](./"
+"15-account-types.md#first-staff-account))."
 
 #: src/20-encryption-inventory.md:3
 msgid ""
@@ -11466,226 +12061,214 @@ msgstr "Provedores de Identidade Alternativos"
 msgid "Argon2id — verification only, no decryption"
 msgstr ""
 
-#: src/20-encryption-inventory.md:52
-msgid "Email confirmation token"
-msgstr ""
-
-#: src/20-encryption-inventory.md:52
-msgid "`UserRelatedMeta.token` (logical)"
-msgstr ""
-
-#: src/20-encryption-inventory.md:52
-msgid "Argon2 one-way hash"
-msgstr ""
-
-#: src/20-encryption-inventory.md:56
+#: src/20-encryption-inventory.md:55
 #, fuzzy
 msgid "Ciphertext format versions"
 msgstr "A versão resumida"
 
-#: src/20-encryption-inventory.md:58
+#: src/20-encryption-inventory.md:57
 #, fuzzy
 msgid "Version"
 msgstr "Tipo de Versão"
 
-#: src/20-encryption-inventory.md:58 src/08-release-process.md:28
+#: src/20-encryption-inventory.md:57 src/08-release-process.md:28
 msgid "Format"
 msgstr ""
 
-#: src/20-encryption-inventory.md:58
+#: src/20-encryption-inventory.md:57
 #, fuzzy
 msgid "When written"
 msgstr "Quando injetado"
 
-#: src/20-encryption-inventory.md:58
+#: src/20-encryption-inventory.md:57
 msgid "How detected"
 msgstr ""
 
-#: src/20-encryption-inventory.md:60
+#: src/20-encryption-inventory.md:59
 msgid "v1 (legacy)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:60
+#: src/20-encryption-inventory.md:59
 msgid "`base64(nonce₁₂ ‖ ciphertext ‖ tag₁₆)`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:60
+#: src/20-encryption-inventory.md:59
 msgid "Before Phase 1"
 msgstr ""
 
-#: src/20-encryption-inventory.md:60
+#: src/20-encryption-inventory.md:59
 msgid "No prefix"
 msgstr ""
 
-#: src/20-encryption-inventory.md:61
+#: src/20-encryption-inventory.md:60
 msgid "v2 (envelope)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:61
+#: src/20-encryption-inventory.md:60
 msgid "`v2:base64(nonce₁₂ ‖ ciphertext ‖ tag₁₆)`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:61
+#: src/20-encryption-inventory.md:60
 msgid "After Phase 1"
 msgstr ""
 
-#: src/20-encryption-inventory.md:61
+#: src/20-encryption-inventory.md:60
 msgid "Starts with `v2:`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:63
+#: src/20-encryption-inventory.md:62
 msgid ""
 "Decrypt functions detect the prefix automatically and route to the correct "
 "decryption path, so v1 and v2 data can coexist in the same deployment "
 "without downtime."
 msgstr ""
 
-#: src/20-encryption-inventory.md:69
+#: src/20-encryption-inventory.md:68
 msgid "AAD (Authenticated Additional Data)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:71
+#: src/20-encryption-inventory.md:70
 msgid ""
 "AAD prevents ciphertexts from being transplanted between tenants or between "
 "fields. The AAD scheme is:"
 msgstr ""
 
-#: src/20-encryption-inventory.md:78
+#: src/20-encryption-inventory.md:77
 #, fuzzy
 msgid "Field constant"
 msgstr "Constantes de cabeçalho"
 
-#: src/20-encryption-inventory.md:78
+#: src/20-encryption-inventory.md:77
 msgid "Bytes"
 msgstr ""
 
-#: src/20-encryption-inventory.md:80
+#: src/20-encryption-inventory.md:79
 msgid "`AAD_FIELD_TOTP_SECRET`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:80
+#: src/20-encryption-inventory.md:79
 #, fuzzy
 msgid "`b\"totp_secret\"`"
 msgstr "`tokenSecret`"
 
-#: src/20-encryption-inventory.md:81
+#: src/20-encryption-inventory.md:80
 msgid "`AAD_FIELD_TELEGRAM_BOT_TOKEN`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:81
+#: src/20-encryption-inventory.md:80
 msgid "`b\"telegram_bot_token\"`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:82
+#: src/20-encryption-inventory.md:81
 msgid "`AAD_FIELD_TELEGRAM_WEBHOOK_SECRET`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:82
+#: src/20-encryption-inventory.md:81
 msgid "`b\"telegram_webhook_secret\"`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:83
+#: src/20-encryption-inventory.md:82
 msgid "`AAD_FIELD_HTTP_SECRET`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:83
+#: src/20-encryption-inventory.md:82
 msgid "`b\"http_secret\"`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:85
+#: src/20-encryption-inventory.md:84
 msgid ""
 "DEK wrap/unwrap uses only `tenant_id.as_bytes()` as AAD (no field suffix)."
 msgstr ""
 
-#: src/20-encryption-inventory.md:89
+#: src/20-encryption-inventory.md:88
 msgid "`token_secret` is multi-purpose — rotation has side-effects"
 msgstr ""
 
-#: src/20-encryption-inventory.md:91
+#: src/20-encryption-inventory.md:90
 msgid ""
 "The `token_secret` configured in `AccountLifeCycle` is **not only** the KEK "
 "source. Its bytes are also consumed directly by non-envelope code paths:"
 msgstr ""
 
-#: src/20-encryption-inventory.md:94
+#: src/20-encryption-inventory.md:93
 msgid "Consumer"
 msgstr ""
 
-#: src/20-encryption-inventory.md:94
+#: src/20-encryption-inventory.md:93
 msgid "Role"
 msgstr ""
 
-#: src/20-encryption-inventory.md:94
+#: src/20-encryption-inventory.md:93
 msgid "Rotation impact"
 msgstr ""
 
-#: src/20-encryption-inventory.md:96
+#: src/20-encryption-inventory.md:95
 msgid "`AccountLifeCycle::derive_kek_bytes`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:96
+#: src/20-encryption-inventory.md:95
 msgid "KEK for wrap/unwrap of all DEKs"
 msgstr ""
 
-#: src/20-encryption-inventory.md:96
+#: src/20-encryption-inventory.md:95
 msgid "Re-wrap DEKs via `myc-cli rotate-kek` (TODO)."
 msgstr ""
 
-#: src/20-encryption-inventory.md:97
+#: src/20-encryption-inventory.md:96
 msgid "`encrypt_string::build_aes_key` (v1 legacy path)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:97
+#: src/20-encryption-inventory.md:96
 msgid "KEK for ciphertexts written before Phase 1"
 msgstr ""
 
-#: src/20-encryption-inventory.md:97
+#: src/20-encryption-inventory.md:96
 msgid ""
 "Stays readable only while `token_secret` is unchanged; migrate to v2 before "
 "rotating."
 msgstr ""
 
-#: src/20-encryption-inventory.md:98
+#: src/20-encryption-inventory.md:97
 msgid "`HttpSecret::decrypt_me` (v1 branch)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:98 src/20-encryption-inventory.md:99
+#: src/20-encryption-inventory.md:97 src/20-encryption-inventory.md:98
 msgid "Indirect — routes through the legacy path"
 msgstr ""
 
-#: src/20-encryption-inventory.md:98 src/20-encryption-inventory.md:99
+#: src/20-encryption-inventory.md:97 src/20-encryption-inventory.md:98
 msgid "Same as above."
 msgstr ""
 
-#: src/20-encryption-inventory.md:99
+#: src/20-encryption-inventory.md:98
 msgid "`Totp::decrypt_me` (v1 branch)"
 msgstr ""
 
-#: src/20-encryption-inventory.md:100
+#: src/20-encryption-inventory.md:99
 msgid "`UserAccountScope::sign_token`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:100
+#: src/20-encryption-inventory.md:99
 msgid ""
 "Independent — consumes `hmacSecrets[hmacPrimaryVersion]`, no longer routes "
 "through `token_secret`"
 msgstr ""
 
-#: src/20-encryption-inventory.md:100
+#: src/20-encryption-inventory.md:99
 msgid ""
 "Decoupled from KEK rotation. Rotate via the separate versioned procedure "
 "documented in [HMAC Key Rotation](./22-hmac-key-rotation.md)."
 msgstr ""
 
-#: src/20-encryption-inventory.md:102
+#: src/20-encryption-inventory.md:101
 msgid "Rotate `token_secret` only after:"
 msgstr ""
 
-#: src/20-encryption-inventory.md:104
+#: src/20-encryption-inventory.md:103
 msgid "`migrate-dek --dry-run` reports zero `v1` fields remaining, **and**"
 msgstr ""
 
-#: src/20-encryption-inventory.md:105
+#: src/20-encryption-inventory.md:104
 msgid ""
 "A `rotate-kek` pass (see the Envelope Encryption Migration Guide) has re-"
 "wrapped every tenant's DEK under the new KEK. HMAC-protected connection "
@@ -11694,7 +12277,7 @@ msgid ""
 "rotation.md))."
 msgstr ""
 
-#: src/20-encryption-inventory.md:113
+#: src/20-encryption-inventory.md:112
 msgid ""
 "See [Envelope Encryption Migration Guide](./21-envelope-encryption-"
 "migration.md) for step-by-step operator instructions on KEK rotation. See "
@@ -12973,10 +13556,10 @@ msgstr "Funcionalidades completas"
 
 #: src/08-release-process.md:211
 msgid ""
-"\"feat(auth): add passwordless authentication\n"
+"\"feat(auth): add hosted email login\n"
 "\n"
-"Implements magic link authentication flow for users.\n"
-"Users can now sign in by clicking a link sent to their email.\n"
+"Implements the gateway-hosted email-code login for users.\n"
+"Users can now sign in with a one-time code sent to their email.\n"
 "\n"
 "Fixes #110\""
 msgstr ""
@@ -13853,6 +14436,157 @@ msgstr ""
 "ciclo é o fluxo de identidade/perfil de uma requisição; use-os para comparar "
 "a primeira requisição (geralmente mais `resolved`) vs. requisições "
 "posteriores (geralmente mais `from_cache`)."
+
+#~ msgid "Lifetime of temporary JWTs (default 300). No current flow issues one"
+#~ msgstr ""
+#~ "Validade dos JWTs temporários (padrão 300). Nenhum fluxo atual emite um"
+
+#~ msgid "Activate user via email token"
+#~ msgstr "Ativar usuário via token de e-mail"
+
+#~ msgid ""
+#~ "Mycelium ships with built-in email + magic-link login. No passwords "
+#~ "required — the user enters their email, receives a one-time link, and "
+#~ "gets a JWT token."
+#~ msgstr ""
+#~ "O Mycelium inclui login integrado por e-mail + magic link. Nenhuma senha "
+#~ "é necessária — o usuário informa seu e-mail, recebe um link de uso único "
+#~ "e obtém um token JWT."
+
+#~ msgid "Magic link (email login)"
+#~ msgstr "Magic link (login por e-mail)"
+
+#~ msgid ""
+#~ "Magic link is the default authentication method. No passwords required — "
+#~ "the user enters their email and receives a one-time link."
+#~ msgstr ""
+#~ "O magic link é o método de autenticação padrão. Sem senhas — o usuário "
+#~ "insere seu e-mail e recebe um link de uso único."
+
+#~ msgid ""
+#~ "Users can add a second factor using any TOTP authenticator app (Google "
+#~ "Authenticator, Authy, 1Password, etc.)."
+#~ msgstr ""
+#~ "Os usuários podem adicionar um segundo fator usando qualquer aplicativo "
+#~ "autenticador TOTP (Google Authenticator, Authy, 1Password, etc.)."
+
+#~ msgid ""
+#~ "When 2FA is enabled, the magic link login response includes "
+#~ "`totp_required: true`. The client must then call:"
+#~ msgstr ""
+#~ "Quando o 2FA está habilitado, a resposta do login por magic link inclui "
+#~ "`totp_required: true`. O cliente deve então chamar:"
+
+#~ msgid ""
+#~ "Only after a successful TOTP check does the session have full access."
+#~ msgstr ""
+#~ "Somente após uma verificação TOTP bem-sucedida a sessão terá acesso "
+#~ "completo."
+
+#~ msgid "Requires a valid TOTP token to confirm the user's intent."
+#~ msgstr "Requer um token TOTP válido para confirmar a intenção do usuário."
+
+#~ msgid ""
+#~ "The first `Staff` account is created via the CLI (`myc-cli accounts "
+#~ "create-seed-account`). See [CLI Reference](./18-cli.md)."
+#~ msgstr ""
+#~ "A primeira conta `Staff` é criada via CLI (`myc-cli accounts create-seed-"
+#~ "account`). Veja a [Referência da CLI](./18-cli.md)."
+
+#~ msgid ""
+#~ "The first `Staff` account in a fresh installation is created from the CLI "
+#~ "before any user can log in:"
+#~ msgstr ""
+#~ "A primeira conta `Staff` em uma instalação nova é criada pela CLI antes "
+#~ "que qualquer usuário possa fazer login:"
+
+#~ msgid "See [CLI Reference](./18-cli.md) for the full command reference."
+#~ msgstr ""
+#~ "Consulte [Referência da CLI](./18-cli.md) para a referência completa de "
+#~ "comandos."
+
+#~ msgid "Register a new user credential"
+#~ msgstr "Registrar uma nova credencial de usuário"
+
+#~ msgid "Start password reset flow"
+#~ msgstr "Iniciar fluxo de redefinição de senha"
+
+#~ msgid "Complete password reset"
+#~ msgstr "Concluir redefinição de senha"
+
+#~ msgid "Validate credentials"
+#~ msgstr "Validar credenciais"
+
+#~ msgid "Begin TOTP 2FA setup"
+#~ msgstr "Iniciar configuração do 2FA TOTP"
+
+#~ msgid "Verify a TOTP code"
+#~ msgstr "Verificar um código TOTP"
+
+#~ msgid "Disable TOTP 2FA"
+#~ msgstr "Desativar 2FA TOTP"
+
+#~ msgid ""
+#~ "Creates the first **Staff** account in a fresh installation. This account "
+#~ "is used to log in and perform all subsequent provisioning (create "
+#~ "tenants, invite admins, etc.)."
+#~ msgstr ""
+#~ "Cria a primeira conta **Staff** em uma instalação nova. Esta conta é "
+#~ "usada para fazer login e realizar todo o provisionamento subsequente "
+#~ "(criar tenants, convidar administradores, etc.)."
+
+#~ msgid "**Arguments:**"
+#~ msgstr "**Argumentos:**"
+
+#~ msgid "Email address for the new account (used to log in)"
+#~ msgstr "Endereço de e-mail da nova conta (usado para login)"
+
+#~ msgid "Display name for the account (e.g. the organization name)"
+#~ msgstr "Nome de exibição da conta (ex.: nome da organização)"
+
+#~ msgid "User's first name"
+#~ msgstr "Primeiro nome do usuário"
+
+#~ msgid "User's last name"
+#~ msgstr "Sobrenome do usuário"
+
+#~ msgid ""
+#~ "**Interactive prompt:** After the positional arguments, the CLI prompts "
+#~ "for a password (hidden input)."
+#~ msgstr ""
+#~ "**Prompt interativo:** Após os argumentos posicionais, a CLI solicita uma "
+#~ "senha (entrada oculta)."
+
+#~ msgid "**Notes:**"
+#~ msgstr "**Observações:**"
+
+#~ msgid ""
+#~ "If a seed staff account already exists, the command exits with an "
+#~ "informational message and does not create a duplicate."
+#~ msgstr ""
+#~ "Se uma conta staff seed já existe, o comando encerra com uma mensagem "
+#~ "informativa e não cria uma duplicata."
+
+#~ msgid ""
+#~ "The created account has the `Staff` type (platform-wide administrative "
+#~ "privileges)."
+#~ msgstr ""
+#~ "A conta criada tem o tipo `Staff` (privilégios administrativos em toda a "
+#~ "plataforma)."
+
+#~ msgid ""
+#~ "After creation, use the magic-link or password login flow to authenticate "
+#~ "and start provisioning tenants."
+#~ msgstr ""
+#~ "Após a criação, use o fluxo de login por magic link ou senha para "
+#~ "autenticar e começar a provisionar tenants."
+
+#~ msgid ""
+#~ "After step 4, log in with `admin@example.com` and the password you set in "
+#~ "step 3."
+#~ msgstr ""
+#~ "Após o passo 4, faça login com `admin@example.com` e a senha que você "
+#~ "definiu no passo 3."
 
 #~ msgid ""
 #~ "The built-in (native) error codes are seeded into the database on first "

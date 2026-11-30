@@ -10,9 +10,9 @@ const WIDTH: usize = 72;
 /// (table-based layout, inline styles), which are unreadable when dumped raw
 /// to a log; this converts the body to plain text, surfaces every link on its
 /// own copyable line, and frames recipient/subject/body so a developer can
-/// read a magic-link code straight from stdout.
+/// read a login code straight from stdout.
 ///
-/// Template-agnostic: works for any HTML email (magic-link, password-reset,
+/// Template-agnostic: works for any HTML email (hosted-login, bootstrap,
 /// ...), no per-template special-casing.
 pub fn render_stub_email_for_terminal(message: &Message) -> String {
     let rule = "═".repeat(WIDTH);
@@ -138,14 +138,16 @@ mod tests {
     fn renders_recipient_subject_and_link() {
         let html = r#"<html><body>
             <p>Here's your login link. Click the button below.</p>
-            <a href="https://app.mycelium.com/magic-link/abc123">View Login Code</a>
+            <a href="https://app.mycelium.com/hosted-login/abc123">View Login Code</a>
             </body></html>"#;
 
         let rendered = render_stub_email_for_terminal(&sample_message(html));
 
         assert!(rendered.contains("user@mycelium.com"));
         assert!(rendered.contains("Your Login Link"));
-        assert!(rendered.contains("https://app.mycelium.com/magic-link/abc123"));
+        assert!(
+            rendered.contains("https://app.mycelium.com/hosted-login/abc123")
+        );
         assert!(rendered.contains("not actually delivered"));
     }
 

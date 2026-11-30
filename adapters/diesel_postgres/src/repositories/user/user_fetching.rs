@@ -16,7 +16,7 @@ use myc_core::domain::{
     dtos::{
         email::Email,
         native_error_codes::NativeErrorCodes,
-        user::{MultiFactorAuthentication, PasswordHash, Provider, User},
+        user::{MultiFactorAuthentication, Provider, User},
     },
     entities::UserFetching,
 };
@@ -66,19 +66,9 @@ impl UserFetching for UserFetchingSqlDbRepository {
         match result {
             None => Ok(FetchResponseKind::NotFound(None)),
             Some((user_record, provider_record)) => {
-                let provider = if let Some(password_hash) =
-                    provider_record.password_hash
-                {
-                    Provider::Internal(PasswordHash::new_from_hash(
-                        password_hash,
-                    ))
-                } else if let Some(name) = provider_record.name {
-                    Provider::External(name)
-                } else {
-                    return fetching_err(
-                        "User has invalid provider configuration",
-                    )
-                    .as_error();
+                let provider = match provider_record.name {
+                    Some(name) => Provider::External(name),
+                    None => Provider::Internal,
                 };
 
                 let mut user = User::new(
@@ -142,19 +132,9 @@ impl UserFetching for UserFetchingSqlDbRepository {
         match result {
             None => Ok(FetchResponseKind::NotFound(None)),
             Some((user_record, provider_record)) => {
-                let provider = if let Some(password_hash) =
-                    provider_record.password_hash
-                {
-                    Provider::Internal(PasswordHash::new_from_hash(
-                        password_hash,
-                    ))
-                } else if let Some(name) = provider_record.name {
-                    Provider::External(name)
-                } else {
-                    return fetching_err(
-                        "User has invalid provider configuration",
-                    )
-                    .as_error();
+                let provider = match provider_record.name {
+                    Some(name) => Provider::External(name),
+                    None => Provider::Internal,
                 };
 
                 let mut user = User::new(
@@ -225,19 +205,9 @@ impl UserFetching for UserFetchingSqlDbRepository {
                     return Ok(FetchResponseKind::NotFound(None));
                 };
 
-                let provider = if let Some(password_hash) =
-                    provider_record.password_hash
-                {
-                    Provider::Internal(PasswordHash::new_from_hash(
-                        password_hash,
-                    ))
-                } else if let Some(name) = provider_record.name {
-                    Provider::External(name)
-                } else {
-                    return fetching_err(
-                        "User has invalid provider configuration",
-                    )
-                    .as_error();
+                let provider = match provider_record.name {
+                    Some(name) => Provider::External(name),
+                    None => Provider::Internal,
                 };
 
                 let mut user = User::new(

@@ -1,6 +1,6 @@
 # Alternative Identity Providers
 
-By default, Mycelium authenticates users through email + magic link. Alternative IdPs let users
+By default, Mycelium authenticates users through its hosted email-code login. Alternative IdPs let users
 prove who they are using an account they already have on another platform — for example, Telegram.
 
 When authentication succeeds, the downstream service receives the same `x-mycelium-profile`
@@ -16,7 +16,7 @@ different token types**, each sent in a different header.
 
 ### JWT — `Authorization: Bearer <jwt>`
 
-Issued by email+password login and magic-link verification. A standard JSON Web Token.
+Issued by the hosted login (`POST /_adm/hosted-login/token`). A standard JSON Web Token.
 Clients send it as `Authorization: Bearer <jwt>`. The gateway verifies the JWT signature
 to extract the caller's email, then resolves the full profile.
 
@@ -115,7 +115,7 @@ Mycelium so the gateway can use them.
 
 #### Step 1 — Store bot credentials in Mycelium
 
-Carlos calls this endpoint using his JWT (issued when he logged in via magic-link):
+Carlos calls this endpoint using his JWT (issued when he signed in through the hosted login):
 
 ```http
 POST /_adm/tenant-owner/telegram/config
@@ -171,7 +171,7 @@ it, the app reads the cryptographically signed `initData` that Telegram injects 
 session. This `initData` proves to Mycelium that the Telegram user opening the app is who they claim
 to be, because it is signed with the bot token.
 
-The Mini App sends (using Maria's JWT from her original magic-link login):
+The Mini App sends (using Maria's JWT from her original hosted login):
 
 ```http
 POST /auth/telegram/link
@@ -210,7 +210,7 @@ Authorization: Bearer <maria-jwt>
 **The problem:** Acme built a web app inside Telegram (`@AcmeHRBot`) where employees can check
 their remaining vacation days, submit expense reports, and view assigned tasks. The backend API
 that serves this data is protected by Mycelium: it only responds to authenticated users and injects
-their profile into every request. The Mini App cannot ask Maria to type her email and password —
+their profile into every request. The Mini App cannot send Maria through the email-code login —
 she's already inside Telegram. Telegram is the identity.
 
 **The solution:** The Mini App exchanges Telegram's `initData` for a Mycelium connection string.
@@ -287,6 +287,9 @@ Response on success:
 
 - Public endpoint — no `Authorization` header required.
 - Returns `401` if `initData` is invalid or expired.
+- Returns `403` (`MYC00044`) if the linked account type is covered by `[auth.totp] requiredFor`.
+  Telegram login has no TOTP step, so covered accounts (staff, managers) must use the hosted
+  login.
 - Returns `404` if Telegram user ID is not linked to any account in this tenant.
 - Returns `422` if the tenant has not completed admin Step 1.
 
@@ -482,6 +485,11 @@ the admin provisioning step.
 : The `initData` HMAC check failed. Causes: wrong bot token stored in Mycelium, `initData`
   expired (Telegram signs `initData` with a short-lived timestamp), or the string was modified
   in transit. Re-read `initData` from `window.Telegram.WebApp.initData` and retry immediately.
+
+**`403` (`MYC00044`) on login**
+: The linked account is a type covered by `[auth.totp] requiredFor` (see
+  [TOTP policy](./11-authentication-flows.md#totp-policy)). Such accounts must sign in through
+  the hosted login, which enforces the second factor.
 
 **`404` on login**
 : The Telegram user ID extracted from `initData` is not linked to any Mycelium account in this

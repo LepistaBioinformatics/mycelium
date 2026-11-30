@@ -22,14 +22,12 @@ pub(crate) use account_manager::{
 };
 pub(crate) use audit::FetchResourceAuditTrailParams;
 pub(crate) use beginners::{
-    AcceptInvitationParams, CheckEmailPasswordValidityParams,
-    CheckTokenAndActivateUserParams, CheckTokenAndResetPasswordParams,
-    CreateAccountMetaParams, CreateConnectionStringParams,
-    CreateDefaultAccountParams, CreateDefaultUserParams,
-    CreateNotificationConnectionStringParams, DeleteAccountMetaParams,
-    DeleteConnectionStringParams, DeleteMyAccountParams, FetchMyProfileParams,
-    FetchTenantPublicInfoParams, RevokeConnectionStringParams,
-    StartPasswordRedefinitionParams, TotpCheckTokenParams, TotpDisableParams,
+    AcceptInvitationParams, CreateAccountMetaParams,
+    CreateConnectionStringParams, CreateDefaultAccountParams,
+    CreateDefaultUserParams, CreateNotificationConnectionStringParams,
+    DeleteAccountMetaParams, DeleteConnectionStringParams,
+    DeleteMyAccountParams, FetchMyProfileParams, FetchTenantPublicInfoParams,
+    RevokeConnectionStringParams, TotpDisableParams,
     TotpFinishActivationParams, TotpStartActivationParams,
     UpdateAccountMetaParams, UpdateOwnAccountNameParams,
 };
@@ -58,7 +56,8 @@ pub(crate) use managers::{
 };
 pub(crate) use service::ListDiscoverableServicesParams;
 pub(crate) use staff::{
-    DowngradeAccountPrivilegesParams, UpgradeAccountPrivilegesParams,
+    DowngradeAccountPrivilegesParams, ResetUserTotpParams,
+    UpgradeAccountPrivilegesParams,
 };
 pub(crate) use subscriptions_manager::{
     CreateRoleAssociatedAccountParams, CreateSubscriptionAccountParams,

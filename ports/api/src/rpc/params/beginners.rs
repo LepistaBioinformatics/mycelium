@@ -164,7 +164,7 @@ pub struct DeleteConnectionStringParams {
 }
 
 // ---------------------------------------------------------------------------
-// Users (create default user, token activation, password reset, TOTP)
+// Users (create default user, token activation, TOTP)
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize, JsonSchema)]
@@ -173,41 +173,11 @@ pub struct CreateDefaultUserParams {
     pub email: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
-    pub password: Option<String>,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct CheckTokenAndActivateUserParams {
-    pub token: String,
-    pub email: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct StartPasswordRedefinitionParams {
-    pub email: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct CheckTokenAndResetPasswordParams {
-    pub token: String,
-    pub email: String,
-    pub new_password: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct CheckEmailPasswordValidityParams {
-    pub email: String,
-    pub password: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TotpStartActivationParams {
-    pub email: String,
     #[schemars(description = "If true, return QR code URL")]
     pub qr_code: Option<bool>,
 }
@@ -215,21 +185,12 @@ pub struct TotpStartActivationParams {
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TotpFinishActivationParams {
-    pub email: String,
-    pub token: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct TotpCheckTokenParams {
-    pub email: String,
     pub token: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TotpDisableParams {
-    pub email: String,
     pub token: String,
 }
 

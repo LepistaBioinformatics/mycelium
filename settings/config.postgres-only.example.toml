@@ -203,7 +203,6 @@ visibilityTimeoutSecs = 240
 [auth.internal.enabled]
 jwtSecret = { env = "MYC_JWT_SECRET" }
 jwtExpiresIn = 43200
-tmpExpiresIn = 300
 
 # Gateway-hosted email login (OAuth 2.0 authorization code + PKCE S256).
 # Optional -- disabled when omitted. Each client lists the exact redirect URIs
@@ -215,6 +214,16 @@ tmpExpiresIn = 300
 # clients = [
 #   { clientId = "webapp", redirectUris = ["http://localhost:5173/callback"] },
 # ]
+
+# TOTP policy. Optional -- when omitted no account type is forced to use TOTP
+# (users who enrolled on their own are still challenged at login). Covered
+# accounts must enroll a TOTP app during hosted login before a session is
+# issued, and cannot disable it. Values: "staff" | "manager". "manager" also
+# covers staff accounts (staff hold manager privileges). Tenant managers are
+# never covered. Unknown values make the gateway refuse to start.
+#
+# [auth.totp]
+# requiredFor = ["staff", "manager"]
 
 # ------------------------------------------------------------------------------
 # API PORT

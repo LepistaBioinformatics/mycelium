@@ -36,7 +36,7 @@ can do and which management operations apply to it.
 ```
 
 A personal account belonging to a human user. The default type for end users who log in via
-email/password, magic link, OAuth, or any configured external IdP (e.g. Telegram).
+the hosted email-code login, OAuth, or any configured external IdP (e.g. Telegram).
 
 - Has no administrative privileges by default.
 - Can belong to multiple tenants simultaneously by being *guested* into tenant-scoped
@@ -53,8 +53,9 @@ A platform-level administrative account for operators who control the entire Myc
 Staff accounts can create tenants, manage platform-wide guest roles, and upgrade or downgrade
 other accounts. They are **not** tenant-scoped — they act across all tenants.
 
-The first `Staff` account is created via the CLI (`myc-cli accounts create-seed-account`).
-See [CLI Reference](./18-cli.md).
+The first `Staff` account is claimed through the staff bootstrap page (see
+[First staff account](#first-staff-account)). Staff accounts can be required to use TOTP with
+`[auth.totp] requiredFor` (see [TOTP policy](./11-authentication-flows.md#totp-policy)).
 
 ### `Manager`
 
@@ -246,15 +247,19 @@ When a request arrives at an admin route (e.g. `POST /_adm/tenant-owner/...`), M
 
 ---
 
-## Seed account
+## First staff account
 
-The first `Staff` account in a fresh installation is created from the CLI before any user
-can log in:
+The first `Staff` account in a fresh installation is claimed once, through a page served by
+the gateway. It replaces the former CLI command `myc-cli accounts create-seed-account`, removed
+in 10.0.0.
 
-```bash
-myc-cli accounts create-seed-account \
-  --name "Platform Admin" \
-  --email admin@example.com
-```
+1. Set `core.accountLifeCycle.staffBootstrapSecret` in the configuration. While it is set and
+   the instance is unclaimed, nobody can sign in.
+2. Open `/_adm/instance/bootstrap`, enter the secret and the administrator's email, and request
+   a code.
+3. Enter the 6-digit code sent to that email. The account is claimed as `Staff`. No session is
+   issued (`200 {}`).
+4. Sign in through the hosted login. When `[auth.totp] requiredFor` covers staff, this first
+   login asks the administrator to enroll an authenticator app.
 
-See [CLI Reference](./18-cli.md) for the full command reference.
+See [Authentication Flows](./11-authentication-flows.md) for the login flow.

@@ -1,31 +1,20 @@
 use crate::{
     config::SqliteDbPoolProvider,
-    models::{
-        identity_provider::IdentityProvider as IdentityProviderModel,
-        user::User as UserModel,
-    },
+    models::user::User as UserModel,
     repositories::account::created_at_from_text,
-    schema::{identity_provider, user},
+    schema::user,
     types::{naive_timestamp_to_text, uuid_from_text, uuid_to_text},
 };
-
-enum UpdatePasswordResponse {
-    UserNotFound,
-    PasswordUpdated,
-    SamePassword,
-    UnableToValidatePassword,
-}
-
-use UpdatePasswordResponse::*;
 
 use async_trait::async_trait;
 use chrono::Local;
 use diesel::prelude::*;
+use diesel::SqliteConnection;
 use myc_core::domain::{
     dtos::{
         email::Email,
         native_error_codes::NativeErrorCodes,
-        user::{MultiFactorAuthentication, PasswordHash, User},
+        user::{MultiFactorAuthentication, User},
     },
     entities::UserUpdating,
 };
@@ -101,100 +90,6 @@ impl UserUpdating for UserUpdatingSqlDbRepository {
         ))
     }
 
-    #[tracing::instrument(name = "update_password", skip_all)]
-    async fn update_password(
-        &self,
-        user_id: Uuid,
-        new_password: PasswordHash,
-    ) -> Result<
-        UpdatingResponseKind<(Option<NativeErrorCodes>, bool)>,
-        MappedErrors,
-    > {
-        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
-            updating_err(format!("Failed to get DB connection: {}", e))
-                .with_code(NativeErrorCodes::MYC00001)
-        })?;
-
-        let user_id_text = uuid_to_text(&user_id);
-
-        let result = conn
-            .transaction::<UpdatePasswordResponse, diesel::result::Error, _>(
-                |conn| {
-                    // Get current password
-                    let provider = identity_provider::table
-                        .filter(identity_provider::user_id.eq(&user_id_text))
-                        .select(IdentityProviderModel::as_select())
-                        .first::<IdentityProviderModel>(conn)
-                        .optional()?;
-
-                    let provider = match provider {
-                        None => {
-                            return Ok(UserNotFound);
-                        }
-                        Some(p) => p,
-                    };
-
-                    let old_password = PasswordHash::new_from_hash(
-                        provider
-                            .password_hash
-                            .expect("Password hash not found"),
-                    );
-
-                    // Check if new password is same as old
-                    if let Some(new_raw_pass) = new_password.get_raw_password()
-                    {
-                        if old_password
-                            .check_password(new_raw_pass.as_bytes())
-                            .is_ok()
-                        {
-                            return Ok(SamePassword);
-                        }
-                    } else {
-                        return Ok(UnableToValidatePassword);
-                    }
-
-                    // Update password
-                    diesel::update(identity_provider::table)
-                        .filter(identity_provider::user_id.eq(&user_id_text))
-                        .set(
-                            identity_provider::password_hash
-                                .eq(Some(new_password.hash)),
-                        )
-                        .execute(conn)?;
-
-                    Ok(PasswordUpdated)
-                },
-            );
-
-        match result {
-            Ok(msg) => match msg {
-                PasswordUpdated => {
-                    Ok(UpdatingResponseKind::Updated((None, true)))
-                }
-                UserNotFound => Ok(UpdatingResponseKind::NotUpdated(
-                    (Some(NativeErrorCodes::MYC00009), false),
-                    "Unable to find target user".to_string(),
-                )),
-                SamePassword => Ok(UpdatingResponseKind::NotUpdated(
-                    (Some(NativeErrorCodes::MYC00011), false),
-                    "New Password is the same as the old one".to_string(),
-                )),
-                UnableToValidatePassword => {
-                    Ok(UpdatingResponseKind::NotUpdated(
-                        (Some(NativeErrorCodes::MYC00012), false),
-                        "Unable to validate password".to_string(),
-                    ))
-                }
-            },
-            Err(e) => if e == diesel::result::Error::NotFound {
-                updating_err(format!("Invalid user type: {:?}", user_id))
-            } else {
-                updating_err(format!("Failed to update password: {}", e))
-            }
-            .as_error(),
-        }
-    }
-
     #[tracing::instrument(name = "update_mfa", skip_all)]
     async fn update_mfa(
         &self,
@@ -221,5 +116,160 @@ impl UserUpdating for UserUpdatingSqlDbRepository {
             }
             .as_error(),
         }
+    }
+
+    #[tracing::instrument(name = "compare_and_update_mfa", skip_all)]
+    async fn compare_and_update_mfa(
+        &self,
+        user_id: Uuid,
+        expected: MultiFactorAuthentication,
+        mfa: MultiFactorAuthentication,
+    ) -> Result<bool, MappedErrors> {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            updating_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        let mfa_text = serde_json::to_string(&mfa).map_err(|e| {
+            updating_err(format!("Failed to serialize MFA: {}", e))
+        })?;
+
+        // IMMEDIATE so the read and the write are one atomic step.
+        conn.immediate_transaction(|conn| {
+            compare_and_set_mfa(conn, &user_id, &expected, mfa_text)
+        })
+        .or_else(|e| {
+            updating_err(format!("Failed to update MFA: {}", e)).as_error()
+        })
+    }
+}
+
+/// The stored text is parsed and compared structurally, so a value written
+/// with another key order or formatting still matches.
+fn compare_and_set_mfa(
+    conn: &mut SqliteConnection,
+    user_id: &Uuid,
+    expected: &MultiFactorAuthentication,
+    mfa_text: String,
+) -> Result<bool, diesel::result::Error> {
+    let id = uuid_to_text(user_id);
+
+    let stored: Option<String> = user::table
+        .find(&id)
+        .select(user::mfa)
+        .first(conn)
+        .optional()?
+        .flatten();
+
+    let matches = stored
+        .and_then(|text| {
+            serde_json::from_str::<MultiFactorAuthentication>(&text).ok()
+        })
+        .is_some_and(|stored| stored == *expected);
+
+    if !matches {
+        return Ok(false);
+    }
+
+    diesel::update(user::table.find(&id))
+        .set(user::mfa.eq(Some(mfa_text)))
+        .execute(conn)
+        .map(|rows| rows == 1)
+}
+
+// * ---------------------------------------------------------------------------
+// * TESTS
+// * ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        repositories::user::UserRegistrationSqlDbRepository,
+        test_support::setup_temp_db,
+    };
+    use myc_core::domain::{
+        dtos::user::{Provider, Totp},
+        entities::UserRegistration,
+    };
+    use mycelium_base::entities::GetOrCreateResponseKind;
+
+    fn totp(verified: bool, step: Option<u64>) -> MultiFactorAuthentication {
+        MultiFactorAuthentication {
+            totp: Totp::Enabled {
+                verified,
+                issuer: "Mycelium".to_string(),
+                secret: Some("v2:encrypted".to_string()),
+                last_verified_step: step,
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn compare_and_update_mfa_writes_only_over_the_expected_value(
+    ) -> Result<(), MappedErrors> {
+        let db = setup_temp_db();
+        let registration = UserRegistrationSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+        let updating = UserUpdatingSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+
+        let user = User::new(
+            None,
+            "owner".into(),
+            Email::from_string("owner@acme.test".into())?,
+            None,
+            None,
+            true,
+            Local::now(),
+            None,
+            None,
+            Some(Provider::Internal),
+        );
+        let GetOrCreateResponseKind::Created(created) =
+            registration.get_or_create(user).await?
+        else {
+            panic!("expected the user to be created");
+        };
+        let user_id = created.id.expect("created user must have an id");
+
+        updating.update_mfa(user_id, totp(false, None)).await?;
+
+        // The stored value matches: written
+        assert!(
+            updating
+                .compare_and_update_mfa(
+                    user_id,
+                    totp(false, None),
+                    totp(true, Some(10)),
+                )
+                .await?
+        );
+
+        // A second writer holding the old snapshot loses
+        assert!(
+            !updating
+                .compare_and_update_mfa(
+                    user_id,
+                    totp(false, None),
+                    totp(true, Some(10)),
+                )
+                .await?
+        );
+
+        // The newer snapshot still wins
+        assert!(
+            updating
+                .compare_and_update_mfa(
+                    user_id,
+                    totp(true, Some(10)),
+                    totp(true, Some(11)),
+                )
+                .await?
+        );
+
+        Ok(())
     }
 }

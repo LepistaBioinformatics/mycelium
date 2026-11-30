@@ -55,20 +55,10 @@ pub const BEGINNERS_TOKENS_LIST_NOTIFICATION_SERVICES: &str =
     "beginners.tokens.listNotificationServices";
 pub const BEGINNERS_TOKENS_REVOKE: &str = "beginners.tokens.revoke";
 pub const BEGINNERS_USERS: &str = "beginners.users.create";
-pub const BEGINNERS_USERS_CHECK_TOKEN_AND_ACTIVATE_USER: &str =
-    "beginners.users.checkTokenAndActivateUser";
-pub const BEGINNERS_USERS_START_PASSWORD_REDEFINITION: &str =
-    "beginners.users.startPasswordRedefinition";
-pub const BEGINNERS_USERS_CHECK_TOKEN_AND_RESET_PASSWORD: &str =
-    "beginners.users.checkTokenAndResetPassword";
-pub const BEGINNERS_USERS_CHECK_EMAIL_PASSWORD_VALIDITY: &str =
-    "beginners.users.checkEmailPasswordValidity";
 pub const BEGINNERS_USERS_TOTP_START_ACTIVATION: &str =
     "beginners.users.totpStartActivation";
 pub const BEGINNERS_USERS_TOTP_FINISH_ACTIVATION: &str =
     "beginners.users.totpFinishActivation";
-pub const BEGINNERS_USERS_TOTP_CHECK_TOKEN: &str =
-    "beginners.users.totpCheckToken";
 pub const BEGINNERS_USERS_TOTP_DISABLE: &str = "beginners.users.totpDisable";
 
 // Guest manager
@@ -194,6 +184,7 @@ pub const STAFF_ACCOUNTS_UPGRADE_PRIVILEGES: &str =
     "staff.accounts.upgradePrivileges";
 pub const STAFF_ACCOUNTS_DOWNGRADE_PRIVILEGES: &str =
     "staff.accounts.downgradePrivileges";
+pub const STAFF_USERS_RESET_TOTP: &str = "staff.users.resetTotp";
 
 // Federation (staff only; `federation` feature)
 #[cfg(feature = "federation")]

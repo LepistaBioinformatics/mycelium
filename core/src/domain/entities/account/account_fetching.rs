@@ -4,6 +4,8 @@ use crate::domain::dtos::{
 };
 
 use async_trait::async_trait;
+#[cfg(test)]
+use mockall::automock;
 use mycelium_base::{
     entities::{FetchManyResponseKind, FetchResponseKind},
     utils::errors::MappedErrors,
@@ -11,6 +13,7 @@ use mycelium_base::{
 use shaku::Interface;
 use uuid::Uuid;
 
+#[cfg_attr(test, automock)]
 #[async_trait]
 pub trait AccountFetching: Interface + Send + Sync {
     async fn get(

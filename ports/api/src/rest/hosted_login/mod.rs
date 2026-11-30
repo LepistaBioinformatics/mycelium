@@ -1,16 +1,22 @@
 //! Gateway-hosted email login (OAuth 2.0 authorization code + PKCE).
 //!
 //! The client sends the browser to `authorize`, the gateway pages collect the
-//! email and the emailed code, and the browser goes back to the client with a
-//! one-time authorization code that the client exchanges at `token`.
+//! email, the emailed code and (when required) the TOTP code, and the browser
+//! goes back to the client with a one-time authorization code that the client
+//! exchanges at `token`.
 
 mod authorize_url;
 mod build_client_redirect;
 mod exchange_token_url;
 mod hosted_login_session_cookie;
+mod otpauth_manual_entry_secret;
+mod redirect_to_client;
 mod render_hosted_login_page;
+mod render_second_factor_page;
+mod second_factor_page_url;
 mod submit_code_url;
 mod submit_email_url;
+mod submit_totp_url;
 
 use actix_web::web;
 
@@ -22,6 +28,8 @@ pub fn configure(config: &mut web::ServiceConfig) {
         .service(authorize_url::authorize_url)
         .service(submit_email_url::submit_email_url)
         .service(submit_code_url::submit_code_url)
+        .service(second_factor_page_url::second_factor_page_url)
+        .service(submit_totp_url::submit_totp_url)
         .service(exchange_token_url::exchange_token_url);
 }
 

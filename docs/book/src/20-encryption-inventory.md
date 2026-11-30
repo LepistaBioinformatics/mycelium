@@ -49,7 +49,6 @@ re-encrypt. They are unaffected by envelope encryption migration.
 | Field | Table / column | Note |
 |---|---|---|
 | `password_hash` | `identity_provider` | Argon2id — verification only, no decryption |
-| Email confirmation token | `UserRelatedMeta.token` (logical) | Argon2 one-way hash |
 
 ---
 

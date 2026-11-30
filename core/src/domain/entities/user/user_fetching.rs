@@ -1,10 +1,13 @@
 use crate::domain::dtos::{email::Email, user::User};
 
 use async_trait::async_trait;
+#[cfg(test)]
+use mockall::automock;
 use mycelium_base::{entities::FetchResponseKind, utils::errors::MappedErrors};
 use shaku::Interface;
 use uuid::Uuid;
 
+#[cfg_attr(test, automock)]
 #[async_trait]
 pub trait UserFetching: Interface + Send + Sync {
     async fn get_user_by_email(

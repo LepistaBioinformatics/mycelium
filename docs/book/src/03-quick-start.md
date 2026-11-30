@@ -26,6 +26,7 @@ supportName = "Support"
 supportEmail = "support@example.com"
 locale = "en-US"
 tokenSecret = "your-secret-key-change-me-in-production"
+staffBootstrapSecret = "your-secret-bootstrap-change-me"
 
 [core.webhook]
 acceptInvalidCertificates = true
@@ -50,11 +51,14 @@ protocol = "redis"
 hostname = "localhost:6379"
 password = ""
 
-[auth]
-internal = "enabled"
+[auth.internal.define]
 jwtSecret = "your-jwt-secret-change-me-in-production"
 jwtExpiresIn = 86400
-tmpExpiresIn = 3600
+
+[auth.hostedLogin.define]
+clients = [
+  { clientId = "webapp", redirectUris = ["http://localhost:5173/callback"] },
+]
 
 [api]
 serviceIp = "0.0.0.0"
@@ -106,7 +110,23 @@ A successful response means the gateway is up and connected to the database and 
 
 ---
 
-## Step 4 — Register your first downstream service (optional)
+## Step 4 — Claim the first staff account
+
+A fresh instance has no administrator. With `staffBootstrapSecret` set, nobody can sign in
+until the first `Staff` account is claimed:
+
+1. Open `http://localhost:8080/_adm/instance/bootstrap`.
+2. Enter the bootstrap secret and the email of the first administrator, then request a code.
+3. Enter the 6-digit code sent to that email. The account is claimed; no session is issued.
+4. Sign in normally through the hosted login (for example from the webapp, using the
+   `webapp` client above). If `[auth.totp] requiredFor` covers staff, the first login asks
+   you to enroll an authenticator app.
+
+See [Authentication Flows](./11-authentication-flows.md) for the login and TOTP details.
+
+---
+
+## Step 5 — Register your first downstream service (optional)
 
 Add this block to your `config.toml` to proxy a backend service:
 

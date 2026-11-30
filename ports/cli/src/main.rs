@@ -3,16 +3,12 @@ mod functions;
 
 use clap::Parser;
 use cmds::{
-    accounts, error_codes, federation, federation_peers, migrate_dek,
-    rotate_kek,
+    error_codes, federation, federation_peers, migrate_dek, rotate_kek,
 };
 use std::env::set_var;
 
 #[derive(Parser, Debug)]
 pub(crate) enum Cli {
-    /// Create a seed staff account
-    Accounts(accounts::Arguments),
-
     /// Register native error codes
     NativeErrors(error_codes::Arguments),
 
@@ -38,11 +34,6 @@ pub async fn main() {
     let args = Cli::parse();
 
     match args {
-        Cli::Accounts(sub_args) => match sub_args.create_seed_account {
-            accounts::Commands::CreateSeedAccount(args) => {
-                accounts::create_seed_staff_account_cmd(args).await
-            }
-        },
         Cli::NativeErrors(sub_args) => match sub_args.init_native_error_codes {
             error_codes::Commands::Init => {
                 error_codes::batch_register_native_error_codes_cmd().await

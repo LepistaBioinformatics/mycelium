@@ -48,10 +48,10 @@ token = { env = "MYC_VAULT_TOKEN" }            # required -- auth token, read fr
 
 [core.accountLifeCycle]
 domainName = "Mycelium"                        # required -- display name, used in emails/UI
-domainUrl = "http://localhost.com"             # required -- public base URL, used to build links in emails (e.g. magic-link URLs)
+domainUrl = "http://localhost.com"             # required -- public base URL, used to build links in emails (e.g. invitation links)
 
 # The display name shown as the sender for lifecycle emails (invites,
-# magic links). Optional -- if omitted, no display name is sent, only the
+# sign-in codes). Optional -- if omitted, no display name is sent, only the
 # address below.
 # noreplyName = "Mycelium"
 
@@ -350,8 +350,10 @@ password = { vault = { path = "myc/queue", key = "password" } }  # required
 #
 # Two independent, both-optional authentication methods:
 #
-# - Internal: the gateway's own username/password + magic-link flow, backed
-#   by Postgres. Disabled unless you provide `[auth.internal.define]`.
+# - Internal: the gateway's own hosted email-code login (sessions signed with
+#   `jwtSecret`), backed by Postgres. Disabled unless you provide
+#   `[auth.internal.define]`; users sign in once `[auth.hostedLogin.define]`
+#   below lists a client.
 # - External: third-party OIDC/OAuth2 providers (Google, Microsoft, Auth0,
 #   ...). Disabled unless you provide one or more `[[auth.external.define]]`
 #   entries.
@@ -372,9 +374,6 @@ password = { vault = { path = "myc/queue", key = "password" } }  # required
 # # defaults to 43200 (12 hours) if omitted.
 # # jwtExpiresIn = 43200
 #
-# # How long a magic-link/temporary token is valid, in seconds. Optional --
-# # defaults to 300 (5 minutes) if omitted.
-# # tmpExpiresIn = 300
 internal = "disabled"
 
 # External authentication providers. Each `[[auth.external.define]]` entry
@@ -429,6 +428,16 @@ audience = "https://{app-name}.auth0.com/api/v2/"
 # clients = [
 #   { clientId = "webapp", redirectUris = ["http://localhost:5173/callback"] },
 # ]
+
+# TOTP policy. Optional -- when omitted no account type is forced to use TOTP
+# (users who enrolled on their own are still challenged at login). Covered
+# accounts must enroll a TOTP app during hosted login before a session is
+# issued, and cannot disable it. Values: "staff" | "manager". "manager" also
+# covers staff accounts (staff hold manager privileges). Tenant managers are
+# never covered. Unknown values make the gateway refuse to start.
+#
+# [auth.totp]
+# requiredFor = ["staff", "manager"]
 
 # ------------------------------------------------------------------------------
 # API PORT SETTINGS

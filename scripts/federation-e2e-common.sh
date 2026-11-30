@@ -151,7 +151,6 @@ consumeIntervalInSecs = 60
 
 [auth.internal.define]
 jwtExpiresIn = 43200
-tmpExpiresIn = 300
 jwtSecret = { env = "E2E_JWT_SECRET" }
 
 [api]

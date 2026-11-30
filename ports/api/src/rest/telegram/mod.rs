@@ -8,7 +8,7 @@ use myc_core::{
         AccountDeletion, AccountFetching, AccountUpdating, TelegramConfig,
         TenantFetching,
     },
-    models::AccountLifeCycle,
+    models::{AccountLifeCycle, TotpPolicyConfig},
     use_cases::gateway::telegram::{
         link_telegram_identity, login_via_telegram, unlink_telegram_identity,
     },
@@ -271,6 +271,12 @@ pub async fn unlink_telegram_url(
             body = HttpJsonResponse,
         ),
         (
+            status = 403,
+            description = "The linked account type is covered by \
+            `[auth.totp] requiredFor` (MYC00044); use the hosted login.",
+            body = HttpJsonResponse,
+        ),
+        (
             status = 404,
             description = "Telegram ID not linked to any account in this tenant.",
             body = HttpJsonResponse,
@@ -293,6 +299,7 @@ pub async fn login_via_telegram_url(
     tenant_id: web::Path<Uuid>,
     body: web::Json<TelegramInitDataBody>,
     life_cycle_settings: web::Data<AccountLifeCycle>,
+    totp_policy: web::Data<TotpPolicyConfig>,
     sql_app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
     let tenant_id = tenant_id.into_inner();
@@ -364,6 +371,7 @@ pub async fn login_via_telegram_url(
         telegram_user,
         Box::new(&*sql_app_module.resolve_ref() as &dyn AccountFetching),
         life_cycle_settings.get_ref().to_owned(),
+        totp_policy.get_ref(),
     )
     .await
     {

@@ -89,7 +89,6 @@ pub async fn exchange_token_url(
         user.to_owned(),
         auth_config.get_ref().to_owned(),
         life_cycle_settings.get_ref().to_owned(),
-        false,
     )
     .await
     {

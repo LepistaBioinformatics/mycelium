@@ -1,8 +1,6 @@
 use super::{
-    build_client_redirect::build_client_redirect,
-    hosted_login_session_cookie::{
-        hosted_login_session_cookie, read_hosted_login_session_id,
-    },
+    hosted_login_session_cookie::read_hosted_login_session_id,
+    redirect_to_client::redirect_to_client,
     render_hosted_login_page::{
         domain_name, render_hosted_login_error, render_hosted_login_page,
     },
@@ -16,7 +14,7 @@ use actix_web::{
 };
 use myc_core::{
     domain::dtos::hosted_login::{HostedLoginCodeCheck, HostedLoginSession},
-    models::AccountLifeCycle,
+    models::{AccountLifeCycle, TotpPolicyConfig},
     use_cases::role_scoped::beginner::hosted_login::verify_hosted_login_code,
 };
 use serde::Deserialize;
@@ -31,12 +29,14 @@ pub struct CodeForm {
 }
 
 /// Check the emailed code. On success send the browser back to the client
-/// with a one-time authorization code.
+/// with a one-time authorization code, or to the TOTP page when the user
+/// must pass a second factor first.
 #[post("/code")]
 pub async fn submit_code_url(
     req: HttpRequest,
     form: web::Form<CodeForm>,
     life_cycle_settings: web::Data<AccountLifeCycle>,
+    totp_policy: web::Data<TotpPolicyConfig>,
     sql_app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
     let domain_name = domain_name(&life_cycle_settings).await;
@@ -50,6 +50,9 @@ pub async fn submit_code_url(
         session_id,
         form.csrf_token,
         form.code.trim().to_owned(),
+        totp_policy.get_ref(),
+        Box::new(&*sql_app_module.resolve_ref()),
+        Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
     )
@@ -61,6 +64,9 @@ pub async fn submit_code_url(
         Ok(HostedLoginCodeCheck::Rejected(session)) => {
             render_code_page_with_error(&session, &domain_name)
         }
+        Ok(HostedLoginCodeCheck::SecondFactorRequired(_)) => {
+            redirect_to_second_factor_page()
+        }
         Ok(HostedLoginCodeCheck::NotFound) => {
             render_hosted_login_error(&domain_name)
         }
@@ -71,30 +77,11 @@ pub async fn submit_code_url(
     }
 }
 
-/// 303 so the browser follows with a GET (RFC 9110 §15.4.4). The session
-/// cookie is dropped: the session is done.
-fn redirect_to_client(
-    session: &HostedLoginSession,
-    domain_name: &str,
-) -> HttpResponse {
-    let Some(authorization) = &session.authorization else {
-        return render_hosted_login_error(domain_name);
-    };
-
-    let Some(location) = build_client_redirect(
-        &session.request.redirect_uri,
-        &authorization.code,
-        &session.request.state,
-    ) else {
-        return render_hosted_login_error(domain_name);
-    };
-
-    let mut cookie = hosted_login_session_cookie("", false);
-    cookie.make_removal();
-
+/// 303 to the TOTP page (post/redirect/get, so a reload never re-posts the
+/// consumed email code). The session cookie is kept: the session goes on.
+fn redirect_to_second_factor_page() -> HttpResponse {
     HttpResponse::SeeOther()
-        .insert_header((LOCATION, location))
-        .cookie(cookie)
+        .insert_header((LOCATION, format!("{HOSTED_LOGIN_PATH}/totp")))
         .finish()
 }
 

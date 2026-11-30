@@ -5,15 +5,13 @@ use super::super::{
     },
     method_names,
     params::{
-        AcceptInvitationParams, CheckEmailPasswordValidityParams,
-        CheckTokenAndActivateUserParams, CheckTokenAndResetPasswordParams,
-        CreateAccountMetaParams, CreateConnectionStringParams,
-        CreateDefaultAccountParams, CreateDefaultUserParams,
-        CreateNotificationConnectionStringParams, DeleteAccountMetaParams,
-        DeleteConnectionStringParams, DeleteMyAccountParams,
-        FetchMyProfileParams, FetchTenantPublicInfoParams,
-        RevokeConnectionStringParams, StartPasswordRedefinitionParams,
-        TotpCheckTokenParams, TotpDisableParams, TotpFinishActivationParams,
+        AcceptInvitationParams, CreateAccountMetaParams,
+        CreateConnectionStringParams, CreateDefaultAccountParams,
+        CreateDefaultUserParams, CreateNotificationConnectionStringParams,
+        DeleteAccountMetaParams, DeleteConnectionStringParams,
+        DeleteMyAccountParams, FetchMyProfileParams,
+        FetchTenantPublicInfoParams, RevokeConnectionStringParams,
+        TotpDisableParams, TotpFinishActivationParams,
         TotpStartActivationParams, UpdateAccountMetaParams,
         UpdateOwnAccountNameParams,
     },
@@ -24,6 +22,7 @@ use super::super::{
     },
     types::{self, JsonRpcError},
 };
+use super::authenticated_email::authenticated_email;
 use crate::revoke_federated_access::FederatedAccessRevocation;
 use crate::{
     dtos::MyceliumProfileData,
@@ -38,12 +37,11 @@ use actix_web::{web, HttpRequest};
 use myc_core::{
     domain::dtos::{
         account::AccountMetaKey,
-        email::Email,
         guest_role::Permission,
         profile::{LicensedResources, TenantsOwnership},
         security_group::PermissionedRole,
     },
-    models::{AccountLifeCycle, ServiceNotificationsConfig},
+    models::{AccountLifeCycle, ServiceNotificationsConfig, TotpPolicyConfig},
     use_cases::role_scoped::beginner::{
         account::{
             create_user_account, delete_my_account, get_my_account_details,
@@ -58,10 +56,8 @@ use myc_core::{
             list_notification_issuance_options, revoke_connection_string,
         },
         user::{
-            check_email_password_validity, check_token_and_activate_user,
-            check_token_and_reset_password, create_default_user,
-            start_password_redefinition, totp_check_token, totp_disable,
-            totp_finish_activation, totp_start_activation,
+            create_default_user, totp_disable, totp_finish_activation,
+            totp_start_activation,
         },
     },
 };
@@ -465,9 +461,6 @@ pub async fn dispatch_beginners(
         method_names::BEGINNERS_USERS => {
             let req =
                 req.ok_or_else(|| invalid_params("Request context required"))?;
-            let life_cycle = life_cycle_settings
-                .ok_or_else(|| invalid_params("Life cycle config required"))?
-                .get_ref();
             let provider = match parse_issuer_from_request(req.to_owned()).await
             {
                 Err(GatewayError::Unauthorized(_)) => None,
@@ -488,13 +481,7 @@ pub async fn dispatch_beginners(
                 p.email,
                 p.first_name,
                 p.last_name,
-                p.password,
                 provider,
-                life_cycle.to_owned(),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
             )
@@ -509,103 +496,6 @@ pub async fn dispatch_beginners(
                 data: None,
             })
         }
-        method_names::BEGINNERS_USERS_CHECK_TOKEN_AND_ACTIVATE_USER => {
-            let p: CheckTokenAndActivateUserParams =
-                serde_json::from_value(params.ok_or_else(params_required)?)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
-            let result = check_token_and_activate_user(
-                p.token,
-                email,
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-            )
-            .await
-            .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(result).map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
-        }
-        method_names::BEGINNERS_USERS_START_PASSWORD_REDEFINITION => {
-            let life_cycle = life_cycle_settings
-                .ok_or_else(|| invalid_params("Life cycle config required"))?
-                .get_ref();
-            let p: StartPasswordRedefinitionParams =
-                serde_json::from_value(params.ok_or_else(params_required)?)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
-            let _ = start_password_redefinition(
-                email,
-                life_cycle.to_owned(),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-            )
-            .await
-            .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(true).map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
-        }
-        method_names::BEGINNERS_USERS_CHECK_TOKEN_AND_RESET_PASSWORD => {
-            let life_cycle = life_cycle_settings
-                .ok_or_else(|| invalid_params("Life cycle config required"))?
-                .get_ref();
-            let p: CheckTokenAndResetPasswordParams =
-                serde_json::from_value(params.ok_or_else(params_required)?)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
-            let _ = check_token_and_reset_password(
-                p.token,
-                email,
-                p.new_password,
-                life_cycle.to_owned(),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-            )
-            .await
-            .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(true).map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
-        }
-        method_names::BEGINNERS_USERS_CHECK_EMAIL_PASSWORD_VALIDITY => {
-            let p: CheckEmailPasswordValidityParams =
-                serde_json::from_value(params.ok_or_else(params_required)?)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
-            let (valid, user) = check_email_password_validity(
-                email,
-                p.password,
-                Box::new(&*app_module.resolve_ref()),
-            )
-            .await
-            .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(serde_json::json!({
-                "valid": valid,
-                "user": user
-            }))
-            .map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
-        }
         method_names::BEGINNERS_USERS_TOTP_START_ACTIVATION => {
             let life_cycle = life_cycle_settings
                 .ok_or_else(|| invalid_params("Life cycle config required"))?
@@ -613,12 +503,10 @@ pub async fn dispatch_beginners(
             let p: TotpStartActivationParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
+            let email = authenticated_email(req).await?;
             let (totp_url, totp_secret) = totp_start_activation(
                 email,
                 p.qr_code,
-                None,
                 life_cycle.to_owned(),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
@@ -645,12 +533,10 @@ pub async fn dispatch_beginners(
             let p: TotpFinishActivationParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
+            let email = authenticated_email(req).await?;
             let _ = totp_finish_activation(
                 email,
                 p.token,
-                None,
                 life_cycle.to_owned(),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
@@ -667,31 +553,6 @@ pub async fn dispatch_beginners(
                     data: None,
                 })
         }
-        method_names::BEGINNERS_USERS_TOTP_CHECK_TOKEN => {
-            let life_cycle = life_cycle_settings
-                .ok_or_else(|| invalid_params("Life cycle config required"))?
-                .get_ref();
-            let p: TotpCheckTokenParams =
-                serde_json::from_value(params.ok_or_else(params_required)?)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
-            let user = totp_check_token(
-                email,
-                p.token,
-                None,
-                life_cycle.to_owned(),
-                Box::new(&*app_module.resolve_ref()),
-                Box::new(&*app_module.resolve_ref()),
-            )
-            .await
-            .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(user).map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
-        }
         method_names::BEGINNERS_USERS_TOTP_DISABLE => {
             let life_cycle = life_cycle_settings
                 .ok_or_else(|| invalid_params("Life cycle config required"))?
@@ -699,13 +560,20 @@ pub async fn dispatch_beginners(
             let p: TotpDisableParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let email = Email::from_string(p.email.clone())
-                .map_err(|e| invalid_params(e.to_string()))?;
+            let email = authenticated_email(req).await?;
+            let totp_policy = req
+                .and_then(|req| req.app_data::<web::Data<TotpPolicyConfig>>())
+                .ok_or_else(|| JsonRpcError {
+                    code: types::codes::INTERNAL_ERROR,
+                    message: "TOTP policy config required".to_string(),
+                    data: None,
+                })?;
             let _ = totp_disable(
                 email,
                 p.token,
-                None,
                 life_cycle.to_owned(),
+                totp_policy.get_ref(),
+                Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),

@@ -96,16 +96,11 @@ impl UserRegistration for UserRegistrationSqlDbRepository {
                 .get_result::<UserModel>(conn)?;
 
             // Create identity provider
-            let provider_params = match provider {
-                Provider::External(name) => IdentityProviderModel {
-                    user_id: created_user.id.clone(),
-                    name: Some(name),
-                    password_hash: None,
-                },
-                Provider::Internal(pass) => IdentityProviderModel {
-                    user_id: created_user.id.clone(),
-                    name: None,
-                    password_hash: Some(pass.hash),
+            let provider_params = IdentityProviderModel {
+                user_id: created_user.id.clone(),
+                name: match provider {
+                    Provider::External(name) => Some(name),
+                    Provider::Internal => None,
                 },
             };
 
@@ -164,14 +159,14 @@ mod tests {
         test_support::setup_temp_db,
     };
     use myc_core::domain::{
-        dtos::user::{MultiFactorAuthentication, PasswordHash, Totp},
+        dtos::user::{MultiFactorAuthentication, Totp},
         entities::{UserDeletion, UserFetching, UserUpdating},
     };
     use mycelium_base::entities::{
         DeletionResponseKind, FetchResponseKind, UpdatingResponseKind,
     };
 
-    fn new_user(email: &str, password: PasswordHash) -> User {
+    fn new_user(email: &str, provider: Provider) -> User {
         User::new(
             None,
             "owner".into(),
@@ -182,7 +177,7 @@ mod tests {
             Local::now(),
             None,
             None,
-            Some(Provider::Internal(password)),
+            Some(provider),
         )
     }
 
@@ -205,8 +200,7 @@ mod tests {
         };
 
         // Create
-        let old_password = PasswordHash::hash_user_password(b"old-pass");
-        let user_dto = new_user("owner@acme.test", old_password.clone());
+        let user_dto = new_user("owner@acme.test", Provider::Internal);
 
         let created = match registration.get_or_create(user_dto).await? {
             GetOrCreateResponseKind::Created(user) => user,
@@ -219,7 +213,7 @@ mod tests {
 
         // Re-registering the same email must be a no-op (NotCreated)
         let not_created = registration
-            .get_or_create(new_user("owner@acme.test", old_password.clone()))
+            .get_or_create(new_user("owner@acme.test", Provider::Internal))
             .await?;
         assert!(matches!(
             not_created,
@@ -234,7 +228,7 @@ mod tests {
             }
         };
         assert_eq!(found.username, "owner");
-        assert!(matches!(found.provider(), Some(Provider::Internal(_))));
+        assert_eq!(found.provider(), Some(Provider::Internal));
 
         // Fetch by email (redacted)
         let found_by_email = match fetching
@@ -259,16 +253,6 @@ mod tests {
         };
         assert_eq!(updated.username, "owner-renamed");
 
-        // Update password
-        let new_password = PasswordHash::hash_user_password(b"new-pass")
-            .with_raw_password("new-pass".to_string());
-        let password_updated =
-            updating.update_password(user_id, new_password).await?;
-        assert!(matches!(
-            password_updated,
-            UpdatingResponseKind::Updated((None, true))
-        ));
-
         // Update MFA
         let mfa_updated = updating
             .update_mfa(
@@ -286,6 +270,45 @@ mod tests {
 
         let after_delete = fetching.get_user_by_id(user_id).await?;
         assert!(matches!(after_delete, FetchResponseKind::NotFound(_)));
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn external_provider_round_trips_through_sqlite(
+    ) -> Result<(), MappedErrors> {
+        let db = setup_temp_db();
+
+        let registration = UserRegistrationSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+        let fetching = UserFetchingSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+
+        let user_dto = new_user(
+            "external@acme.test",
+            Provider::External("https://idp.example.test".into()),
+        );
+
+        let user_id = match registration.get_or_create(user_dto).await? {
+            GetOrCreateResponseKind::Created(user) => user.id,
+            GetOrCreateResponseKind::NotCreated(..) => {
+                panic!("expected the user to be created")
+            }
+        }
+        .expect("created user must have an id");
+
+        let found = match fetching.get_user_by_id(user_id).await? {
+            FetchResponseKind::Found(user) => user,
+            FetchResponseKind::NotFound(_) => {
+                panic!("expected the user to be found by id")
+            }
+        };
+        assert_eq!(
+            found.provider(),
+            Some(Provider::External("https://idp.example.test".into()))
+        );
 
         Ok(())
     }

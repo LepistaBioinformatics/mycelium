@@ -10,9 +10,8 @@ use myc_core::{
         },
     },
     models::AccountLifeCycle,
-    use_cases::{
-        role_scoped::beginner::user::request_magic_link,
-        super_users::staff::bootstrap::validate_bootstrap_secret,
+    use_cases::super_users::staff::bootstrap::{
+        request_bootstrap_email_code, validate_bootstrap_secret,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -33,19 +32,17 @@ pub struct BootstrapRequestCodeResponse {
     sent: bool,
 }
 
-/// Request a login code for the staff bootstrap flow.
+/// Request an email ownership code for the staff bootstrap flow.
 ///
-/// Public (no auth). Validates the bootstrap secret and delegates entirely
-/// to the existing, unmodified `request_magic_link` use-case -- the email
-/// still points at the standard magic-link display page (design.md §6).
+/// Public (no auth). Validates the bootstrap secret, then emails a 6-digit
+/// code (`request_bootstrap_email_code`) to be entered on the bootstrap page.
 ///
 /// Always responds `{ sent: true }`, whether the secret was valid or not,
 /// so an outside observer can't distinguish "wrong secret" from "email
-/// dispatched" (same enumeration-avoidance posture as magic-link itself).
+/// dispatched".
 #[utoipa::path(
     post,
     operation_id = "staff_bootstrap_request_code",
-    context_path = "/instance",
     request_body = BootstrapRequestCodeBody,
     responses(
         (
@@ -90,30 +87,8 @@ pub async fn bootstrap_request_code_url(
             .json(BootstrapRequestCodeResponse { sent: true });
     }
 
-    let display_base_url = match life_cycle_settings.domain_url.clone() {
-        Some(resolver) => match resolver.async_get_or_error().await {
-            Ok(url) => format!(
-                "{}/_adm/beginners/users/magic-link/display",
-                url.trim_end_matches('/'),
-            ),
-            Err(err) => {
-                warn!("domain_url resolution failed (suppressed): {:?}", err);
-                return HttpResponse::Ok()
-                    .json(BootstrapRequestCodeResponse { sent: true });
-            }
-        },
-        None => {
-            warn!(
-                "domain_url not configured; suppressing bootstrap request-code"
-            );
-            return HttpResponse::Ok()
-                .json(BootstrapRequestCodeResponse { sent: true });
-        }
-    };
-
-    if let Err(err) = request_magic_link(
+    if let Err(err) = request_bootstrap_email_code(
         email,
-        display_base_url,
         life_cycle_settings.get_ref().to_owned(),
         Box::new(&*sql_app_module.resolve_ref() as &dyn TokenRegistration),
         Box::new(&*sql_app_module.resolve_ref() as &dyn LocalMessageWrite),
@@ -121,7 +96,7 @@ pub async fn bootstrap_request_code_url(
     )
     .await
     {
-        warn!("request_magic_link error (suppressed): {:?}", err);
+        warn!("request_bootstrap_email_code error (suppressed): {:?}", err);
     }
 
     HttpResponse::Ok().json(BootstrapRequestCodeResponse { sent: true })

@@ -91,7 +91,6 @@ diesel::table! {
 diesel::table! {
     identity_provider (user_id) {
         name -> Nullable<Text>,
-        password_hash -> Nullable<Text>,
         user_id -> Text,
     }
 }

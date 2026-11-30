@@ -100,8 +100,8 @@ mod tests {
 
         let (count, _, _, records) = unpack(response);
 
-        assert_eq!(count, 30);
-        assert_eq!(records.len(), 30);
+        assert_eq!(count, 31);
+        assert_eq!(records.len(), 31);
         assert!(records.iter().all(|record| !record.is_internal));
 
         Ok(())

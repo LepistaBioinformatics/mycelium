@@ -7,6 +7,7 @@ mod rendered_service_email;
 mod service_notifications_config;
 mod service_template_path;
 mod service_templates;
+mod totp_policy_config;
 mod webhook_config;
 
 pub use account_life_cycle_config::*;
@@ -18,4 +19,5 @@ pub use rendered_service_email::*;
 pub use service_notifications_config::*;
 pub use service_template_path::*;
 pub use service_templates::*;
+pub use totp_policy_config::*;
 pub use webhook_config::*;

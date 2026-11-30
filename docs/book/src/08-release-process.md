@@ -208,10 +208,10 @@ All commits should follow the [Conventional Commits](https://www.conventionalcom
 
 ```bash
 # Feature commit
-git commit -m "feat(auth): add passwordless authentication
+git commit -m "feat(auth): add hosted email login
 
-Implements magic link authentication flow for users.
-Users can now sign in by clicking a link sent to their email.
+Implements the gateway-hosted email-code login for users.
+Users can now sign in with a one-time code sent to their email.
 
 Fixes #110"
 

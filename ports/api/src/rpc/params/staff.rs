@@ -17,3 +17,10 @@ pub struct DowngradeAccountPrivilegesParams {
     #[schemars(description = "Target type: Manager or User")]
     pub to: String,
 }
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ResetUserTotpParams {
+    #[schemars(description = "Email of the user whose TOTP is reset")]
+    pub email: String,
+}

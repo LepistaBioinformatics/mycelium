@@ -212,6 +212,7 @@ use rest::{
     service::tools_endpoints as service_tools_endpoints,
     shared::insert_role_header,
     staff::account_endpoints as staff_account_endpoints,
+    staff::user_endpoints as staff_user_endpoints,
     telegram::configure as configure_telegram_endpoints,
 };
 use router::route_request;
@@ -347,7 +348,6 @@ pub async fn main() -> std::io::Result<()> {
                 OptionalConfig::Enabled(InternalOauthConfig {
                     jwt_secret: SecretResolver::Value(jwt_secret),
                     jwt_expires_in: internal.jwt_expires_in.clone(),
-                    tmp_expires_in: internal.tmp_expires_in.clone(),
                 });
         }
 
@@ -785,6 +785,7 @@ pub async fn main() -> std::io::Result<()> {
             .app_data(web::Data::new(service_notifications_config))
             .app_data(service_templates.clone())
             .app_data(web::Data::new(auth_config.to_owned()).clone())
+            .app_data(web::Data::new(auth_config.totp.to_owned()))
             .app_data(staff_bootstrap_claimed.clone())
             //
             // Inject modules
@@ -936,7 +937,8 @@ pub async fn main() -> std::io::Result<()> {
                     //
                     // Configure endpoints
                     //
-                    .configure(staff_account_endpoints::configure),
+                    .configure(staff_account_endpoints::configure)
+                    .configure(staff_user_endpoints::configure),
             )
             //
             // Manager Users
