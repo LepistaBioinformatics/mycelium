@@ -1,0 +1,71 @@
+{% extends "en-us/email/base.jinja" %}
+
+{% block title %}New Sign-In to Your Account{% endblock title %}
+
+{% block contenttitle %}New Sign-In to Your Account{% endblock contenttitle %}
+
+{% block contenttable %}
+<tr>
+  <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 14px; color: #555555; line-height: 1.6; padding-bottom: 20px;">
+    Your <strong style="color: #1a1a1a;">{{ domain_name }}</strong> account was just signed in to from a device we have not seen before.
+  </td>
+</tr>
+<tr>
+  <td style="padding-bottom: 20px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">When</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{{ login_time }}</td>
+      </tr>
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">IP address</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{% if ip is defined %}{{ ip }}{% else %}Unknown{% endif %}</td>
+      </tr>
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Browser</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{% if browser is defined %}{{ browser }}{% else %}Unknown{% endif %}</td>
+      </tr>
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Operating system</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{% if os is defined %}{{ os }}{% else %}Unknown{% endif %}</td>
+      </tr>
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Signed in through</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{% if channel == "hostedLogin" %}Sign-in page{% elif channel == "federationLink" %}Account linked from another instance{% elif channel == "telegram" %}Telegram{% else %}Unknown{% endif %}</td>
+      </tr>
+{% if location is defined %}
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Approximate location</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{{ location }}</td>
+      </tr>
+{% endif %}
+    </table>
+  </td>
+</tr>
+<tr>
+  <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 14px; color: #555555; line-height: 1.6; padding-bottom: 20px;">
+    If this was you, there is nothing to do.
+  </td>
+</tr>
+<tr>
+  <td>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td width="3" bgcolor="#fca5a5"
+          style="background-color: #fca5a5; width: 3px; font-size: 0; line-height: 0;">&#8203;</td>
+        <td bgcolor="#fef2f2"
+          style="background-color: #fef2f2; padding: 10px 12px;">
+          <p style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #7f1d1d; line-height: 1.5; margin: 0 0 8px 0;">
+            Wasn't you? Sign-in codes are sent to your email, so someone may have access to your mailbox:
+          </p>
+          <ol style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #7f1d1d; line-height: 1.5; margin: 0; padding-left: 20px;">
+            <li>Secure your email account: change its password and turn on its two-step verification.</li>
+            <li>Turn on two-factor authentication (TOTP) for your {{ domain_name }} account, or ask your administrator to require it.</li>
+            <li>{% if support_email is defined %}Tell our staff right away at <a href="mailto:{{ support_email }}" style="color: #7f1d1d;">{{ support_email }}</a>.{% else %}Tell our staff or your administrator right away.{% endif %}</li>
+          </ol>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>
+{% endblock contenttable %}

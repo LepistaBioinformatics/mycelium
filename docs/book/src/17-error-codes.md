@@ -44,6 +44,21 @@ Profile signing adds three internal codes (see
 | `MYC00042` | The profile signature could not be issued for a request; the request is not forwarded |
 | `MYC00043` | Invalid verification setting in a Rust downstream service (`GatewayProfileData`): an invalid `MYCELIUM_JWKS_URL`, tolerance or insecure-HTTP switch, a missing audience while `MYCELIUM_JWKS_URL` is set, or an unsafe published key set; requests fail closed |
 
+The TOTP policy (see [Authentication Flows → TOTP policy](./11-authentication-flows.md#totp-policy))
+adds one public code:
+
+| Code | Meaning |
+|---|---|
+| `MYC00044` | TOTP is required for this account: a user whose account type is listed in `[auth.totp] requiredFor` tried to disable TOTP, or to sign in through Telegram. Returned with HTTP `403`. A staff member can reset the TOTP instead |
+
+Native codes are never reused or renumbered. Codes that are no longer emitted stay reserved
+and are marked deprecated:
+
+| Code | Former meaning | Deprecated since |
+|---|---|---|
+| `MYC00011` | New password is the same as the old one | 10.0.0 (password login and reset removed) |
+| `MYC00012` | Unable to validate password | 10.0.0 (password login and reset removed) |
+
 ---
 
 ## Custom error codes

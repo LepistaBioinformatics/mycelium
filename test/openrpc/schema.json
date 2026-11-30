@@ -4631,6 +4631,66 @@
             ]
         },
         {
+            "description": "Disables the TOTP of another user so they enroll again on their next login (accounts covered by [auth.totp] requiredFor are forced to). Audited and notified to the user by email. Staff cannot reset their own TOTP (MYC00018). Requires Staff privileges (MYC00019).",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "staff.users.resetTotp",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "email": {
+                                "description": "Email of the user whose TOTP is reset",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "email"
+                        ],
+                        "title": "ResetUserTotpParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "{ reset: true }",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "reset": {
+                            "properties": {},
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "reset"
+                    ],
+                    "type": "object"
+                }
+            },
+            "summary": "Reset a user's TOTP",
+            "tags": [
+                {
+                    "name": "staff"
+                },
+                {
+                    "name": "users"
+                }
+            ]
+        },
+        {
             "description": "Creates an account for a physical person. Uses credentials from the request (multi-identity provider).",
             "errors": [
                 {
@@ -5313,7 +5373,7 @@
             ]
         },
         {
-            "description": "Registers a new user. Optional Bearer token to register with provider; otherwise password required.",
+            "description": "Registers a new user bound to an external identity provider. A Bearer token issued by that provider is required.",
             "errors": [
                 {
                     "code": -32602,
@@ -5349,11 +5409,6 @@
                                 "nullable": true,
                                 "properties": {},
                                 "type": "string"
-                            },
-                            "password": {
-                                "nullable": true,
-                                "properties": {},
-                                "type": "string"
                             }
                         },
                         "required": [
@@ -5383,231 +5438,7 @@
             ]
         },
         {
-            "description": "Validates activation token and activates the user.",
-            "errors": [
-                {
-                    "code": -32602,
-                    "message": "Invalid params"
-                },
-                {
-                    "code": -32401,
-                    "message": "Forbidden"
-                }
-            ],
-            "name": "beginners.users.checkTokenAndActivateUser",
-            "params": [
-                {
-                    "name": "params",
-                    "required": true,
-                    "schema": {
-                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
-                        "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
-                            "token": {
-                                "properties": {},
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "token",
-                            "email"
-                        ],
-                        "title": "CheckTokenAndActivateUserParams",
-                        "type": "object"
-                    }
-                }
-            ],
-            "result": {
-                "description": "Activated user (User)",
-                "name": "result",
-                "schema": {
-                    "properties": {},
-                    "type": "object"
-                }
-            },
-            "summary": "Check token and activate user",
-            "tags": [
-                {
-                    "name": "beginners"
-                },
-                {
-                    "name": "users"
-                }
-            ]
-        },
-        {
-            "description": "Starts the password reset process for the given email.",
-            "errors": [
-                {
-                    "code": -32602,
-                    "message": "Invalid params"
-                },
-                {
-                    "code": -32401,
-                    "message": "Forbidden"
-                }
-            ],
-            "name": "beginners.users.startPasswordRedefinition",
-            "params": [
-                {
-                    "name": "params",
-                    "required": true,
-                    "schema": {
-                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
-                        "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "email"
-                        ],
-                        "title": "StartPasswordRedefinitionParams",
-                        "type": "object"
-                    }
-                }
-            ],
-            "result": {
-                "description": "true on success",
-                "name": "result",
-                "schema": {
-                    "properties": {},
-                    "type": "boolean"
-                }
-            },
-            "summary": "Start password redefinition",
-            "tags": [
-                {
-                    "name": "beginners"
-                },
-                {
-                    "name": "users"
-                }
-            ]
-        },
-        {
-            "description": "Validates reset token and sets new password.",
-            "errors": [
-                {
-                    "code": -32602,
-                    "message": "Invalid params"
-                },
-                {
-                    "code": -32401,
-                    "message": "Forbidden"
-                }
-            ],
-            "name": "beginners.users.checkTokenAndResetPassword",
-            "params": [
-                {
-                    "name": "params",
-                    "required": true,
-                    "schema": {
-                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
-                        "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
-                            "newPassword": {
-                                "properties": {},
-                                "type": "string"
-                            },
-                            "token": {
-                                "properties": {},
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "token",
-                            "email",
-                            "newPassword"
-                        ],
-                        "title": "CheckTokenAndResetPasswordParams",
-                        "type": "object"
-                    }
-                }
-            ],
-            "result": {
-                "description": "true on success",
-                "name": "result",
-                "schema": {
-                    "properties": {},
-                    "type": "boolean"
-                }
-            },
-            "summary": "Check token and reset password",
-            "tags": [
-                {
-                    "name": "beginners"
-                },
-                {
-                    "name": "users"
-                }
-            ]
-        },
-        {
-            "description": "Validates email and password. Returns { valid, user? }. Does not issue JWT.",
-            "errors": [
-                {
-                    "code": -32602,
-                    "message": "Invalid params"
-                },
-                {
-                    "code": -32401,
-                    "message": "Forbidden"
-                }
-            ],
-            "name": "beginners.users.checkEmailPasswordValidity",
-            "params": [
-                {
-                    "name": "params",
-                    "required": true,
-                    "schema": {
-                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
-                        "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
-                            "password": {
-                                "properties": {},
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "email",
-                            "password"
-                        ],
-                        "title": "CheckEmailPasswordValidityParams",
-                        "type": "object"
-                    }
-                }
-            ],
-            "result": {
-                "description": "valid and optional user",
-                "name": "result",
-                "schema": {
-                    "properties": {},
-                    "type": "object"
-                }
-            },
-            "summary": "Check email and password validity",
-            "tags": [
-                {
-                    "name": "beginners"
-                },
-                {
-                    "name": "users"
-                }
-            ]
-        },
-        {
-            "description": "Starts TOTP activation for the user. Optional qrCode to get QR code URL.",
+            "description": "Starts TOTP activation for the authenticated user. Optional qrCode to get QR code URL.",
             "errors": [
                 {
                     "code": -32602,
@@ -5626,10 +5457,6 @@
                     "schema": {
                         "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
                         "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
                             "qrCode": {
                                 "description": "If true, return QR code URL",
                                 "nullable": true,
@@ -5637,9 +5464,6 @@
                                 "type": "boolean"
                             }
                         },
-                        "required": [
-                            "email"
-                        ],
                         "title": "TotpStartActivationParams",
                         "type": "object"
                     }
@@ -5664,7 +5488,7 @@
             ]
         },
         {
-            "description": "Finishes TOTP activation with the token from the authenticator app.",
+            "description": "Finishes TOTP activation of the authenticated user with the token from the authenticator app.",
             "errors": [
                 {
                     "code": -32602,
@@ -5683,17 +5507,12 @@
                     "schema": {
                         "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
                         "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
                             "token": {
                                 "properties": {},
                                 "type": "string"
                             }
                         },
                         "required": [
-                            "email",
                             "token"
                         ],
                         "title": "TotpFinishActivationParams",
@@ -5720,63 +5539,7 @@
             ]
         },
         {
-            "description": "Validates TOTP token and returns the user.",
-            "errors": [
-                {
-                    "code": -32602,
-                    "message": "Invalid params"
-                },
-                {
-                    "code": -32401,
-                    "message": "Forbidden"
-                }
-            ],
-            "name": "beginners.users.totpCheckToken",
-            "params": [
-                {
-                    "name": "params",
-                    "required": true,
-                    "schema": {
-                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
-                        "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
-                            "token": {
-                                "properties": {},
-                                "type": "string"
-                            }
-                        },
-                        "required": [
-                            "email",
-                            "token"
-                        ],
-                        "title": "TotpCheckTokenParams",
-                        "type": "object"
-                    }
-                }
-            ],
-            "result": {
-                "description": "User",
-                "name": "result",
-                "schema": {
-                    "properties": {},
-                    "type": "object"
-                }
-            },
-            "summary": "TOTP check token",
-            "tags": [
-                {
-                    "name": "beginners"
-                },
-                {
-                    "name": "users"
-                }
-            ]
-        },
-        {
-            "description": "Disables TOTP for the user.",
+            "description": "Disables TOTP for the authenticated user.",
             "errors": [
                 {
                     "code": -32602,
@@ -5795,17 +5558,12 @@
                     "schema": {
                         "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
                         "properties": {
-                            "email": {
-                                "properties": {},
-                                "type": "string"
-                            },
                             "token": {
                                 "properties": {},
                                 "type": "string"
                             }
                         },
                         "required": [
-                            "email",
                             "token"
                         ],
                         "title": "TotpDisableParams",
@@ -5828,6 +5586,156 @@
                 },
                 {
                     "name": "users"
+                }
+            ]
+        },
+        {
+            "description": "Lists the login events of the authenticated user, newest first: date, channel, browser, OS, IP, location (when GeoIP is enabled) and whether the device was new. Always the caller's own events; there is no user parameter.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "beginners.loginActivity.list",
+            "params": [
+                {
+                    "name": "params",
+                    "required": false,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "additionalProperties": false,
+                        "description": "The caller's own login events; there is no user parameter",
+                        "properties": {
+                            "page": {
+                                "description": "Page number, starting at 1 (default 1)",
+                                "format": "int32",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "integer"
+                            },
+                            "pageSize": {
+                                "description": "Events per page (default 10, at most 100)",
+                                "format": "int32",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "integer"
+                            }
+                        },
+                        "title": "ListLoginActivityParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Paginated LoginActivityEntry records: { count, skip, size, records }; null when the page has no event",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "count": {
+                            "properties": {},
+                            "type": "integer"
+                        },
+                        "records": {
+                            "items": {
+                                "properties": {
+                                    "browser": {
+                                        "properties": {},
+                                        "type": "string"
+                                    },
+                                    "channel": {
+                                        "enum": [
+                                            "hostedLogin",
+                                            "telegram",
+                                            "federationLink"
+                                        ],
+                                        "properties": {},
+                                        "type": "string"
+                                    },
+                                    "createdAt": {
+                                        "format": "date-time",
+                                        "properties": {},
+                                        "type": "string"
+                                    },
+                                    "ip": {
+                                        "properties": {},
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "isNewDevice": {
+                                        "properties": {},
+                                        "type": "boolean"
+                                    },
+                                    "location": {
+                                        "properties": {
+                                            "city": {
+                                                "properties": {},
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "countryCode": {
+                                                "properties": {},
+                                                "type": "string"
+                                            }
+                                        },
+                                        "type": [
+                                            "object",
+                                            "null"
+                                        ]
+                                    },
+                                    "os": {
+                                        "properties": {},
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "createdAt",
+                                    "channel",
+                                    "browser",
+                                    "os",
+                                    "isNewDevice"
+                                ],
+                                "type": "object"
+                            },
+                            "properties": {},
+                            "type": "array"
+                        },
+                        "size": {
+                            "properties": {},
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        },
+                        "skip": {
+                            "properties": {},
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    "type": [
+                        "object",
+                        "null"
+                    ]
+                }
+            },
+            "summary": "List my login activity",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "loginActivity"
                 }
             ]
         }

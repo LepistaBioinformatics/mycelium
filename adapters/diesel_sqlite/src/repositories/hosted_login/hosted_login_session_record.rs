@@ -54,15 +54,18 @@ pub(super) fn load_active_records(
         .load::<TokenModel>(conn)
 }
 
-/// Active sessions holding an unused emailed code for `email`.
+/// Active sessions for `email` still pending: holding an unused emailed
+/// code or a second factor not yet passed (exhausted ones included).
 pub(super) fn count_pending_codes_for_email(
     conn: &mut SqliteConnection,
     email: &Email,
 ) -> Result<usize, Rollback> {
     let sql = "SELECT id, expiration, meta FROM token \
-         WHERE json_extract(meta, '$.emailCode.email.username') = ? \
-         AND json_extract(meta, '$.emailCode.email.domain') = ? \
-         AND expiration > ?";
+         WHERE ((json_extract(meta, '$.emailCode.email.username') = ?1 \
+         AND json_extract(meta, '$.emailCode.email.domain') = ?2) \
+         OR (json_extract(meta, '$.secondFactor.email.username') = ?1 \
+         AND json_extract(meta, '$.secondFactor.email.domain') = ?2)) \
+         AND expiration > ?3";
 
     let records = diesel::sql_query(sql)
         .bind::<Text, _>(&email.username)

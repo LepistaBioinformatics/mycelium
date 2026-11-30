@@ -139,6 +139,15 @@ Requires: **authenticated** (any logged-in user). No admin role needed.
 | `beginners.tokens.revoke` | Revoke a specific token |
 | `beginners.tokens.delete` | Delete a token |
 
+**Login activity**
+
+| Method | Params | Description |
+|---|---|---|
+| `beginners.loginActivity.list` | `page?` (default 1), `pageSize?` (default 10, at most 100) | List the authenticated user's own logins, newest first (time, channel, browser, OS, IP, location, new-device flag) |
+
+REST mirror: `GET /_adm/beginners/users/login-activity?page=&pageSize=`. See
+[Login Tracking and New-Device Alerts](./31-login-tracking.md#recent-activity).
+
 **Metadata**
 
 | Method | Description |
@@ -149,17 +158,18 @@ Requires: **authenticated** (any logged-in user). No admin role needed.
 
 **Users and authentication**
 
-| Method | Description |
-|---|---|
-| `beginners.users.create` | Register a new user credential |
-| `beginners.users.checkTokenAndActivateUser` | Activate user via email token |
-| `beginners.users.startPasswordRedefinition` | Start password reset flow |
-| `beginners.users.checkTokenAndResetPassword` | Complete password reset |
-| `beginners.users.checkEmailPasswordValidity` | Validate credentials |
-| `beginners.users.totpStartActivation` | Begin TOTP 2FA setup |
-| `beginners.users.totpFinishActivation` | Complete TOTP 2FA setup |
-| `beginners.users.totpCheckToken` | Verify a TOTP code |
-| `beginners.users.totpDisable` | Disable TOTP 2FA |
+| Method | Params | Description |
+|---|---|---|
+| `beginners.users.create` | `email`, `firstName?`, `lastName?` | Register a user bound to an external identity provider (requires a Bearer token from that provider) |
+| `beginners.users.totpStartActivation` | `qrCode?` | Begin TOTP 2FA setup for the authenticated user |
+| `beginners.users.totpFinishActivation` | `token` | Complete TOTP 2FA setup for the authenticated user |
+| `beginners.users.totpDisable` | `token` | Disable TOTP 2FA for the authenticated user; refused with `MYC00044` when the account is covered by `[auth.totp] requiredFor` |
+
+The `totp*` methods act on the authenticated user; they take no `email`. There is no login
+method: sessions come from the hosted login (see
+[Authentication Flows](./11-authentication-flows.md)). The password methods
+(`checkEmailPasswordValidity`, `startPasswordRedefinition`, `checkTokenAndResetPassword`),
+`totpCheckToken` and `checkTokenAndActivateUser` were removed in 10.0.0.
 
 ---
 
@@ -341,7 +351,7 @@ Requires: authenticated.
 
 ---
 
-### `staff` — Privilege escalation
+### `staff` — Privilege escalation and user recovery
 
 Requires: **staff** role.
 
@@ -349,6 +359,7 @@ Requires: **staff** role.
 |---|---|
 | `staff.accounts.upgradePrivileges` | Upgrade an account to staff privileges |
 | `staff.accounts.downgradePrivileges` | Downgrade a staff account to standard privileges |
+| `staff.users.resetTotp` | Reset another user's TOTP (`{ "email": "..." }`); the user enrolls again at the next login. Audited and notified by email |
 
 ---
 

@@ -1,0 +1,33 @@
+[package]
+name = "mycelium-geoip"
+description = "Provide the GeoIP login location adapter to the mycelium project."
+
+version = "10.0.0-rc.1"
+
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme.workspace = true
+
+
+[dependencies]
+
+# Reads the operator-supplied MaxMind `.mmdb` file; see the workspace
+# Cargo.toml for the justification.
+maxminddb.workspace = true
+tracing.workspace = true
+
+
+# ------------------------------------------------------------------------------
+# Mycelium packages
+# ------------------------------------------------------------------------------
+
+myc-core.workspace = true
+mycelium-base.workspace = true
+
+[lib]
+name = "myc_geoip"
+path = "src/lib.rs"

@@ -56,17 +56,6 @@ pub(crate) fn insert_role_header(
     req
 }
 
-/// Build the actor context
-///
-/// This function is useful to build the actor in OpenAPI documentation.
-///
-pub(crate) fn build_actor_context(
-    actor: SystemActor,
-    group: UrlGroup,
-) -> String {
-    group.with_scoped_actor(actor)
-}
-
 #[derive(Deserialize, IntoParams)]
 #[serde(rename_all = "camelCase")]
 pub struct PaginationParams {
@@ -138,10 +127,6 @@ impl Display for UrlGroup {
 }
 
 impl UrlGroup {
-    fn with_scoped_actor(&self, actor: SystemActor) -> String {
-        format!("{}/{}", actor, self.to_owned())
-    }
-
     pub fn str(&self) -> &str {
         match self {
             UrlGroup::Accounts => "accounts",

@@ -10,8 +10,8 @@ use myc_core::domain::{
     dtos::{
         native_error_codes::NativeErrorCodes,
         token::{
-            EmailConfirmationTokenMeta, MagicLinkTokenMeta, MultiTypeMeta,
-            PasswordChangeTokenMeta, Token, UserAccountConnectionString,
+            EmailOwnershipTokenMeta, MultiTypeMeta, Token,
+            UserAccountConnectionString,
         },
     },
     entities::TokenRegistration,
@@ -33,108 +33,6 @@ pub struct TokenRegistrationSqlDbRepository {
 
 #[async_trait]
 impl TokenRegistration for TokenRegistrationSqlDbRepository {
-    #[tracing::instrument(name = "create_email_confirmation_token", skip_all)]
-    async fn create_email_confirmation_token(
-        &self,
-        meta: EmailConfirmationTokenMeta,
-        expires: DateTime<Local>,
-    ) -> Result<CreateResponseKind<Token>, MappedErrors> {
-        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
-            creation_err(format!("Failed to get DB connection: {}", e))
-                .with_code(NativeErrorCodes::MYC00001)
-        })?;
-
-        let mut meta_clone = meta.clone();
-        if let Err(err) = meta_clone.encrypted_token() {
-            return creation_err(format!(
-                "Unexpected error detected on token processing: {}",
-                err
-            ))
-            .as_error();
-        }
-
-        let meta_value = match to_value(meta_clone) {
-            Ok(value) => value,
-            Err(_) => {
-                return creation_err("Could not serialize the meta data")
-                    .as_error()
-            }
-        };
-
-        let token = diesel::insert_into(token_model::table)
-            .values((
-                token_model::meta.eq(meta_value),
-                token_model::expiration.eq(expires.naive_utc()),
-            ))
-            .returning(TokenModel::as_returning())
-            .get_result::<TokenModel>(conn)
-            .map_err(|e| {
-                creation_err(format!(
-                    "Unexpected error detected on create record: {}",
-                    e
-                ))
-            })?;
-
-        let meta: EmailConfirmationTokenMeta = from_value(token.meta).unwrap();
-
-        Ok(CreateResponseKind::Created(Token::new(
-            Some(token.id),
-            token.expiration.and_local_timezone(Local).unwrap(),
-            MultiTypeMeta::EmailConfirmation(meta),
-        )))
-    }
-
-    #[tracing::instrument(name = "create_password_change_token", skip_all)]
-    async fn create_password_change_token(
-        &self,
-        meta: PasswordChangeTokenMeta,
-        expires: DateTime<Local>,
-    ) -> Result<CreateResponseKind<Token>, MappedErrors> {
-        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
-            creation_err(format!("Failed to get DB connection: {}", e))
-                .with_code(NativeErrorCodes::MYC00001)
-        })?;
-
-        let mut meta_clone = meta.clone();
-        if let Err(err) = meta_clone.encrypted_token() {
-            return creation_err(format!(
-                "Unexpected error detected on token processing: {}",
-                err
-            ))
-            .as_error();
-        }
-
-        let meta_value = match to_value(meta_clone) {
-            Ok(value) => value,
-            Err(_) => {
-                return creation_err("Could not serialize the meta data")
-                    .as_error()
-            }
-        };
-
-        let token = diesel::insert_into(token_model::table)
-            .values((
-                token_model::meta.eq(meta_value),
-                token_model::expiration.eq(expires.naive_utc()),
-            ))
-            .returning(TokenModel::as_returning())
-            .get_result::<TokenModel>(conn)
-            .map_err(|e| {
-                creation_err(format!(
-                    "Unexpected error detected on create record: {}",
-                    e
-                ))
-            })?;
-
-        let meta: PasswordChangeTokenMeta = from_value(token.meta).unwrap();
-
-        Ok(CreateResponseKind::Created(Token::new(
-            Some(token.id),
-            token.expiration.and_local_timezone(Local).unwrap(),
-            MultiTypeMeta::PasswordChange(meta),
-        )))
-    }
-
     #[tracing::instrument(name = "create_connection_string", skip_all)]
     async fn create_connection_string(
         &self,
@@ -186,10 +84,10 @@ impl TokenRegistration for TokenRegistrationSqlDbRepository {
         )))
     }
 
-    #[tracing::instrument(name = "create_magic_link_token", skip_all)]
-    async fn create_magic_link_token(
+    #[tracing::instrument(name = "create_email_ownership_token", skip_all)]
+    async fn create_email_ownership_token(
         &self,
-        meta: MagicLinkTokenMeta,
+        meta: EmailOwnershipTokenMeta,
         expires: DateTime<Local>,
     ) -> Result<CreateResponseKind<Token>, MappedErrors> {
         let conn = &mut self.db_config.get_pool().get().map_err(|e| {
@@ -197,8 +95,8 @@ impl TokenRegistration for TokenRegistrationSqlDbRepository {
                 .with_code(NativeErrorCodes::MYC00001)
         })?;
 
-        // No encryption needed — token is a UUID, code is not secret
-        // once displayed; the DB is the source of truth for validity.
+        // No encryption needed — the code is short-lived and single-use;
+        // the DB is the source of truth for validity.
         let meta_value = match to_value(meta.clone()) {
             Ok(value) => value,
             Err(_) => {
@@ -221,12 +119,15 @@ impl TokenRegistration for TokenRegistrationSqlDbRepository {
                 ))
             })?;
 
-        let meta: MagicLinkTokenMeta = from_value(token.meta).unwrap();
+        let meta: EmailOwnershipTokenMeta =
+            from_value(token.meta).map_err(|e| {
+                creation_err(format!("Could not parse the meta data: {e}"))
+            })?;
 
         Ok(CreateResponseKind::Created(Token::new(
             Some(token.id),
             token.expiration.and_local_timezone(Local).unwrap(),
-            MultiTypeMeta::MagicLink(meta),
+            MultiTypeMeta::EmailOwnership(meta),
         )))
     }
 }

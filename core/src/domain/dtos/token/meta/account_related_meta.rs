@@ -4,7 +4,7 @@
 /// service account tokens
 ///
 use crate::{
-    domain::dtos::{email::Email, user::PasswordHash},
+    domain::dtos::{email::Email, user::SecretHash},
     models::AccountLifeCycle,
 };
 
@@ -135,18 +135,17 @@ where
     /// function is used to encrypt the token before storing it in the database
     ///
     pub fn encrypted_token(&mut self) -> Result<(), MappedErrors> {
-        let hash = match PasswordHash::hash_user_password(
-            self.token.to_string().as_bytes(),
-        )
-        .hash
-        .try_into()
-        {
-            Ok(hash) => hash,
-            Err(_) => {
-                return dto_err("Unexpected error on token processing")
-                    .as_error()
-            }
-        };
+        let hash =
+            match SecretHash::hash_secret(self.token.to_string().as_bytes())
+                .hash
+                .try_into()
+            {
+                Ok(hash) => hash,
+                Err(_) => {
+                    return dto_err("Unexpected error on token processing")
+                        .as_error()
+                }
+            };
 
         self.token = hash;
 
@@ -157,7 +156,6 @@ where
     ///
     /// This function checks the token against the token provided
     pub fn check_token(&self, token: &[u8]) -> Result<(), MappedErrors> {
-        PasswordHash::new_from_hash(self.token.to_string())
-            .check_password(token)
+        SecretHash::new_from_hash(self.token.to_string()).verify_secret(token)
     }
 }

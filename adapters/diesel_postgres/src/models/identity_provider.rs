@@ -8,5 +8,4 @@ pub(crate) struct IdentityProvider {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     pub user_id: Uuid,
     pub name: Option<String>,
-    pub password_hash: Option<String>,
 }

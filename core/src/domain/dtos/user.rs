@@ -21,58 +21,42 @@ use uuid::Uuid;
 
 #[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct PasswordHash {
+pub struct SecretHash {
     #[serde(skip_serializing)]
     pub hash: String,
-
-    #[serde(skip_serializing, skip_deserializing)]
-    password: Option<String>,
 }
 
-impl PasswordHash {
+impl SecretHash {
     pub fn new_from_hash(hash: String) -> Self {
-        Self {
-            hash,
-            password: None,
-        }
+        Self { hash }
     }
 
-    pub fn hash_user_password(password: &[u8]) -> Self {
+    pub fn hash_secret(secret: &[u8]) -> Self {
         Self {
             hash: Argon2::default()
-                .hash_password(password, &SaltString::generate(&mut OsRng))
-                .expect("Unable to hash password.")
+                .hash_password(secret, &SaltString::generate(&mut OsRng))
+                .expect("Unable to hash secret.")
                 .to_string(),
-            password: None,
         }
     }
 
-    pub fn check_password(&self, password: &[u8]) -> Result<(), MappedErrors> {
+    pub fn verify_secret(&self, secret: &[u8]) -> Result<(), MappedErrors> {
         let parsed_hash = match Argon2PasswordHash::new(&self.hash) {
             Ok(hash) => hash,
             Err(err) => {
                 return use_case_err(format!(
-                    "Unable to parse password hash: {err}",
+                    "Unable to parse secret hash: {err}",
                 ))
                 .as_error()
             }
         };
 
-        match Argon2::default().verify_password(password, &parsed_hash) {
+        match Argon2::default().verify_password(secret, &parsed_hash) {
             Ok(_) => Ok(()),
             Err(err) => use_case_err(format!("Unable to verify secret: {err}"))
                 .with_exp_true()
                 .as_error(),
         }
-    }
-
-    pub fn get_raw_password(&self) -> Option<String> {
-        self.password.to_owned()
-    }
-
-    pub fn with_raw_password(&mut self, password: String) -> Self {
-        self.password = Some(password);
-        self.to_owned()
     }
 }
 
@@ -80,7 +64,7 @@ impl PasswordHash {
 #[serde(rename_all = "camelCase")]
 pub enum Provider {
     External(String),
-    Internal(PasswordHash),
+    Internal,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq, ToSchema)]
@@ -101,45 +85,15 @@ pub enum Totp {
         verified: bool,
         issuer: String,
         secret: Option<String>,
+
+        /// Time step of the last accepted code; codes of this step or older
+        /// are refused (replay protection).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        last_verified_step: Option<u64>,
     },
 }
 
 impl Totp {
-    #[tracing::instrument(name = "build_auth_url", skip_all)]
-    pub(crate) async fn build_auth_url(
-        &self,
-        email: Email,
-        dek: &[u8; 32],
-        config: &AccountLifeCycle,
-        aad: &[u8],
-    ) -> Result<String, MappedErrors> {
-        let mut self_copy = self.clone();
-        self_copy = self_copy.decrypt_me(dek, config, aad).await?;
-
-        let (secret, issuer) = match self_copy {
-            Self::Enabled { issuer, secret, .. } => match secret {
-                Some(secret) => (secret, issuer.to_owned()),
-                None => {
-                    return use_case_err("Totp is enabled but secret is None.")
-                        .as_error()
-                }
-            },
-            _ => {
-                return use_case_err(
-                    "Totp is disabled and should not be enabled.",
-                )
-                .as_error()
-            }
-        };
-
-        Ok(format!(
-            "otpauth://totp/{issuer}:{email}?secret={secret}&issuer={issuer}",
-            issuer = issuer,
-            email = email.email(),
-            secret = secret
-        ))
-    }
-
     /// Encrypt the TOTP secret with the tenant DEK (v2 format).
     #[tracing::instrument(name = "encrypt_secret", skip_all)]
     pub(crate) fn encrypt_me(
@@ -170,6 +124,7 @@ impl Totp {
                 _ => return use_case_err("Expected enabled Totp").as_error(),
             },
             secret: Some(encrypted_string),
+            last_verified_step: self.last_verified_step(),
         })
     }
 
@@ -214,7 +169,18 @@ impl Totp {
                 _ => return use_case_err("Expected enabled Totp").as_error(),
             },
             secret: Some(decrypted_secret),
+            last_verified_step: self.last_verified_step(),
         })
+    }
+
+    /// Time step of the last accepted code, if any.
+    pub fn last_verified_step(&self) -> Option<u64> {
+        match self {
+            Self::Enabled {
+                last_verified_step, ..
+            } => *last_verified_step,
+            _ => None,
+        }
     }
 }
 
@@ -231,13 +197,17 @@ pub struct MultiFactorAuthentication {
 impl MultiFactorAuthentication {
     pub fn redact_secrets(&mut self) -> Self {
         if let Totp::Enabled {
-            verified, issuer, ..
+            verified,
+            issuer,
+            last_verified_step,
+            ..
         } = &self.totp
         {
             self.totp = Totp::Enabled {
                 verified: *verified,
                 issuer: issuer.to_owned(),
                 secret: Some("REDACTED".to_string()),
+                last_verified_step: *last_verified_step,
             }
         }
 
@@ -285,11 +255,7 @@ pub struct User {
     /// The user provider.
     ///
     /// Provider is a optional field but it should be None only during the
-    /// collection of the user data from database. Such None initialization
-    /// prevents that password hashes and salts should be exposed to the
-    /// outside.
-    ///
-    /// ! Thus, be careful on change this field.
+    /// collection of the user data from database.
     ///
     provider: Option<Provider>,
 
@@ -301,24 +267,14 @@ pub struct User {
 }
 
 impl Serialize for User {
-    /// This method is required to avoid that the password hash and salt are
-    /// exposed to the outside.
+    /// This method is required to avoid that MFA secrets are exposed to the
+    /// outside.
     ///
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: ::serde::ser::Serializer,
     {
         let mut user = self.clone();
-        user.provider = match self.provider.to_owned() {
-            Some(Provider::Internal(_)) => Some(Provider::Internal(
-                PasswordHash::new_from_hash("".to_string()),
-            )),
-            Some(Provider::External(external)) => {
-                Some(Provider::External(external))
-            }
-            None => None,
-        };
-
         user.mfa = user.mfa.redact_secrets();
 
         let mut state = serializer.serialize_struct("User", 12)?;
@@ -509,7 +465,7 @@ impl User {
     /// Mycelium with an internal provider or not.
     pub fn with_internal_provider(&self) -> Result<bool, MappedErrors> {
         match self.provider {
-            Some(Provider::Internal(_)) => Ok(true),
+            Some(Provider::Internal) => Ok(true),
             Some(Provider::External(_)) => Ok(false),
             None => use_case_err(
                 "User is probably registered but mycelium is unable to
@@ -559,6 +515,7 @@ mod tests {
             verified: true,
             issuer: issuer.to_string(),
             secret: Some(secret.to_string()),
+            last_verified_step: Some(42),
         };
 
         let config = make_config();
@@ -578,5 +535,55 @@ mod tests {
         let decrypted = enc.decrypt_me(&dek, &config, aad).await;
         assert!(decrypted.is_ok());
         assert_eq!(totp, decrypted.unwrap());
+    }
+
+    #[test]
+    fn totp_json_without_last_verified_step_deserializes() {
+        let json = r#"{"totp":{"enabled":{"verified":true,"issuer":"Mycelium","secret":"v2:abc"}}}"#;
+
+        let mfa: MultiFactorAuthentication =
+            serde_json::from_str(json).unwrap();
+
+        assert_eq!(mfa.totp.last_verified_step(), None);
+        assert!(matches!(mfa.totp, Totp::Enabled { verified: true, .. }));
+    }
+
+    #[test]
+    fn totp_last_verified_step_round_trips_and_is_omitted_when_none() {
+        let mut totp = Totp::Enabled {
+            verified: true,
+            issuer: "Mycelium".to_string(),
+            secret: Some("v2:abc".to_string()),
+            last_verified_step: Some(7),
+        };
+
+        let json = serde_json::to_string(&totp).unwrap();
+        assert!(json.contains(r#""lastVerifiedStep":7"#));
+        assert_eq!(serde_json::from_str::<Totp>(&json).unwrap(), totp);
+
+        if let Totp::Enabled {
+            last_verified_step, ..
+        } = &mut totp
+        {
+            *last_verified_step = None;
+        }
+        let json = serde_json::to_string(&totp).unwrap();
+        assert!(!json.contains("lastVerifiedStep"));
+    }
+
+    #[test]
+    fn redact_secrets_keeps_last_verified_step() {
+        let mut mfa = MultiFactorAuthentication {
+            totp: Totp::Enabled {
+                verified: true,
+                issuer: "Mycelium".to_string(),
+                secret: Some("v2:abc".to_string()),
+                last_verified_step: Some(7),
+            },
+        };
+
+        let redacted = mfa.redact_secrets();
+
+        assert_eq!(redacted.totp.last_verified_step(), Some(7));
     }
 }

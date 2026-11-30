@@ -2,7 +2,7 @@
 name = "mycelium-api"
 description = "Provide API ports to the mycelium project."
 
-version = "9.1.0"
+version = "10.0.0-rc.1"
 
 edition.workspace = true
 authors.workspace = true
@@ -69,6 +69,7 @@ chrono.workspace = true
 futures.workspace = true
 hex.workspace = true
 http.workspace = true
+ipnet.workspace = true
 jsonwebtoken.workspace = true
 jwt.workspace = true
 lazy_static.workspace = true
@@ -122,6 +123,7 @@ mycelium-service.workspace = true
 mycelium-federation-client = { workspace = true, optional = true }
 mycelium-notifier.workspace = true
 mycelium-adapters-shared-lib.workspace = true
+mycelium-geoip.workspace = true
 secrecy.workspace = true
 
 mycelium-diesel = { workspace = true, optional = true }

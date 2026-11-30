@@ -1,4 +1,6 @@
 use async_trait::async_trait;
+#[cfg(test)]
+use mockall::automock;
 use mycelium_base::utils::errors::MappedErrors;
 use shaku::Interface;
 use uuid::Uuid;
@@ -12,6 +14,7 @@ use uuid::Uuid;
 ///
 /// `tenant_id = None` addresses the system DEK used for accounts that have no
 /// tenant affiliation (e.g. Staff).
+#[cfg_attr(test, automock)]
 #[async_trait]
 pub trait EncryptionKeyFetching: Interface + Send + Sync {
     async fn get_or_provision_dek(

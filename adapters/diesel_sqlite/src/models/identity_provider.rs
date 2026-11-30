@@ -6,5 +6,4 @@ use diesel::prelude::*;
 pub(crate) struct IdentityProvider {
     pub user_id: String,
     pub name: Option<String>,
-    pub password_hash: Option<String>,
 }

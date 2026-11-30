@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
+## [10.0.0-rc.1] - 2026-11-30
+
+### 🚀 Features
+
+- *(auth)* [**breaking**] Remove password login and password reset (T2)
+- *(auth)* [**breaking**] Make Provider::Internal a unit variant (T3)
+- *(db)* [**breaking**] Drop identity_provider.password_hash on Postgres (T4)
+- *(bootstrap)* Email ownership code for staff bootstrap (T7)
+- *(auth)* [**breaking**] Remove magic link and legacy JWT-minting endpoints (T9)
+- *(auth)* [**breaking**] Add hosted-login second-factor stage DTO (T15)
+- *(auth)* [**breaking**] Persist the hosted-login second-factor stage (T16)
+- *(auth)* [**breaking**] Remove email-confirmation activation
+- *(db)* Add login tracking storage on Postgres (L5)
+- *(login-tracking)* [**breaking**] Capture the login client context on hosted login (L11)
+
+### 🐛 Bug Fixes
+
+- *(auth)* Conditional write-back of accepted TOTP codes (T21b)
+- *(auth)* Compare the stored MFA structurally in the Postgres CAS (T21b)
+
+### 🚜 Refactor
+
+- *(core)* [**breaking**] Rename PasswordHash to SecretHash (T1)
+
+## [9.1.0] - 2026-11-24
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 9.1.0
+
 ## [9.1.0-rc.1] - 2026-11-23
 
 ### 🚀 Features

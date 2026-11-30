@@ -1,6 +1,7 @@
 mod email_dispatcher;
 #[cfg(feature = "federation")]
 mod federation_dispatcher;
+mod login_tracking_retention;
 mod notification_dispatch_retention;
 mod resource_audit_log_dispatcher;
 mod services_health_dispatcher;

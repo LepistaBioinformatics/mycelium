@@ -68,8 +68,8 @@ deployment.
 ## Email transport
 
 By default, standalone builds don't deliver email — outbound mail goes to a **stub transport**
-(logs subject, recipient, and any magic-link URL to `tracing`/stdout) so you can complete flows
-like magic-link login without setting up anything. An opt-in **file transport** writes a `.eml`
+(logs subject, recipient, and body to `tracing`/stdout; the hosted login's sign-in code is in the
+subject line) so you can complete flows like the hosted login without setting up anything. An opt-in **file transport** writes a `.eml`
 per message to a configured directory instead.
 
 If you want real delivery without running full mode's Postgres/Redis/Vault stack, configure
@@ -116,12 +116,27 @@ variant is a newtype wrapping a table, not a bare string:
 ```toml
 [auth.internal.define]
 jwtExpiresIn = 43200                                            # 12 hours
-tmpExpiresIn = 300                                               # 5 minutes
 jwtSecret = "any-placeholder-value"                       # resolved per the order above
 ```
 
 When enabled this way, `jwtSecret` follows the exact same resolution order as `tokenSecret`/HMAC —
 including honoring an explicit `{ env = "..." }` value.
+
+Users sign in through the hosted login, which also needs a client (see
+[Authentication Flows](./11-authentication-flows.md)):
+
+```toml
+[auth.hostedLogin.define]
+clients = [
+  { clientId = "webapp", redirectUris = ["http://localhost:5173/callback"] },
+]
+```
+
+The first staff account is claimed through the staff bootstrap page (see
+[Account Types → First staff account](./15-account-types.md#first-staff-account)); in standalone
+mode the bootstrap code is printed to stdout by the stub transport. To recover a single staff
+member who lost their authenticator, see the SQLite statement in
+[TOTP policy → Recovery](./11-authentication-flows.md#recovery-lost-authenticator).
 
 ---
 
@@ -137,7 +152,7 @@ including honoring an explicit `{ env = "..." }` value.
   cache-miss window, not a correctness problem.
 - **SQLite write concurrency is limited** to one writer at a time (WAL mode is enabled). Fine for
   single-instance, low-to-moderate write volume; a bottleneck under heavy concurrent writes.
-- **Email is not actually delivered** in stub mode (the default) — read the magic-link URL from
+- **Email is not actually delivered** in stub mode (the default) — read the sign-in code from
   stdout. File mode writes a `.eml` per message to a configured directory instead of sending it.
   Configure `[smtp]` (see [Email transport](#email-transport)) for real delivery.
 - **The secrets file holds key material in the clear (to the process)** at rest, protected only by

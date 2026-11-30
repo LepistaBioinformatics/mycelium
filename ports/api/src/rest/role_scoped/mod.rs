@@ -18,6 +18,7 @@ use actix_web::{dev::Service, web};
 use beginners::{
     account_endpoints as beginners_account_endpoints,
     guest_user_endpoints as beginners_guest_user_endpoints,
+    login_activity_endpoints as beginners_login_activity_endpoints,
     meta_endpoints as beginners_meta_endpoints,
     profile_endpoints as beginners_profile_endpoints,
     tenant_endpoints as beginners_tenant_endpoints,
@@ -96,7 +97,10 @@ pub(crate) fn configure(config: &mut web::ServiceConfig) {
                 )
                 .service(
                     web::scope(UrlGroup::Users.str())
-                        .configure(beginners_user_endpoints::configure),
+                        .configure(beginners_user_endpoints::configure)
+                        .configure(
+                            beginners_login_activity_endpoints::configure,
+                        ),
                 ),
         )
         //

@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [10.0.0-rc.1] - 2026-11-30
+
+### 🚀 Features
+
+- *(auth)* Add [auth.totp] requiredFor policy config (T10)
+- *(auth)* Refuse Telegram login for TOTP-covered accounts (T22)
+
+### 🚜 Refactor
+
+- *(auth)* [**breaking**] Remove temporary JWT support
+
+## [9.1.0] - 2026-11-24
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 9.1.0
+
 ## [9.1.0-rc.1] - 2026-11-23
 
 ### 🚀 Features

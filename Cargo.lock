@@ -2204,6 +2204,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d98f6fed1fde3f8c21bc40a1abb88dd75e67924f9cffc3ef95607bad8017f8e2"
 
 [[package]]
+name = "ipnetwork"
+version = "0.21.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf370abdafd54d13e54a620e8c3e1145f28e46cc9d704bc6d94414559df41763"
+
+[[package]]
 name = "is-terminal"
 version = "0.4.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2460,6 +2466,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e7465ac9959cc2b1404e8e2367b43684a6d13790fe23056cc8c6c5a6b7bcb94"
 
 [[package]]
+name = "maxminddb"
+version = "0.33.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "317d6b918ba3893345af072f52cb56bcfcb532a9d0ebcf861ab3c25b37a316ac"
+dependencies = [
+ "ipnetwork",
+ "memchr",
+ "serde",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "md-5"
 version = "0.10.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2600,7 +2618,7 @@ checksum = "e94e1e6445d314f972ff7395df2de295fe51b71821694f0b0e1e79c4f12c8577"
 
 [[package]]
 name = "myc-core"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "argon2",
  "async-trait",
@@ -2642,7 +2660,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-adapters-shared-lib"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "myc-core",
  "mycelium-base",
@@ -2655,7 +2673,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-api"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "actix-cors",
  "actix-files",
@@ -2671,6 +2689,7 @@ dependencies = [
  "futures",
  "hex",
  "http 1.4.2",
+ "ipnet",
  "jsonwebtoken",
  "jwt",
  "lazy_static",
@@ -2681,6 +2700,7 @@ dependencies = [
  "mycelium-diesel",
  "mycelium-diesel-sqlite",
  "mycelium-federation-client",
+ "mycelium-geoip",
  "mycelium-http-tools",
  "mycelium-key-value",
  "mycelium-memory-db",
@@ -2747,7 +2767,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-base"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "regex",
  "serde",
@@ -2758,7 +2778,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-cli"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "clap",
  "env_logger 0.10.2",
@@ -2778,7 +2798,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-config"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "keyring",
  "lazy_static",
@@ -2795,7 +2815,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-diesel"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2817,7 +2837,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-diesel-sqlite"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2838,7 +2858,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-federation-client"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "async-trait",
  "myc-core",
@@ -2852,8 +2872,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mycelium-geoip"
+version = "10.0.0-rc.1"
+dependencies = [
+ "maxminddb",
+ "myc-core",
+ "mycelium-base",
+ "tracing",
+]
+
+[[package]]
 name = "mycelium-http-tools"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "actix-web",
  "actix-web-httpauth",
@@ -2889,7 +2919,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-key-value"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "async-trait",
  "futures",
@@ -2910,7 +2940,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-memory-db"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "async-trait",
  "http 1.4.2",
@@ -2927,7 +2957,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-moka-cache"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "async-trait",
  "moka",
@@ -2940,7 +2970,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-notifier"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2964,7 +2994,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-openapi"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "mycelium-base",
  "serde",
@@ -2975,7 +3005,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-postgres-kv"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2989,7 +3019,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-service"
-version = "9.1.0"
+version = "10.0.0-rc.1"
 dependencies = [
  "async-trait",
  "env_logger 0.10.2",

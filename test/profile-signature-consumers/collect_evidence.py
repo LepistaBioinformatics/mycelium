@@ -1,7 +1,7 @@
 """Export an allowlisted, credential-free E2E result before runtime cleanup.
 
 Runtime gateway/SMTP/consumer logs deliberately stay private: they can contain
-magic links and credentials. The public transcript is reconstructed from the
+login codes and credentials. The public transcript is reconstructed from the
 individual assertions, preserving their order and runner exit status.
 """
 import hashlib

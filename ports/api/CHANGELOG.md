@@ -2,6 +2,52 @@
 
 All notable changes to this project will be documented in this file.
 
+## [10.0.0-rc.1] - 2026-11-30
+
+### 🚀 Features
+
+- *(auth)* [**breaking**] Remove password login and password reset (T2)
+- *(auth)* [**breaking**] Make Provider::Internal a unit variant (T3)
+- *(bootstrap)* [**breaking**] Bootstrap claim no longer issues a session (T8)
+- *(auth)* [**breaking**] Remove magic link and legacy JWT-minting endpoints (T9)
+- *(auth)* Add [auth.totp] requiredFor policy config (T10)
+- *(auth)* [**breaking**] Refuse disabling TOTP required by policy (T14)
+- *(auth)* [**breaking**] Add hosted-login second-factor stage DTO (T15)
+- *(auth)* [**breaking**] Decide the hosted-login second-factor stage at /code (T18)
+- *(auth)* Hosted-login TOTP pages and routes (T21)
+- *(auth)* Refuse Telegram login for TOTP-covered accounts (T22)
+- *(staff)* Reset another user's TOTP (T23)
+- *(auth)* [**breaking**] Remove email-confirmation activation
+- *(api)* Resolve the client IP through trusted proxies (L1)
+- *(login-tracking)* [**breaking**] Capture the login client context on hosted login (L11)
+- *(login-tracking)* Record hosted and federation-link logins (L12)
+- *(login-tracking)* Record Telegram logins (L13)
+- *(login-tracking)* Purge expired login events and stale devices (L14)
+- *(login-tracking)* List own login activity (L15)
+
+### 🐛 Bug Fixes
+
+- *(rpc)* [**breaking**] Bind TOTP methods to the authenticated user (T13)
+- *(auth)* Activate users when hosted login proves their email
+- *(login-tracking)* Drop the unused TrustedProxies::is_empty (L19)
+
+### 🚜 Refactor
+
+- *(auth)* [**breaking**] Extract shared TOTP primitives (T12)
+- *(auth)* [**breaking**] Remove temporary JWT support
+- *(login-tracking)* Split the retention purge (L14)
+
+### 📚 Documentation
+
+- Hosted login only, TOTP policy and recovery (T25)
+- *(api)* Register staff bootstrap endpoints in OpenAPI
+
+## [9.1.0] - 2026-11-24
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 9.1.0
+
 ## [9.1.0-rc.1] - 2026-11-23
 
 ### 🚀 Features

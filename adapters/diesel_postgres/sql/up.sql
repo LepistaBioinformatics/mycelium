@@ -223,8 +223,7 @@ CREATE TABLE public.user (
 -- Identity provider table
 CREATE TABLE identity_provider (
     user_id UUID,
-    name VARCHAR(255) DEFAULT NULL,
-    password_hash VARCHAR(255) DEFAULT NULL
+    name VARCHAR(255) DEFAULT NULL
 );
 
 -- Owner on tenant table
@@ -451,7 +450,6 @@ ALTER TABLE public.user ADD CONSTRAINT fk_user_account FOREIGN KEY (account_id) 
 
 -- Identity provider table constraints
 ALTER TABLE identity_provider ADD CONSTRAINT identity_provider_pk PRIMARY KEY (user_id);
-ALTER TABLE identity_provider ADD CONSTRAINT unique_user_password_hash UNIQUE (user_id, password_hash);
 ALTER TABLE identity_provider ADD CONSTRAINT unique_user_name UNIQUE (user_id, name);
 ALTER TABLE identity_provider ADD CONSTRAINT fk_identity_user FOREIGN KEY (user_id) REFERENCES public.user(id) ON DELETE CASCADE;
 
@@ -832,6 +830,52 @@ CREATE TABLE IF NOT EXISTS federation_grant_translation (
 
 CREATE INDEX IF NOT EXISTS federation_grant_translation_peer_idx
     ON federation_grant_translation (peer_id) WHERE enabled;
+
+-- Login tracking (new-device login alert): the devices each user logged in
+-- from (device cookie digest, or browser/OS fingerprint per channel) and one
+-- row per successful login. Personal data, purged by retention. See migration
+-- 20261130_01.
+CREATE TABLE IF NOT EXISTS known_device (
+    id                UUID        PRIMARY KEY,
+    user_id           UUID        NOT NULL REFERENCES public.user (id) ON DELETE CASCADE,
+    device_id_digest  TEXT,
+    fingerprint       TEXT        NOT NULL,
+    channel           TEXT        NOT NULL,
+    first_seen_at     TIMESTAMPTZ NOT NULL,
+    last_seen_at      TIMESTAMPTZ NOT NULL,
+    last_country_code TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS known_device_user_digest_idx
+    ON known_device (user_id, device_id_digest)
+    WHERE device_id_digest IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS known_device_user_fingerprint_idx
+    ON known_device (user_id, fingerprint, channel);
+
+CREATE INDEX IF NOT EXISTS known_device_last_seen_idx
+    ON known_device (last_seen_at);
+
+CREATE TABLE IF NOT EXISTS login_event (
+    id               UUID        PRIMARY KEY,
+    user_id          UUID        NOT NULL REFERENCES public.user (id) ON DELETE CASCADE,
+    device_id_digest TEXT,
+    fingerprint      TEXT        NOT NULL,
+    ip               TEXT,
+    user_agent       TEXT,
+    channel          TEXT        NOT NULL,
+    country_code     TEXT,
+    city             TEXT,
+    is_new_device    BOOLEAN     NOT NULL,
+    alert_sent       BOOLEAN     NOT NULL DEFAULT false,
+    created_at       TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS login_event_user_created_idx
+    ON login_event (user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS login_event_created_idx
+    ON login_event (created_at);
 
 --------------------------------------------------------------------------------
 -- PERMISSIONS

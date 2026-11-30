@@ -6,7 +6,7 @@
 # standalone`) against an empty temp dir and drives the full zero-config
 # onboarding flow end to end:
 #
-#   health -> magic-link request -> display -> verify (JWT issued)
+#   health -> hosted login: authorize (PKCE) -> email -> code -> token (JWT issued)
 #          -> add a downstream route (config) -> proxy a request through it
 #
 # Unlike prior manual verification sessions (see STATE.md), this script is
@@ -14,6 +14,9 @@
 #
 # Usage:
 #   scripts/standalone-e2e-smoke.sh [path-to-standalone-binary] [path-to-test-svc-binary]
+#
+# Ports default to 18080 (gateway) and 18099 (test service); override with
+# API_PORT / TEST_SVC_PORT when they are taken.
 #
 # Defaults assume both binaries were already built from the repo root:
 #   cargo build -p mycelium-api --no-default-features --features standalone
@@ -28,11 +31,13 @@ export MYC_E2E_HMAC_SECRET="$(openssl rand -hex 32)"
 export MYC_E2E_JWT_SECRET="$(openssl rand -hex 32)"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=hosted-login-lib.sh
+. "$REPO_ROOT/scripts/hosted-login-lib.sh"
 API_BIN="${1:-$REPO_ROOT/target/debug/myc-api}"
 TEST_SVC_BIN="${2:-$REPO_ROOT/target/debug/myc-api-test-svc}"
 
-API_PORT=18080
-TEST_SVC_PORT=18099
+API_PORT="${API_PORT:-18080}"
+TEST_SVC_PORT="${TEST_SVC_PORT:-18099}"
 EMAIL="e2e-smoke@localhost"
 
 WORKDIR="$(mktemp -d)"
@@ -120,8 +125,12 @@ consumeIntervalInSecs = 1
 
 [auth.internal.define]
 jwtExpiresIn = 43200
-tmpExpiresIn = 300
 jwtSecret = { env = "MYC_E2E_JWT_SECRET" }
+
+[auth.hostedLogin.define]
+clients = [
+  { clientId = "e2e-smoke", redirectUris = ["http://127.0.0.1:$API_PORT/e2e-callback"] },
+]
 
 [api]
 serviceIp = "0.0.0.0"
@@ -165,45 +174,28 @@ curl -fsS "http://127.0.0.1:$API_PORT/health" >/dev/null 2>&1 \
 log "standalone gateway healthy"
 
 # -----------------------------------------------------------------------
-# 4. Magic-link request -> display -> verify -> JWT
+# 4. Hosted login: authorize (PKCE) -> email -> code -> token -> JWT
+#    The stub transport prints each email to the gateway log; the sign-in
+#    code is in the subject line.
 # -----------------------------------------------------------------------
-BASE="http://127.0.0.1:$API_PORT/_adm/beginners/users"
+stub_log_code_reader() {
+    case "$1" in
+        mark) wc -c <"$API_LOG" ;;
+        read) "$PYTHON_BIN" "$HOSTED_LOGIN_EXTRACT" "$API_LOG" --to "$2" --offset "$3" ;;
+    esac
+}
 
-log "requesting magic link for $EMAIL"
-curl -fsS -X POST "$BASE/magic-link/request" \
-    -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$EMAIL\"}" >/dev/null \
-    || fail "magic-link/request failed"
-
-# The email dispatcher polls on an interval (`[queue] consumeIntervalInSecs`)
-# rather than sending synchronously, so the stub transport's log line appears
-# some time after the request returns -- poll for it instead of checking once.
-# The logged body is the rendered (Tera-escaped) HTML email: `/` and `&` come
-# through as `&#x2F;` / `&amp;` inside the `href="..."` attribute, so extract
-# from the escaped form and decode before using the URL.
-DISPLAY_URL=""
-for _ in $(seq 1 40); do
-    DISPLAY_URL="$("$PYTHON_BIN" "$REPO_ROOT/test/profile-signature-consumers/extract_magic_link.py" "$API_LOG" --expected-origin "http://127.0.0.1:$API_PORT")"
-    [ -n "$DISPLAY_URL" ] && break
-    sleep 0.5
-done
-[ -n "$DISPLAY_URL" ] || fail "no magic-link display URL found in stub transport log"
-log "extracted display URL from stub transport log"
-
-DISPLAY_HTML="$(curl -fsS "$DISPLAY_URL")" \
-    || fail "GET magic-link/display failed"
-CODE="$(printf '%s' "$DISPLAY_HTML" | "$PYTHON_BIN" "$REPO_ROOT/test/profile-signature-consumers/extract_magic_link.py" --code)"
-[ -n "$CODE" ] || fail "could not extract the 6-digit code from the display page"
-log "extracted login code"
-
-VERIFY_RESPONSE="$(curl -fsS -X POST "$BASE/magic-link/verify" \
-    -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$EMAIL\",\"code\":\"$CODE\"}")" \
-    || fail "magic-link/verify failed"
-
-JWT="$(printf '%s' "$VERIFY_RESPONSE" | grep -oE '"token":"[^"]+"' | cut -d'"' -f4)"
-[ -n "$JWT" ] || fail "no JWT in magic-link/verify response"
+log "signing in $EMAIL through the hosted login"
+JWT="$(hosted_login_jwt "http://127.0.0.1:$API_PORT" "$EMAIL" e2e-smoke \
+    "http://127.0.0.1:$API_PORT/e2e-callback" stub_log_code_reader)" \
+    || fail "hosted login failed (see $API_LOG)"
+[ -n "$JWT" ] || fail "no JWT issued by the hosted login"
 log "JWT issued (${#JWT} chars) -- SM-R13's 'a JWT can be issued' verified"
+
+PROFILE_STATUS="$(curl -s -o /dev/null -w '%{http_code}' \
+    -H "Authorization: Bearer $JWT" "http://127.0.0.1:$API_PORT/_adm/beginners/profile")"
+[ "$PROFILE_STATUS" != 401 ] || fail "the gateway refused the issued JWT (profile -> 401)"
+log "JWT accepted by the gateway (profile -> $PROFILE_STATUS)"
 
 # -----------------------------------------------------------------------
 # 5. Proxy a request through the downstream route added in step 2

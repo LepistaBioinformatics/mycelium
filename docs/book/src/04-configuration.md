@@ -35,8 +35,9 @@ For a minimal working instance you need:
 2. **`[redis]`** — Redis host and optional password.
 3. **`[auth].jwtSecret`** — Random string for signing JWT tokens.
 4. **`[core.accountLifeCycle].tokenSecret`** — Random string for email verification tokens.
-5. **`[smtp]`** — Email server (for magic-link login emails).
+5. **`[smtp]`** — Email server (for the sign-in codes of the hosted login).
 6. **`[api].allowedOrigins`** — Allowed CORS origins for your frontend.
+7. **`[auth.hostedLogin.define]`** — At least one hosted login client, so users can sign in.
 
 Everything else has sensible defaults. See the [Quick Start](./03-quick-start.md) for a copy-pasteable minimal config.
 
@@ -87,6 +88,7 @@ tokenSecret = "random-secret"
 | `supportEmail` | Reply-to address for support |
 | `locale` | Email language (e.g. `en-US`, `pt-BR`) |
 | `tokenSecret` | Secret for signing email verification tokens |
+| `staffBootstrapSecret` | Optional. Enables the one-time staff bootstrap page (`/_adm/instance/bootstrap`) that claims the first `Staff` account; while it is unclaimed, nobody can sign in. See [Account Types](./15-account-types.md#first-staff-account) |
 
 ---
 
@@ -106,6 +108,35 @@ maxAttempts = 3
 | `consumeIntervalInSecs` | How often to flush the webhook queue |
 | `consumeBatchSize` | Events per flush |
 | `maxAttempts` | Retry limit per event |
+
+---
+
+### `[core.loginTracking]` — Login history and new-device alerts
+
+Optional. Every key has a default, so the section can be left out.
+
+```toml
+[core.loginTracking]
+notifyNewDevice = true
+deviceCookieLifetimeDays = 400
+eventRetentionDays = 180
+newDeviceAlertDedupMinutes = 60
+
+[core.loginTracking.geoIp]          # optional; no GeoIP lookup when absent
+databasePath = "/data/GeoLite2-City.mmdb"
+alertOnCountryChange = true
+```
+
+| Field | Default | Description |
+|---|---|---|
+| `notifyNewDevice` | `true` | Email the user when a login comes from a new device (never on the first recorded login). Logins are recorded either way |
+| `deviceCookieLifetimeDays` | `400` | `Max-Age` of the `myc_device` cookie; devices not seen for longer are purged. Must be greater than 0 |
+| `eventRetentionDays` | `180` | Days login events are kept. Must be greater than 0 |
+| `newDeviceAlertDedupMinutes` | `60` | An alert already sent for the same browser/OS and IP within this window suppresses another one. `0` disables deduplication |
+| `geoIp.databasePath` | — | MaxMind-format `.mmdb` file (GeoLite2-Country or GeoLite2-City) that you download and license. A missing or unreadable file stops the gateway at boot |
+| `geoIp.alertOnCountryChange` | `true` | A known device signing in from a different country counts as a new device |
+
+See [Login Tracking and New-Device Alerts](./31-login-tracking.md).
 
 ---
 
@@ -151,15 +182,49 @@ password = ""
 
 ### `[auth]` — Authentication
 
-#### Internal login (email + magic link)
+#### Internal login (hosted email login)
+
+The gateway issues its own JWTs through the hosted login: the user enters an email on a page
+served by the gateway, then the one-time code sent to that email, then a TOTP code when one
+is required. There is no password login. Both tables below are needed:
 
 ```toml
-[auth]
-internal = "enabled"
+[auth.internal.define]
 jwtSecret = "random-secret"
-jwtExpiresIn = 86400     # 24 hours
-tmpExpiresIn = 3600      # temporary tokens (password reset, account creation)
+jwtExpiresIn = 86400     # session JWT lifetime (24 hours)
+
+[auth.hostedLogin.define]
+clients = [
+  { clientId = "webapp", redirectUris = ["https://app.example.com/callback"] },
+]
 ```
+
+| Field | Description |
+|---|---|
+| `jwtSecret` | Secret that signs the session JWTs |
+| `jwtExpiresIn` | Session JWT lifetime in seconds (default 43200) |
+| `clients` | Hosted login clients. `redirectUris` are matched exactly (no prefix or wildcard). The client's origin must be in `api.allowedOrigins` to call `POST /_adm/hosted-login/token` |
+
+Note the table shape: `internal = "enabled"` alone does **not** work; it must wrap a table
+(`[auth.internal.define]`).
+
+#### TOTP policy
+
+```toml
+[auth.totp]
+requiredFor = ["staff", "manager"]   # default: []
+```
+
+| Value | Covers |
+|---|---|
+| `"staff"` | `Staff` accounts |
+| `"manager"` | `Manager` **and** `Staff` accounts (staff hold manager privileges) |
+
+`TenantManager` accounts are never covered. Unknown values make the gateway refuse to start.
+Covered accounts must enroll an authenticator app during the hosted login before a session is
+issued, cannot disable TOTP, and cannot sign in through Telegram. Users who enrolled on their
+own are always challenged, covered or not. See
+[Authentication Flows → TOTP policy](./11-authentication-flows.md#totp-policy).
 
 #### External OAuth2 providers
 
@@ -216,6 +281,19 @@ profileTtl = 120   # cache resolved profiles for 2 minutes
 | `gatewayTimeout` | Request timeout in seconds |
 | `allowedOrigins` | CORS whitelist. Use `["*"]` in dev only |
 | `healthCheckInterval` | How often to probe downstream health endpoints (seconds) |
+| `trustedProxies` | Reverse proxies whose forwarded header carries the client IP, as CIDRs or bare addresses (default `[]`: the TCP peer address is the client IP). An invalid entry stops the gateway at startup |
+| `trustedProxyHeader` | The only header read from a trusted proxy: `"x-forwarded-for"` (default) or `"forwarded"` (RFC 7239) |
+
+Behind a Kubernetes ingress, trust the ingress controller pods only:
+
+```toml
+[api]
+trustedProxies = ["10.244.8.0/24"]      # ingress controller pods, not the whole pod CIDR
+trustedProxyHeader = "x-forwarded-for"
+```
+
+The client IP resolved this way is shown in login history and new-device emails. See
+[Login Tracking → Client IP behind a proxy](./31-login-tracking.md#client-ip-behind-a-proxy).
 
 ---
 

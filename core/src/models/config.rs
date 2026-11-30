@@ -1,6 +1,6 @@
 use super::{
-    account_life_cycle_config::AccountLifeCycle, ServiceNotificationsConfig,
-    WebhookConfig,
+    account_life_cycle_config::AccountLifeCycle, LoginTrackingConfig,
+    ServiceNotificationsConfig, WebhookConfig,
 };
 
 use myc_config::load_config_from_file;
@@ -15,6 +15,8 @@ pub struct CoreConfig {
     pub webhook: WebhookConfig,
     #[serde(default)]
     pub service_notifications: ServiceNotificationsConfig,
+    #[serde(default)]
+    pub login_tracking: LoginTrackingConfig,
 }
 
 #[derive(Clone, Debug, Deserialize)]

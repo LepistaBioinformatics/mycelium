@@ -3,6 +3,7 @@ use crate::{
     domain::{
         dtos::{
             email::Email, hosted_login::HostedLoginSession,
+            login_tracking::LoginClientContext,
             native_error_codes::NativeErrorCodes,
         },
         entities::{
@@ -22,6 +23,7 @@ pub async fn send_hosted_login_code(
     session_id: String,
     csrf_token: String,
     email: Email,
+    client_context: LoginClientContext,
     life_cycle_settings: AccountLifeCycle,
     session_fetching_repo: Box<&dyn HostedLoginSessionFetching>,
     session_updating_repo: Box<&dyn HostedLoginSessionUpdating>,
@@ -32,6 +34,7 @@ pub async fn send_hosted_login_code(
         session_id,
         csrf_token,
         email,
+        client_context,
         session_fetching_repo,
         session_updating_repo,
     )

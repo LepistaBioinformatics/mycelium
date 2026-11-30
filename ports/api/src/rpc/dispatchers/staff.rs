@@ -2,7 +2,8 @@ use super::super::{
     errors::{invalid_params, mapped_errors_to_jsonrpc_error, params_required},
     method_names,
     params::{
-        DowngradeAccountPrivilegesParams, UpgradeAccountPrivilegesParams,
+        DowngradeAccountPrivilegesParams, ResetUserTotpParams,
+        UpgradeAccountPrivilegesParams,
     },
     response_kind::updating_response_kind_to_result,
     types::{self, JsonRpcError},
@@ -12,9 +13,11 @@ use crate::dtos::MyceliumProfileData;
 use crate::models::active_backend_modules::SqlAppModule;
 use actix_web::web;
 use myc_core::{
-    domain::dtos::account_type::AccountType,
-    use_cases::super_users::staff::account::{
-        downgrade_account_privileges, upgrade_account_privileges,
+    domain::dtos::{account_type::AccountType, email::Email},
+    models::AccountLifeCycle,
+    use_cases::super_users::staff::{
+        account::{downgrade_account_privileges, upgrade_account_privileges},
+        user::reset_user_totp,
     },
 };
 use shaku::HasComponent;
@@ -42,6 +45,7 @@ fn parse_downgrade_target(s: &str) -> Result<AccountType, JsonRpcError> {
 pub async fn dispatch_staff(
     profile: &MyceliumProfileData,
     app_module: &web::Data<SqlAppModule>,
+    life_cycle_settings: Option<&web::Data<AccountLifeCycle>>,
     method: &str,
     params: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, JsonRpcError> {
@@ -77,6 +81,29 @@ pub async fn dispatch_staff(
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
             updating_response_kind_to_result(result)
+        }
+        method_names::STAFF_USERS_RESET_TOTP => {
+            let life_cycle = life_cycle_settings
+                .ok_or_else(|| invalid_params("Life cycle config required"))?
+                .get_ref();
+            let p: ResetUserTotpParams =
+                serde_json::from_value(params.ok_or_else(params_required)?)
+                    .map_err(|e| invalid_params(e.to_string()))?;
+            let email = Email::from_string(p.email)
+                .map_err(|e| invalid_params(e.to_string()))?;
+            reset_user_totp(
+                profile.to_profile(),
+                email,
+                life_cycle.to_owned(),
+                Box::new(&*app_module.resolve_ref()),
+                Box::new(&*app_module.resolve_ref()),
+                Box::new(&*app_module.resolve_ref()),
+                Box::new(&*app_module.resolve_ref()),
+                Box::new(&*app_module.resolve_ref()),
+            )
+            .await
+            .map_err(mapped_errors_to_jsonrpc_error)?;
+            Ok(serde_json::json!({ "reset": true }))
         }
         _ => Err(JsonRpcError {
             code: types::codes::METHOD_NOT_FOUND,

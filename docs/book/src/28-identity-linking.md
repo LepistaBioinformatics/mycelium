@@ -73,9 +73,10 @@ tombstone when it is back.
 
 ## Limits
 
-- **TOTP is not asked during linking.** The issuer signs the user in with
-  the emailed-code hosted login, which has no TOTP step yet. A user who
-  protects password logins with TOTP gets a weaker check when linking.
+- **TOTP during linking.** The issuer signs the user in with its hosted
+  login, so the issuer's TOTP stage applies: users with TOTP enabled, and
+  accounts covered by the issuer's `[auth.totp] requiredFor`, enter their
+  TOTP code (or enroll) before the link is approved.
 - **External identity providers.** A user who only signs in to the issuer
   through an external IdP cannot link from the issuer's pages, since they
   only offer the hosted login.

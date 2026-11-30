@@ -1,6 +1,6 @@
 use crate::modifiers::security::MyceliumSecurity;
 use crate::rest::{
-    audit, index, manager, notifications, role_scoped, service, staff,
+    audit, index, instance, manager, notifications, role_scoped, service, staff,
 };
 
 use myc_core::domain::dtos::{
@@ -21,6 +21,8 @@ use utoipa::OpenApi;
 use audit::resource_audit_trail_endpoints as Audit__Resource_Trail;
 use index::heath_check_endpoints as Index__Heath_Check;
 use index::public_error_code_endpoints as Index__Public_Error_Code;
+use instance::bootstrap_complete as Instance__Bootstrap_Complete;
+use instance::bootstrap_request_code as Instance__Bootstrap_Request_Code;
 use manager::account_endpoints as Managers__Accounts;
 use manager::guest_role_endpoints as Managers__Guest_Role;
 use manager::tenant_endpoints as Managers__Tenants;
@@ -28,6 +30,7 @@ use notifications as Notifications__Email;
 use role_scoped::account_manager::guest_endpoints as Account_Manager__Guest;
 use role_scoped::account_manager::guest_role_endpoints as Account_Manager__Guest_Role;
 use role_scoped::beginners::account_endpoints as Beginners__Account;
+use role_scoped::beginners::login_activity_endpoints as Beginners__LoginActivity;
 use role_scoped::beginners::meta_endpoints as Beginners__Meta;
 use role_scoped::beginners::profile_endpoints as Beginners__Profile;
 use role_scoped::beginners::tenant_endpoints as Beginners__Tenant;
@@ -54,6 +57,7 @@ use role_scoped::tenant_owner::tenant_endpoints as Tenant_Owner__Tenant;
 use role_scoped::users_manager::account_endpoints as Users_Manager__Account;
 use service::tools_endpoints as Service__Tools;
 use staff::account_endpoints as Staffs__Accounts;
+use staff::user_endpoints as Staffs__Users;
 
 /// Notification Endpoints for Downstream Services
 ///
@@ -134,6 +138,37 @@ struct ManagersTenantsApiDoc;
     security(("Bearer" = [], "ConnectionString" = []))
 )]
 struct StaffsAccountsApiDoc;
+
+/// Staff Endpoints for Users Management
+///
+#[derive(OpenApi)]
+#[openapi(
+    info(
+        title = "Staff | Users Endpoints",
+        description = "Endpoints reserved for the application staffs to manage users",
+    ),
+    paths(Staffs__Users::reset_user_totp_url),
+    security(("Bearer" = [], "ConnectionString" = []))
+)]
+struct StaffsUsersApiDoc;
+
+/// Staff Bootstrap Endpoints
+///
+/// Public: claim the first Staff account of a fresh instance. The HTML
+/// claim page (`GET /_adm/instance/bootstrap`) is not documented, like the
+/// hosted login pages.
+#[derive(OpenApi)]
+#[openapi(
+    info(
+        title = "Instance | Staff Bootstrap Endpoints",
+        description = "Public endpoints that claim the first Staff account of a fresh instance. Available only while `staffBootstrapSecret` is set and the instance is unclaimed.",
+    ),
+    paths(
+        Instance__Bootstrap_Request_Code::bootstrap_request_code_url,
+        Instance__Bootstrap_Complete::bootstrap_complete_url,
+    )
+)]
+struct InstanceBootstrapApiDoc;
 
 /// Resource Audit Trail Endpoints
 ///
@@ -253,14 +288,10 @@ struct BeginnersProfileApiDoc;
     paths(
         Beginners__User::check_email_registration_status_url,
         Beginners__User::create_default_user_url,
-        Beginners__User::check_user_token_url,
-        Beginners__User::start_password_redefinition_url,
-        Beginners__User::check_token_and_reset_password_url,
-        Beginners__User::check_email_password_validity_url,
         Beginners__User::totp_start_activation_url,
         Beginners__User::totp_finish_activation_url,
-        Beginners__User::totp_check_token_url,
         Beginners__User::totp_disable_url,
+        Beginners__LoginActivity::list_own_login_events_url,
     )
 )]
 struct BeginnersUserApiDoc;
@@ -641,9 +672,14 @@ struct UsersManagerAccountApiDoc;
         // Super User endpoints
         //
         (path = "/_adm/staffs/accounts", api = StaffsAccountsApiDoc),
+        (path = "/_adm/staffs/users", api = StaffsUsersApiDoc),
         (path = "/_adm/managers/accounts", api = ManagersAccountsApiDoc),
         (path = "/_adm/managers/tenants", api = ManagersTenantsApiDoc),
         (path = "/_adm/managers/guest-roles", api = ManagersGuestRoleApiDoc),
+        //
+        // Staff bootstrap (public)
+        //
+        (path = "/_adm/instance", api = InstanceBootstrapApiDoc),
         //
         // Resource audit trail (shared, not role scoped)
         //
@@ -782,6 +818,14 @@ struct UsersManagerAccountApiDoc;
             Audit__Resource_Trail::FetchResourceAuditTrailParams,
 
             //
+            // INSTANCE
+            //
+            Instance__Bootstrap_Request_Code::BootstrapRequestCodeBody,
+            Instance__Bootstrap_Request_Code::BootstrapRequestCodeResponse,
+            Instance__Bootstrap_Complete::BootstrapCompleteBody,
+            Instance__Bootstrap_Complete::BootstrapCompleteResponse,
+
+            //
             // ACCOUNT MANAGER
             //
             Account_Manager__Guest::GuestUserToChildrenBody,
@@ -795,10 +839,6 @@ struct UsersManagerAccountApiDoc;
             Beginners__Meta::DeleteAccountMetaParams,
             Beginners__User::TotpUpdatingValidationBody,
             Beginners__User::CreateDefaultUserBody,
-            Beginners__User::CheckTokenBody,
-            Beginners__User::StartPasswordResetBody,
-            Beginners__User::ResetPasswordBody,
-            Beginners__User::CheckUserCredentialsBody,
             Beginners__Token::CreateTokenBody,
             Beginners__Token::CreateNotificationTokenBody,
 
@@ -874,7 +914,6 @@ struct UsersManagerAccountApiDoc;
             //
             // BEGINNERS
             //
-            Beginners__User::MyceliumLoginResponse,
             Beginners__User::TotpActivationStartedResponse,
             Beginners__User::TotpActivationFinishedResponse,
             Beginners__User::CheckEmailStatusResponse,
@@ -888,3 +927,45 @@ struct UsersManagerAccountApiDoc;
     ),
 )]
 pub(crate) struct ApiDoc;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn staff_bootstrap_endpoints_are_documented() {
+        let spec = serde_json::to_value(ApiDoc::openapi()).unwrap();
+
+        let request_code =
+            &spec["paths"]["/_adm/instance/bootstrap/request-code"]["post"];
+        assert_eq!(
+            request_code["requestBody"]["content"]["application/json"]
+                ["schema"]["$ref"],
+            "#/components/schemas/BootstrapRequestCodeBody"
+        );
+        assert!(request_code["responses"]["200"].is_object());
+
+        let complete =
+            &spec["paths"]["/_adm/instance/bootstrap/complete"]["post"];
+        assert_eq!(
+            complete["requestBody"]["content"]["application/json"]["schema"]
+                ["$ref"],
+            "#/components/schemas/BootstrapCompleteBody"
+        );
+        for status in ["200", "401"] {
+            assert!(complete["responses"][status].is_object(), "{status}");
+        }
+
+        for schema in [
+            "BootstrapRequestCodeBody",
+            "BootstrapRequestCodeResponse",
+            "BootstrapCompleteBody",
+            "BootstrapCompleteResponse",
+        ] {
+            assert!(
+                spec["components"]["schemas"][schema].is_object(),
+                "{schema}"
+            );
+        }
+    }
+}

@@ -9,7 +9,7 @@ use crate::{
 
 use myc_core::domain::dtos::{
     email::Email,
-    user::{MultiFactorAuthentication, PasswordHash, Provider, User},
+    user::{MultiFactorAuthentication, Provider, User},
 };
 use mycelium_base::{dtos::Parent, utils::errors::MappedErrors};
 
@@ -21,7 +21,7 @@ pub(crate) fn map_user_row_to_dto(
     provider_record: IdentityProviderModel,
     redact_mfa: bool,
 ) -> Result<User, MappedErrors> {
-    let provider = decode_provider(provider_record)?;
+    let provider = decode_provider(provider_record);
 
     let mut user = User::new(
         Some(uuid_from_text(&user_record.id).unwrap()),
@@ -59,21 +59,9 @@ pub(crate) fn map_user_row_to_dto(
     Ok(user)
 }
 
-fn decode_provider(
-    provider_record: IdentityProviderModel,
-) -> Result<Provider, MappedErrors> {
-    if let Some(password_hash) = provider_record.password_hash {
-        return Ok(Provider::Internal(PasswordHash::new_from_hash(
-            password_hash,
-        )));
+fn decode_provider(provider_record: IdentityProviderModel) -> Provider {
+    match provider_record.name {
+        Some(name) => Provider::External(name),
+        None => Provider::Internal,
     }
-
-    if let Some(name) = provider_record.name {
-        return Ok(Provider::External(name));
-    }
-
-    mycelium_base::utils::errors::fetching_err(
-        "User has invalid provider configuration",
-    )
-    .as_error()
 }

@@ -205,6 +205,7 @@ pub fn handle_mapped_error(err: MappedErrors) -> HttpResponse {
         (MYC00038, HttpResponse::UnprocessableEntity()),
         (MYC00039, HttpResponse::Forbidden()),
         (MYC00040, HttpResponse::TooManyRequests()),
+        (MYC00044, HttpResponse::Forbidden()),
     ];
 
     for (code, mut response) in error_maps {
@@ -253,6 +254,7 @@ mod tests {
             (MYC00038, StatusCode::UNPROCESSABLE_ENTITY),
             (MYC00039, StatusCode::FORBIDDEN),
             (MYC00040, StatusCode::TOO_MANY_REQUESTS),
+            (MYC00044, StatusCode::FORBIDDEN),
         ];
 
         for (code, expected) in cases {

@@ -1,6 +1,6 @@
 mod bootstrap_claim_page;
-mod bootstrap_complete;
-mod bootstrap_request_code;
+pub(crate) mod bootstrap_complete;
+pub(crate) mod bootstrap_request_code;
 
 use actix_web::web;
 

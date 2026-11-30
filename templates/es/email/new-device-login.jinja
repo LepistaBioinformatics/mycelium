@@ -1,0 +1,71 @@
+{% extends "es/email/base.jinja" %}
+
+{% block title %}Nuevo Acceso a Tu Cuenta{% endblock title %}
+
+{% block contenttitle %}Nuevo Acceso a Tu Cuenta{% endblock contenttitle %}
+
+{% block contenttable %}
+<tr>
+  <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 14px; color: #555555; line-height: 1.6; padding-bottom: 20px;">
+    Se acaba de acceder a tu cuenta de <strong style="color: #1a1a1a;">{{ domain_name }}</strong> desde un dispositivo que no habíamos visto antes.
+  </td>
+</tr>
+<tr>
+  <td style="padding-bottom: 20px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Cuándo</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{{ login_time }}</td>
+      </tr>
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Dirección IP</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{% if ip is defined %}{{ ip }}{% else %}Desconocido{% endif %}</td>
+      </tr>
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Navegador</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{% if browser is defined %}{{ browser }}{% else %}Desconocido{% endif %}</td>
+      </tr>
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Sistema operativo</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{% if os is defined %}{{ os }}{% else %}Desconocido{% endif %}</td>
+      </tr>
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Acceso mediante</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{% if channel == "hostedLogin" %}Página de acceso{% elif channel == "federationLink" %}Cuenta vinculada desde otra instancia{% elif channel == "telegram" %}Telegram{% else %}Desconocido{% endif %}</td>
+      </tr>
+{% if location is defined %}
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Ubicación aproximada</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{{ location }}</td>
+      </tr>
+{% endif %}
+    </table>
+  </td>
+</tr>
+<tr>
+  <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 14px; color: #555555; line-height: 1.6; padding-bottom: 20px;">
+    Si fuiste tú, no tienes que hacer nada.
+  </td>
+</tr>
+<tr>
+  <td>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td width="3" bgcolor="#fca5a5"
+          style="background-color: #fca5a5; width: 3px; font-size: 0; line-height: 0;">&#8203;</td>
+        <td bgcolor="#fef2f2"
+          style="background-color: #fef2f2; padding: 10px 12px;">
+          <p style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #7f1d1d; line-height: 1.5; margin: 0 0 8px 0;">
+            ¿No fuiste tú? Los códigos de acceso se envían a tu correo, así que alguien podría tener acceso a tu bandeja de entrada:
+          </p>
+          <ol style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #7f1d1d; line-height: 1.5; margin: 0; padding-left: 20px;">
+            <li>Protege tu cuenta de correo: cambia su contraseña y activa su verificación en dos pasos.</li>
+            <li>Activa la autenticación de dos factores (TOTP) en tu cuenta de {{ domain_name }}, o pide a tu administrador que la exija.</li>
+            <li>{% if support_email is defined %}Avisa a nuestro equipo de inmediato escribiendo a <a href="mailto:{{ support_email }}" style="color: #7f1d1d;">{{ support_email }}</a>.{% else %}Avisa a nuestro equipo o a tu administrador de inmediato.{% endif %}</li>
+          </ol>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>
+{% endblock contenttable %}

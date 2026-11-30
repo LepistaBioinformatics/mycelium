@@ -91,7 +91,6 @@ diesel::table! {
 diesel::table! {
     identity_provider (user_id) {
         name -> Nullable<Text>,
-        password_hash -> Nullable<Text>,
         user_id -> Text,
     }
 }
@@ -261,6 +260,36 @@ diesel::table! {
         recipient -> Text,
         template -> Text,
         locale -> Text,
+        created_at -> Text,
+    }
+}
+
+diesel::table! {
+    known_device (id) {
+        id -> Text,
+        user_id -> Text,
+        device_id_digest -> Nullable<Text>,
+        fingerprint -> Text,
+        channel -> Text,
+        first_seen_at -> Text,
+        last_seen_at -> Text,
+        last_country_code -> Nullable<Text>,
+    }
+}
+
+diesel::table! {
+    login_event (id) {
+        id -> Text,
+        user_id -> Text,
+        device_id_digest -> Nullable<Text>,
+        fingerprint -> Text,
+        ip -> Nullable<Text>,
+        user_agent -> Nullable<Text>,
+        channel -> Text,
+        country_code -> Nullable<Text>,
+        city -> Nullable<Text>,
+        is_new_device -> Bool,
+        alert_sent -> Bool,
         created_at -> Text,
     }
 }

@@ -35,7 +35,7 @@ Your backend services  ← receive authenticated requests with user identity in 
 
 When a request arrives, Mycelium checks:
 
-1. **Who are you?** (authentication — via magic link, OAuth2, Telegram, etc.)
+1. **Who are you?** (authentication — via the hosted email-code login, OAuth2, Telegram, etc.)
 2. **Are you allowed here?** (coarse authorization — role checks at the route level)
 3. **Where should this go?** (routing — forwards to the right downstream service)
 
@@ -67,8 +67,10 @@ required. Options range from `public` (anyone) to `protectedByRoles` (specific r
 
 ## How authentication works
 
-Mycelium ships with built-in email + magic-link login. No passwords required — the user enters
-their email, receives a one-time link, and gets a JWT token.
+Mycelium ships with a built-in hosted email login. There are no passwords: the user enters
+their email on a page served by the gateway, types the one-time code sent by email (and a TOTP
+code, when the account has one or the TOTP policy requires it), and the client receives a JWT.
+See [Authentication Flows](./11-authentication-flows.md).
 
 You can also connect external OAuth2 providers (Google, Microsoft, Auth0) or alternative identity
 providers like Telegram. See [Alternative Identity Providers](./10-alternative-idps.md) for details.

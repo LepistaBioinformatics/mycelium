@@ -1,5 +1,22 @@
 # State
 
+**Last Updated:** 2026-11-29
+**Current Work:** **Staff TOTP enforcement** (`features/staff-totp-enforcement/`, AD-013) —
+implemented on gateway branch `feat/staff-totp-enforcement` (31 local commits, T1–T26, gates
+green: 1234/0/2; UAT run by agents on standalone + real Postgres) and webapp branch
+`feat/hosted-login-only` (2 commits). **Not pushed; awaiting user UAT.** Release order: webapp PR
+→ gateway PR (major, 10.0.0) → monorepo pointers.
+
+**Also done:** `features/new-device-login-alert/` (AD-014) — implemented on gateway branch
+`feat/new-device-login-alert` (stacked on staff-totp-enforcement; L1–L19, 1382/0/2, smoke on
+Postgres-only + standalone) and webapp `feat/recent-login-activity` (stacked on
+`feat/hosted-login-only`). **Not pushed.** Telegram/federation-link recording not exercised live.
+
+**Resolved 2026-11-29:** email-confirmation activation and temporary JWT removed; bootstrap
+endpoints registered in OpenAPI; hosted login activates users left inactive.
+
+**Previous state block (2026-08-28):**
+
 **Last Updated:** 2026-08-28
 **Current Work:** **Release hygiene.** Issue #187 (parentless guest role grant,
 `features/parentless-guest-role-grant/`, AD-011) is **merged** into `develop` via PR #189.
@@ -26,6 +43,48 @@ Execute (see block below). Standalone Mode G1-G9 done, not committed yet. M1 ong
 ---
 
 ## Recent Decisions (Last 60 days)
+
+### AD-014: new-device login alerts (2026-11-29)
+
+**Feature:** `features/new-device-login-alert/` (design D-1..D-10).
+
+- Device = opaque `myc_device` cookie issued at `GET /authorize` (DB keeps only its SHA-256) +
+  browser/OS family fingerprint; context captured at `POST /email`, login recorded when the
+  hosted-login session is consumed (`/token`, federation link) and on Telegram login.
+- Client IP: `[api] trustedProxies` + explicit `trustedProxyHeader` (default XFF; never chosen by
+  presence). Router downstream XFF behavior unchanged. K8s: `externalTrafficPolicy: Local` or
+  PROXY protocol needed to keep the client IP.
+- Alerts: never on first-ever login; dedup only against SENT alerts with same fingerprint + IP;
+  decided before the device is marked known; dedup failure ⇒ send (fail closed).
+- Optional GeoIP via sibling crate `adapters/geoip` (`maxminddb =0.33.0`, operator-supplied
+  .mmdb; bad path = boot failure); `alertOnCountryChange` default true.
+- Retention hourly from the email dispatcher tick; recent activity via RPC
+  `beginners.loginActivity.list` / REST `GET /_adm/beginners/users/login-activity`
+  (`LoginActivityEntry`, no digest/UA exposed).
+
+### AD-013: hosted login is the only native login; TOTP enforced for staff/managers (2026-11-29)
+
+**Feature:** `features/staff-totp-enforcement/` (context D1–D5, design D-1..D-8).
+
+- Password login and magic link removed (breaking → 10.0.0). `Provider::Internal` carries no
+  hash; `PasswordHash` → `SecretHash` (still hashes token secrets); `identity_provider.password_hash`
+  dropped (PG migration `20261129_01`, SQLite table rebuild). CLI `create-seed-account` removed
+  (`rpassword` kept: still hides the DB URL prompt).
+- `[auth.totp] requiredFor = ["staff","manager"]` (default `[]`; "manager" also covers Staff;
+  TenantManager never). TOTP is a **stage of the hosted-login session** before the auth code:
+  challenge (any verified TOTP user) or forced enrollment (covered, not enrolled). No pre-MFA
+  token exists anywhere. Max 5 pre-charged attempts, 600 s stage TTL; second-factor sessions count
+  against the per-email cap.
+- Replay protection: `Totp::Enabled.last_verified_step`; every TOTP success write is a
+  compare-and-set on the stored MFA (`UserUpdating::compare_and_update_mfa`).
+- Bootstrap proves email ownership with an internal code (`EmailOwnershipToken`) and issues no
+  session (200 `{}`); the first staff enrolls at its first hosted login.
+- RPC TOTP methods take the authenticated credential email (IDOR fix). Disable refused when
+  covered (MYC00044, 403); Telegram login refuses covered accounts (MYC00044 reused).
+- Recovery: staff resets another user's TOTP (RPC `staff.users.resetTotp`, REST
+  `POST /_adm/staffs/users/reset-totp`, audit with existing `User/Updated` convention + email);
+  single-staff case = documented SQL (book ch. 11).
+- External OIDC users are out of scope (MFA belongs to the IdP).
 
 ### AD-012: the stable release commit must be back-merged into `develop` (2026-08-28)
 

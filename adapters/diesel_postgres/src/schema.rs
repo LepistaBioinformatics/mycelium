@@ -265,8 +265,6 @@ diesel::table! {
     identity_provider (user_id) {
         #[max_length = 255]
         name -> Nullable<Varchar>,
-        #[max_length = 255]
-        password_hash -> Nullable<Varchar>,
         user_id -> Uuid,
     }
 }
@@ -451,6 +449,36 @@ diesel::table! {
         recipient -> Varchar,
         template -> Varchar,
         locale -> Varchar,
+        created_at -> Timestamptz,
+    }
+}
+
+diesel::table! {
+    known_device (id) {
+        id -> Uuid,
+        user_id -> Uuid,
+        device_id_digest -> Nullable<Text>,
+        fingerprint -> Text,
+        channel -> Text,
+        first_seen_at -> Timestamptz,
+        last_seen_at -> Timestamptz,
+        last_country_code -> Nullable<Text>,
+    }
+}
+
+diesel::table! {
+    login_event (id) {
+        id -> Uuid,
+        user_id -> Uuid,
+        device_id_digest -> Nullable<Text>,
+        fingerprint -> Text,
+        ip -> Nullable<Text>,
+        user_agent -> Nullable<Text>,
+        channel -> Text,
+        country_code -> Nullable<Text>,
+        city -> Nullable<Text>,
+        is_new_device -> Bool,
+        alert_sent -> Bool,
         created_at -> Timestamptz,
     }
 }

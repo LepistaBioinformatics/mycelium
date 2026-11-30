@@ -1,4 +1,5 @@
 use super::{
+    device_cookie::{device_cookie, read_device_id},
     hosted_login_session_cookie::hosted_login_session_cookie,
     render_hosted_login_page::{
         domain_name, render_hosted_login_page,
@@ -16,8 +17,11 @@ use actix_web::{
 };
 use myc_config::optional_config::OptionalConfig;
 use myc_core::{
-    domain::dtos::hosted_login::{HostedLoginClients, HostedLoginRequest},
-    models::AccountLifeCycle,
+    domain::dtos::{
+        hosted_login::{HostedLoginClients, HostedLoginRequest},
+        login_tracking::DeviceId,
+    },
+    models::{AccountLifeCycle, LoginTrackingConfig},
     use_cases::role_scoped::beginner::hosted_login::start_hosted_login,
 };
 use myc_http_tools::models::auth_config::AuthConfig;
@@ -45,6 +49,7 @@ pub async fn authorize_url(
     query: web::Query<AuthorizeParams>,
     auth_config: web::Data<AuthConfig>,
     life_cycle_settings: web::Data<AccountLifeCycle>,
+    login_tracking_config: web::Data<LoginTrackingConfig>,
     sql_app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
     let domain_name = domain_name(&life_cycle_settings).await;
@@ -90,14 +95,24 @@ pub async fn authorize_url(
         &context,
     );
 
-    let cookie = hosted_login_session_cookie(
-        &session.session_id,
-        uses_https(&life_cycle_settings).await,
-    );
+    let secure = uses_https(&life_cycle_settings).await;
+    let mut cookies =
+        vec![hosted_login_session_cookie(&session.session_id, secure)];
 
-    if let Err(err) = response.add_cookie(&cookie) {
-        warn!("Failed to set hosted login cookie: {}", err);
-        return HttpResponse::InternalServerError().finish();
+    // A missing or malformed device cookie is replaced by a new device id
+    if read_device_id(&req).is_none() {
+        cookies.push(device_cookie(
+            &DeviceId::generate(),
+            secure,
+            login_tracking_config.device_cookie_lifetime_days,
+        ));
+    }
+
+    for cookie in cookies {
+        if let Err(err) = response.add_cookie(&cookie) {
+            warn!("Failed to set hosted login cookie: {}", err);
+            return HttpResponse::InternalServerError().finish();
+        }
     }
 
     response
