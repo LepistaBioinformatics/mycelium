@@ -13,6 +13,10 @@ All notable changes to this project will be documented in this file.
 
 - *(auth)* [**breaking**] Remove temporary JWT support
 
+### ⚙️ Miscellaneous Tasks
+
+- Release version 10.0.0-rc.1
+
 ## [9.1.0] - 2026-11-24
 
 ### ⚙️ Miscellaneous Tasks

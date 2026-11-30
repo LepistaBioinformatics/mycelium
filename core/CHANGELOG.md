@@ -47,6 +47,10 @@ All notable changes to this project will be documented in this file.
 - *(core)* [**breaking**] Rename PasswordHash to SecretHash (T1)
 - *(auth)* [**breaking**] Extract shared TOTP primitives (T12)
 
+### ⚙️ Miscellaneous Tasks
+
+- Release version 10.0.0-rc.1
+
 ## [9.1.0] - 2026-11-24
 
 ### ⚙️ Miscellaneous Tasks

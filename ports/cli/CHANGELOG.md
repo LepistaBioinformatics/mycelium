@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - *(cli)* [**breaking**] Remove accounts create-seed-account (T6)
 
+### ⚙️ Miscellaneous Tasks
+
+- Release version 10.0.0-rc.1
+
 ## [9.1.0] - 2026-11-24
 
 ### ⚙️ Miscellaneous Tasks
