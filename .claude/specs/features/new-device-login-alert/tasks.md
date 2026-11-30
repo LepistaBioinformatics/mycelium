@@ -84,6 +84,7 @@ key rejected. Gate: quick.
 **Tests**: none in-crate — **Gate**: full
 
 ### L6: SQLite storage
+**Status**: Done (1791b55d)
 **What**: migration dir, schema, models, repos registered in `SqlAppModule`.
 **Depends on**: L5 — **Requirement**: NDL-09
 **Done when**: repo tests: upsert/find by digest and by fingerprint+channel, count, list paginated

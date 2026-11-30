@@ -1,0 +1,10 @@
+GeoIP2-City-Test.mmdb comes from the MaxMind-DB repository
+(https://github.com/maxmind/MaxMind-DB, test-data/GeoIP2-City-Test.mmdb,
+commit 1b0113ab55f0428c00fe30b9709742ac52f4e9cc, 2026-10-22).
+
+Copyright (c) 2013 - 2026 by MaxMind, Inc. Licensed under the Apache License,
+Version 2.0 (LICENSE-APACHE) or the MIT License (LICENSE-MIT), at your option.
+
+It is synthetic test data, not a real GeoIP database. Its source JSON
+(source-data/GeoIP2-City-Test.json) maps 81.2.69.142/31 to GB / London.
+Used only by the unit tests of this crate.
