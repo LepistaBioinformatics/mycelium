@@ -169,6 +169,7 @@ cutoffs from config). Gate: full.
 **Tests**: unit — **Gate**: full
 
 ### L15: List own login events
+**Status**: Done (237de484)
 **What**: use-case `list_own_login_events` + RPC `beginners.loginActivity.list` (params, dispatcher
 using the authenticated email, OpenRPC, schema.json; REST mirror if convention).
 **Depends on**: L6 — **Requirement**: NDL-12
@@ -176,6 +177,13 @@ using the authenticated email, OpenRPC, schema.json; REST mirror if convention).
 **Tests**: unit — **Gate**: full
 
 ### L16: Wiring
+**Status**: Done (no code change: app data was wired in L11–L13 on `base_app`, shared by every
+build mode; the retention was registered in the email dispatcher by L14 (43c062c9). Verified by a
+standalone boot smoke: boots without geoIp and with the GeoIP2 test DB; a bad `databasePath`
+fails the boot with "Error opening the GeoIP database"; hosted logins recorded `login_event` /
+`known_device` rows (second device from 81.2.69.142 → GB/London, alert sent); expired rows
+purged by the retention on the first tick; `beginners.loginActivity.list` and
+`GET /_adm/beginners/users/login-activity` return the caller's events.)
 **What**: `main.rs` app data (`TrustedProxies`, `LoginTrackingConfig`, location resolver
 built once at boot — fail fast on bad GeoIP path), dispatcher registration.
 **Depends on**: L11–L15 — **Requirement**: NDL-01, NDL-15
