@@ -7,12 +7,13 @@ green: 1234/0/2; UAT run by agents on standalone + real Postgres) and webapp bra
 `feat/hosted-login-only` (2 commits). **Not pushed; awaiting user UAT.** Release order: webapp PR
 → gateway PR (major, 10.0.0) → monorepo pointers.
 
-**Next:** `features/new-device-login-alert/` — spec approved (incl. optional GeoIP), design not
-started. Depends on staff-totp-enforcement (same hosted-login pages/session).
+**Also done:** `features/new-device-login-alert/` (AD-014) — implemented on gateway branch
+`feat/new-device-login-alert` (stacked on staff-totp-enforcement; L1–L19, 1382/0/2, smoke on
+Postgres-only + standalone) and webapp `feat/recent-login-activity` (stacked on
+`feat/hosted-login-only`). **Not pushed.** Telegram/federation-link recording not exercised live.
 
-**Open questions for the user:** remove now-dead email-confirmation activation
-(`check_token_and_activate_user`, EmailConfirmation token)? remove dead temporary JWT
-(`tmpExpiresIn`, `encode_jwt(.., is_temporary)`)? register `/instance/bootstrap/*` in OpenAPI?
+**Resolved 2026-11-29:** email-confirmation activation and temporary JWT removed; bootstrap
+endpoints registered in OpenAPI; hosted login activates users left inactive.
 
 **Previous state block (2026-08-28):**
 
@@ -42,6 +43,24 @@ Execute (see block below). Standalone Mode G1-G9 done, not committed yet. M1 ong
 ---
 
 ## Recent Decisions (Last 60 days)
+
+### AD-014: new-device login alerts (2026-11-29)
+
+**Feature:** `features/new-device-login-alert/` (design D-1..D-10).
+
+- Device = opaque `myc_device` cookie issued at `GET /authorize` (DB keeps only its SHA-256) +
+  browser/OS family fingerprint; context captured at `POST /email`, login recorded when the
+  hosted-login session is consumed (`/token`, federation link) and on Telegram login.
+- Client IP: `[api] trustedProxies` + explicit `trustedProxyHeader` (default XFF; never chosen by
+  presence). Router downstream XFF behavior unchanged. K8s: `externalTrafficPolicy: Local` or
+  PROXY protocol needed to keep the client IP.
+- Alerts: never on first-ever login; dedup only against SENT alerts with same fingerprint + IP;
+  decided before the device is marked known; dedup failure ⇒ send (fail closed).
+- Optional GeoIP via sibling crate `adapters/geoip` (`maxminddb =0.33.0`, operator-supplied
+  .mmdb; bad path = boot failure); `alertOnCountryChange` default true.
+- Retention hourly from the email dispatcher tick; recent activity via RPC
+  `beginners.loginActivity.list` / REST `GET /_adm/beginners/users/login-activity`
+  (`LoginActivityEntry`, no digest/UA exposed).
 
 ### AD-013: hosted login is the only native login; TOTP enforced for staff/managers (2026-11-29)
 
