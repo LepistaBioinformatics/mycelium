@@ -44,10 +44,18 @@ impl LoginTrackingRetention {
 
         self.last_purge = Some(now);
 
-        let event_cutoff =
-            now - Duration::days(i64::from(self.event_retention_days));
+        self.purge_events(now, event_repository).await;
+        self.purge_devices(now, device_repository).await;
+    }
 
-        match event_repository.purge_older_than(event_cutoff).await {
+    async fn purge_events(
+        &self,
+        now: DateTime<Utc>,
+        repository: &dyn LoginEventRegistration,
+    ) {
+        let cutoff = now - Duration::days(i64::from(self.event_retention_days));
+
+        match repository.purge_older_than(cutoff).await {
             Ok(0) => (),
             Ok(purged) => {
                 tracing::info!("'{purged}' login events purged by retention")
@@ -56,11 +64,16 @@ impl LoginTrackingRetention {
                 tracing::error!("Login event retention purge failed: {err}")
             }
         }
+    }
 
-        let device_cutoff =
-            now - Duration::days(i64::from(self.device_lifetime_days));
+    async fn purge_devices(
+        &self,
+        now: DateTime<Utc>,
+        repository: &dyn KnownDeviceRegistration,
+    ) {
+        let cutoff = now - Duration::days(i64::from(self.device_lifetime_days));
 
-        match device_repository.purge_unseen_since(device_cutoff).await {
+        match repository.purge_unseen_since(cutoff).await {
             Ok(0) => (),
             Ok(purged) => {
                 tracing::info!("'{purged}' known devices purged by retention")
