@@ -120,7 +120,8 @@ use myc_core::{
         },
         entities::{
             GuestRoleRegistration, InstanceSettingsFetching,
-            LocalMessageReading, LocalMessageWrite, LoginLocationResolving,
+            KnownDeviceRegistration, LocalMessageReading, LocalMessageWrite,
+            LoginEventRegistration, LoginLocationResolving,
             NotificationDispatchRegistration, RemoteMessageWrite, ServiceRead,
         },
     },
@@ -578,6 +579,9 @@ pub async fn main() -> std::io::Result<()> {
             &*sql_module,
         ),
         config.core.service_notifications.retention_days,
+        HasComponent::<dyn LoginEventRegistration>::resolve(&*sql_module),
+        HasComponent::<dyn KnownDeviceRegistration>::resolve(&*sql_module),
+        config.core.login_tracking.to_owned(),
     )
     .instrument(span.to_owned())
     .await;

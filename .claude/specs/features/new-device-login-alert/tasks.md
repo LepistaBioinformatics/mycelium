@@ -153,6 +153,7 @@ federation `link_callback` (channel FederationLink).
 **Tests**: unit (use-case) — **Gate**: full
 
 ### L13: Telegram recording
+**Status**: Done (a409dad9)
 **What**: Telegram login handler builds context from the request (no cookie) and records for the
 personal account's owner user (resolve via account owners; skip+log when none).
 **Depends on**: L12 — **Requirement**: NDL-05, NDL-11
