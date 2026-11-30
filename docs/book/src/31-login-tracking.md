@@ -115,7 +115,8 @@ trustedProxies = ["10.244.3.17", "10.244.5.22"]   # ingress controller pod IPs
 trustedProxyHeader = "x-forwarded-for"
 ```
 
-or, when the ingress pods run in a dedicated node pool or subnet, that range:
+Pod IPs change when the pods are rescheduled, so such a list has to be kept up to date. When
+the ingress pods run in a dedicated node pool or subnet, trusting that stable range is easier:
 
 ```toml
 [api]
@@ -187,14 +188,33 @@ addresses are never looked up. The gateway makes no network calls for this.
      docker run -v /srv/geoip/GeoLite2-City.mmdb:/data/GeoLite2-City.mmdb:ro ...
      ```
 
-   - Kubernetes: store the file in a volume (a `PersistentVolumeClaim` refreshed by a job, or
-     a `Secret` when it fits the size limit) and mount it read-only:
+   - Kubernetes: the databases are several MB (Country) to tens of MB (City), above the
+     1 MiB limit of a `Secret` or `ConfigMap`. Keep the MaxMind account ID and license key in
+     a `Secret`, and put the `.mmdb` in a volume: a `PersistentVolumeClaim` refreshed by a
+     `CronJob`, or an `emptyDir` filled at pod start by an init container running MaxMind's
+     `geoipupdate` image. Mount it read-only in the gateway:
 
      ```yaml
      volumes:
        - name: geoip
-         secret:
-           secretName: geoip-db
+         emptyDir: {}
+     initContainers:
+       - name: geoipupdate
+         image: ghcr.io/maxmind/geoipupdate:v7.1.0
+         env:
+           - name: GEOIPUPDATE_EDITION_IDS
+             value: GeoLite2-City
+           - name: GEOIPUPDATE_ACCOUNT_ID
+             valueFrom:
+               secretKeyRef: { name: maxmind, key: account-id }
+           - name: GEOIPUPDATE_LICENSE_KEY
+             valueFrom:
+               secretKeyRef: { name: maxmind, key: license-key }
+           - name: GEOIPUPDATE_DB_DIR
+             value: /data
+         volumeMounts:
+           - name: geoip
+             mountPath: /data
      containers:
        - name: mycelium
          volumeMounts:

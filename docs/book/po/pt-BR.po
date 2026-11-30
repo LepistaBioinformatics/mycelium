@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Mycelium API Gateway Documentation\n"
-"POT-Creation-Date: 2026-11-29T21:51:29-03:00\n"
+"POT-Creation-Date: 2026-11-29T21:56:11-03:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -403,7 +403,7 @@ msgstr "Pré-requisitos"
 msgid "You need three services running before Mycelium can start:"
 msgstr "Você precisa de três serviços em execução antes de iniciar o Mycelium:"
 
-#: src/02-installation.md:12 src/31-login-tracking.md:143
+#: src/02-installation.md:12 src/31-login-tracking.md:144
 msgid "Service"
 msgstr "Serviço"
 
@@ -2781,7 +2781,7 @@ msgid ""
 "authentication-flows.md#recovery-lost-authenticator)."
 msgstr ""
 
-#: src/23-standalone-mode.md:143 src/31-login-tracking.md:270
+#: src/23-standalone-mode.md:143 src/31-login-tracking.md:290
 msgid "Known limitations"
 msgstr "Limitações conhecidas"
 
@@ -4443,12 +4443,15 @@ msgstr ""
 
 #: src/31-login-tracking.md:118
 msgid ""
-"or, when the ingress pods run in a dedicated node pool or subnet, that range:"
+"Pod IPs change when the pods are rescheduled, so such a list has to be kept "
+"up to date. When the ingress pods run in a dedicated node pool or subnet, "
+"trusting that stable range is easier:"
 msgstr ""
-"ou, quando os pods do ingress rodam em um pool de nós ou sub-rede dedicados, "
-"essa faixa:"
+"Os IPs dos pods mudam quando eles são reagendados, então essa lista precisa "
+"ser mantida atualizada. Quando os pods do ingress rodam em um pool de nós ou "
+"sub-rede dedicados, confiar nessa faixa estável é mais simples:"
 
-#: src/31-login-tracking.md:120
+#: src/31-login-tracking.md:121
 msgid ""
 "```toml\n"
 "[api]\n"
@@ -4456,7 +4459,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/31-login-tracking.md:125
+#: src/31-login-tracking.md:126
 msgid ""
 "Do **not** trust the whole pod CIDR (for example `10.244.0.0/16`): every pod "
 "in that range could then reach the gateway Service directly and forge `X-"
@@ -4466,7 +4469,7 @@ msgstr ""
 "qualquer pod dessa faixa poderia então acessar o Service do gateway "
 "diretamente e forjar o `X-Forwarded-For`."
 
-#: src/31-login-tracking.md:128
+#: src/31-login-tracking.md:129
 msgid ""
 "For a proxy that writes RFC 7239 headers instead (for example Envoy "
 "configured to emit `Forwarded`), set `trustedProxyHeader = \"forwarded\"`."
@@ -4475,11 +4478,11 @@ msgstr ""
 "configurado para emitir `Forwarded`), defina `trustedProxyHeader = "
 "\"forwarded\"`."
 
-#: src/31-login-tracking.md:131
+#: src/31-login-tracking.md:132
 msgid "Keeping the client IP up to the ingress"
 msgstr "Preservando o IP do cliente até o ingress"
 
-#: src/31-login-tracking.md:133
+#: src/31-login-tracking.md:134
 msgid ""
 "With a `LoadBalancer` or `NodePort` Service in front of the ingress "
 "controller and the default `externalTrafficPolicy: Cluster`, kube-proxy "
@@ -4492,7 +4495,7 @@ msgstr ""
 "e o IP real do cliente se perde antes de chegar ao gateway. Faça uma das "
 "opções:"
 
-#: src/31-login-tracking.md:138
+#: src/31-login-tracking.md:139
 msgid ""
 "set `externalTrafficPolicy: Local` on the ingress controller Service "
 "(traffic is only sent to nodes that run an ingress pod, and the source "
@@ -4502,61 +4505,65 @@ msgstr ""
 "(o tráfego só vai para nós que rodam um pod do ingress, e o endereço de "
 "origem é preservado):"
 
-#: src/31-login-tracking.md:142 src/31-login-tracking.md:156
+#: src/31-login-tracking.md:143 src/31-login-tracking.md:157
 msgid "apiVersion"
 msgstr "apiVersion"
 
-#: src/31-login-tracking.md:142 src/31-login-tracking.md:156
+#: src/31-login-tracking.md:143 src/31-login-tracking.md:157
 msgid "v1"
 msgstr ""
 
-#: src/31-login-tracking.md:143 src/31-login-tracking.md:157
+#: src/31-login-tracking.md:144 src/31-login-tracking.md:158
 msgid "kind"
 msgstr ""
 
-#: src/31-login-tracking.md:144 src/31-login-tracking.md:158
+#: src/31-login-tracking.md:145 src/31-login-tracking.md:159
 msgid "metadata"
 msgstr "metadata"
 
-#: src/31-login-tracking.md:145 src/31-login-tracking.md:159
-#: src/31-login-tracking.md:195 src/31-login-tracking.md:199
-#: src/31-login-tracking.md:201
+#: src/31-login-tracking.md:146 src/31-login-tracking.md:160
+#: src/31-login-tracking.md:199 src/31-login-tracking.md:202
+#: src/31-login-tracking.md:205 src/31-login-tracking.md:207
+#: src/31-login-tracking.md:209 src/31-login-tracking.md:210
+#: src/31-login-tracking.md:212 src/31-login-tracking.md:213
+#: src/31-login-tracking.md:216 src/31-login-tracking.md:219
+#: src/31-login-tracking.md:221
 msgid "name"
 msgstr ""
 
-#: src/31-login-tracking.md:145 src/31-login-tracking.md:159
+#: src/31-login-tracking.md:146 src/31-login-tracking.md:160
 msgid "ingress-nginx-controller"
 msgstr ""
 
-#: src/31-login-tracking.md:146 src/31-login-tracking.md:160
+#: src/31-login-tracking.md:147 src/31-login-tracking.md:161
 msgid "namespace"
 msgstr ""
 
-#: src/31-login-tracking.md:146 src/31-login-tracking.md:160
+#: src/31-login-tracking.md:147 src/31-login-tracking.md:161
 msgid "ingress-nginx"
 msgstr ""
 
-#: src/31-login-tracking.md:147
+#: src/31-login-tracking.md:148
 msgid "spec"
 msgstr ""
 
-#: src/31-login-tracking.md:148
+#: src/31-login-tracking.md:149
 msgid "type"
 msgstr ""
 
-#: src/31-login-tracking.md:148
+#: src/31-login-tracking.md:149
 msgid "LoadBalancer"
 msgstr ""
 
-#: src/31-login-tracking.md:149
+#: src/31-login-tracking.md:150
 msgid "externalTrafficPolicy"
 msgstr ""
 
-#: src/31-login-tracking.md:149
+#: src/31-login-tracking.md:150
 msgid "Local"
 msgstr "Local"
 
-#: src/31-login-tracking.md:152
+#: src/31-login-tracking.md:153
 msgid ""
 "or enable PROXY protocol between the load balancer and the ingress (on the "
 "cloud load balancer, usually through a Service annotation, and in ingress-"
@@ -4566,23 +4573,23 @@ msgstr ""
 "balanceador de carga da nuvem, em geral por uma anotação do Service, e no "
 "ingress-nginx):"
 
-#: src/31-login-tracking.md:157
+#: src/31-login-tracking.md:158
 msgid "ConfigMap"
 msgstr "ConfigMap"
 
-#: src/31-login-tracking.md:161
+#: src/31-login-tracking.md:162
 msgid "data"
 msgstr ""
 
-#: src/31-login-tracking.md:162
+#: src/31-login-tracking.md:163
 msgid "use-proxy-protocol"
 msgstr ""
 
-#: src/31-login-tracking.md:162
+#: src/31-login-tracking.md:163
 msgid "\"true\""
 msgstr ""
 
-#: src/31-login-tracking.md:165
+#: src/31-login-tracking.md:166
 msgid ""
 "Enable both sides together: ingress-nginx rejects plain connections once "
 "`use-proxy-protocol` is on."
@@ -4590,7 +4597,7 @@ msgstr ""
 "Ative os dois lados juntos: o ingress-nginx rejeita conexões simples quando "
 "`use-proxy-protocol` está ligado."
 
-#: src/31-login-tracking.md:168
+#: src/31-login-tracking.md:169
 msgid ""
 "If the client IP is lost, logins are still recorded and new devices are "
 "still detected; only the IP and location shown are wrong."
@@ -4599,11 +4606,11 @@ msgstr ""
 "dispositivos continuam sendo detectados; apenas o IP e a localização "
 "mostrados ficam errados."
 
-#: src/31-login-tracking.md:173
+#: src/31-login-tracking.md:174
 msgid "GeoIP (optional)"
 msgstr "GeoIP (opcional)"
 
-#: src/31-login-tracking.md:175
+#: src/31-login-tracking.md:176
 msgid ""
 "With `[core.loginTracking.geoIp]` set, the gateway looks up the country (and "
 "the city, with a City database) of each login IP in a MaxMind-format `.mmdb` "
@@ -4615,7 +4622,7 @@ msgstr ""
 "formato MaxMind. Endereços privados e de loopback nunca são consultados. O "
 "gateway não faz chamadas de rede para isso."
 
-#: src/31-login-tracking.md:179
+#: src/31-login-tracking.md:180
 msgid ""
 "Create a MaxMind account, generate a license key and download **GeoLite2-"
 "Country** or **GeoLite2-City** (`.mmdb`). The database license is between "
@@ -4625,72 +4632,141 @@ msgstr ""
 "Country** ou o **GeoLite2-City** (`.mmdb`). A licença do banco é entre você "
 "e a MaxMind; o gateway não inclui nenhum."
 
-#: src/31-login-tracking.md:182
+#: src/31-login-tracking.md:183
 msgid "Make the file available to the gateway:"
 msgstr "Disponibilize o arquivo para o gateway:"
 
-#: src/31-login-tracking.md:184
+#: src/31-login-tracking.md:185
 msgid "Docker:"
 msgstr "Docker:"
 
-#: src/31-login-tracking.md:190
+#: src/31-login-tracking.md:191
 msgid ""
-"Kubernetes: store the file in a volume (a `PersistentVolumeClaim` refreshed "
-"by a job, or a `Secret` when it fits the size limit) and mount it read-only:"
+"Kubernetes: the databases are several MB (Country) to tens of MB (City), "
+"above the 1 MiB limit of a `Secret` or `ConfigMap`. Keep the MaxMind account "
+"ID and license key in a `Secret`, and put the `.mmdb` in a volume: a "
+"`PersistentVolumeClaim` refreshed by a `CronJob`, or an `emptyDir` filled at "
+"pod start by an init container running MaxMind's `geoipupdate` image. Mount "
+"it read-only in the gateway:"
 msgstr ""
-"Kubernetes: guarde o arquivo em um volume (um `PersistentVolumeClaim` "
-"atualizado por um job, ou um `Secret` quando couber no limite de tamanho) e "
-"monte-o como somente leitura:"
+"Kubernetes: os bancos têm de vários MB (Country) a dezenas de MB (City), "
+"acima do limite de 1 MiB de um `Secret` ou `ConfigMap`. Guarde o ID da conta "
+"e a chave de licença da MaxMind em um `Secret` e coloque o `.mmdb` em um "
+"volume: um `PersistentVolumeClaim` atualizado por um `CronJob`, ou um "
+"`emptyDir` preenchido no início do pod por um init container que executa a "
+"imagem `geoipupdate` da MaxMind. Monte-o como somente leitura no gateway:"
 
-#: src/31-login-tracking.md:194
+#: src/31-login-tracking.md:198
 msgid "volumes"
 msgstr ""
 
-#: src/31-login-tracking.md:195 src/31-login-tracking.md:201
+#: src/31-login-tracking.md:199 src/31-login-tracking.md:216
+#: src/31-login-tracking.md:221
 msgid "geoip"
 msgstr ""
 
-#: src/31-login-tracking.md:196
-msgid "secret"
-msgstr "secret"
-
-#: src/31-login-tracking.md:197
-msgid "secretName"
-msgstr ""
-
-#: src/31-login-tracking.md:197
-msgid "geoip-db"
-msgstr ""
-
-#: src/31-login-tracking.md:198
-msgid "containers"
-msgstr "containers"
-
-#: src/31-login-tracking.md:199
-msgid "mycelium"
-msgstr "mycelium"
-
 #: src/31-login-tracking.md:200
-msgid "volumeMounts"
+msgid "emptyDir"
 msgstr ""
 
-#: src/31-login-tracking.md:202
-msgid "mountPath"
-msgstr ""
+#: src/31-login-tracking.md:201
+msgid "initContainers"
+msgstr "initContainers"
 
 #: src/31-login-tracking.md:202
-msgid "/data"
+msgid "geoipupdate"
 msgstr ""
 
 #: src/31-login-tracking.md:203
+msgid "image"
+msgstr ""
+
+#: src/31-login-tracking.md:203
+msgid "ghcr.io/maxmind/geoipupdate:v7.1.0"
+msgstr ""
+
+#: src/31-login-tracking.md:204
+msgid "env"
+msgstr ""
+
+#: src/31-login-tracking.md:205
+msgid "GEOIPUPDATE_EDITION_IDS"
+msgstr ""
+
+#: src/31-login-tracking.md:206 src/31-login-tracking.md:214
+msgid "value"
+msgstr "value"
+
+#: src/31-login-tracking.md:206
+msgid "GeoLite2-City"
+msgstr ""
+
+#: src/31-login-tracking.md:207
+msgid "GEOIPUPDATE_ACCOUNT_ID"
+msgstr ""
+
+#: src/31-login-tracking.md:208 src/31-login-tracking.md:211
+msgid "valueFrom"
+msgstr ""
+
+#: src/31-login-tracking.md:209 src/31-login-tracking.md:212
+msgid "secretKeyRef"
+msgstr "secretKeyRef"
+
+#: src/31-login-tracking.md:209 src/31-login-tracking.md:212
+msgid "maxmind"
+msgstr ""
+
+#: src/31-login-tracking.md:209 src/31-login-tracking.md:212
+msgid "key"
+msgstr "key"
+
+#: src/31-login-tracking.md:209
+msgid "account-id"
+msgstr "account-id"
+
+#: src/31-login-tracking.md:210
+msgid "GEOIPUPDATE_LICENSE_KEY"
+msgstr ""
+
+#: src/31-login-tracking.md:212
+msgid "license-key"
+msgstr ""
+
+#: src/31-login-tracking.md:213
+msgid "GEOIPUPDATE_DB_DIR"
+msgstr ""
+
+#: src/31-login-tracking.md:214 src/31-login-tracking.md:217
+#: src/31-login-tracking.md:222
+msgid "/data"
+msgstr ""
+
+#: src/31-login-tracking.md:215 src/31-login-tracking.md:220
+msgid "volumeMounts"
+msgstr ""
+
+#: src/31-login-tracking.md:217 src/31-login-tracking.md:222
+msgid "mountPath"
+msgstr ""
+
+#: src/31-login-tracking.md:218
+msgid "containers"
+msgstr "containers"
+
+#: src/31-login-tracking.md:219
+msgid "mycelium"
+msgstr "mycelium"
+
+#: src/31-login-tracking.md:223
 msgid "readOnly"
 msgstr ""
 
-#: src/31-login-tracking.md:206
+#: src/31-login-tracking.md:226
 msgid "Point the config at it:"
 msgstr "Aponte a configuração para ele:"
 
-#: src/31-login-tracking.md:208
+#: src/31-login-tracking.md:228
 msgid ""
 "```toml\n"
 "[core.loginTracking.geoIp]\n"
@@ -4699,7 +4775,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/31-login-tracking.md:214
+#: src/31-login-tracking.md:234
 msgid ""
 "The file is read once at startup. A missing or unreadable file stops the "
 "gateway at boot. Restart the gateway to load an updated database."
@@ -4708,11 +4784,11 @@ msgstr ""
 "impede o gateway de iniciar. Reinicie o gateway para carregar um banco "
 "atualizado."
 
-#: src/31-login-tracking.md:219
+#: src/31-login-tracking.md:239
 msgid "Retention"
 msgstr "Retenção"
 
-#: src/31-login-tracking.md:221
+#: src/31-login-tracking.md:241
 msgid ""
 "Login events older than `eventRetentionDays` (default 180) and devices not "
 "seen for `deviceCookieLifetimeDays` (default 400) are deleted. The "
@@ -4723,15 +4799,15 @@ msgstr ""
 "apagados. O dispatcher em segundo plano executa a limpeza no máximo uma vez "
 "por hora."
 
-#: src/31-login-tracking.md:227
+#: src/31-login-tracking.md:247
 msgid "Privacy"
 msgstr "Privacidade"
 
-#: src/31-login-tracking.md:229
+#: src/31-login-tracking.md:249
 msgid "Per user, the gateway stores:"
 msgstr "Por usuário, o gateway guarda:"
 
-#: src/31-login-tracking.md:231
+#: src/31-login-tracking.md:251
 msgid ""
 "**Known devices**: the device cookie digest (or none, for Telegram), the "
 "fingerprint (browser and OS family), the channel, first and last seen times "
@@ -4741,7 +4817,7 @@ msgstr ""
 "Telegram), a impressão digital (família do navegador e do SO), o canal, a "
 "primeira e a última vez em que foi visto e o último país."
 
-#: src/31-login-tracking.md:233
+#: src/31-login-tracking.md:253
 msgid ""
 "**Login events**: time, channel, device cookie digest, fingerprint, IP, "
 "`User-Agent` (truncated to 512 bytes), country and city when GeoIP is on, "
@@ -4752,7 +4828,7 @@ msgstr ""
 "quando o GeoIP está ativo, se o dispositivo era novo e se um alerta foi "
 "enviado."
 
-#: src/31-login-tracking.md:237
+#: src/31-login-tracking.md:257
 msgid ""
 "Both are deleted with the user and by the retention purge. The activity list "
 "returned to users leaves out the device digest, the raw `User-Agent` and the "
@@ -4762,11 +4838,11 @@ msgstr ""
 "de atividade devolvida aos usuários omite o digest do dispositivo, o `User-"
 "Agent` bruto e o indicador de alerta."
 
-#: src/31-login-tracking.md:242
+#: src/31-login-tracking.md:262
 msgid "Recent activity"
 msgstr "Atividade recente"
 
-#: src/31-login-tracking.md:244
+#: src/31-login-tracking.md:264
 msgid ""
 "Users list their own logins, newest first. There is no user parameter: the "
 "list always belongs to the authenticated user."
@@ -4774,7 +4850,7 @@ msgstr ""
 "Os usuários listam seus próprios logins, do mais recente ao mais antigo. Não "
 "há parâmetro de usuário: a lista sempre pertence ao usuário autenticado."
 
-#: src/31-login-tracking.md:247
+#: src/31-login-tracking.md:267
 msgid ""
 "JSON-RPC: `beginners.loginActivity.list` with `page?` (default 1) and "
 "`pageSize?` (default 10, at most 100). See [JSON-RPC Interface](./14-json-"
@@ -4784,7 +4860,7 @@ msgstr ""
 "` (padrão 10, no máximo 100). Veja [Interface JSON-RPC](./14-json-"
 "rpc.md#beginners--self-service--user-operations)."
 
-#: src/31-login-tracking.md:249
+#: src/31-login-tracking.md:269
 msgid ""
 "REST: `GET /_adm/beginners/users/login-activity?page=1&pageSize=10` (`204` "
 "when the page is empty)."
@@ -4792,75 +4868,75 @@ msgstr ""
 "REST: `GET /_adm/beginners/users/login-activity?page=1&pageSize=10` (`204` "
 "quando a página está vazia)."
 
-#: src/31-login-tracking.md:252
+#: src/31-login-tracking.md:272
 msgid "Each entry:"
 msgstr "Cada entrada:"
 
-#: src/31-login-tracking.md:256
+#: src/31-login-tracking.md:276
 msgid "\"createdAt\""
 msgstr ""
 
-#: src/31-login-tracking.md:256
+#: src/31-login-tracking.md:276
 msgid "\"2026-11-29T18:42:07Z\""
 msgstr ""
 
-#: src/31-login-tracking.md:257
+#: src/31-login-tracking.md:277
 msgid "\"channel\""
 msgstr ""
 
-#: src/31-login-tracking.md:257
+#: src/31-login-tracking.md:277
 msgid "\"hostedLogin\""
 msgstr ""
 
-#: src/31-login-tracking.md:258
+#: src/31-login-tracking.md:278
 msgid "\"browser\""
 msgstr ""
 
-#: src/31-login-tracking.md:258
+#: src/31-login-tracking.md:278
 msgid "\"firefox\""
 msgstr ""
 
-#: src/31-login-tracking.md:259
+#: src/31-login-tracking.md:279
 msgid "\"os\""
 msgstr ""
 
-#: src/31-login-tracking.md:259
+#: src/31-login-tracking.md:279
 msgid "\"linux\""
 msgstr ""
 
-#: src/31-login-tracking.md:260
+#: src/31-login-tracking.md:280
 msgid "\"ip\""
 msgstr ""
 
-#: src/31-login-tracking.md:260
+#: src/31-login-tracking.md:280
 msgid "\"203.0.113.24\""
 msgstr ""
 
-#: src/31-login-tracking.md:261
+#: src/31-login-tracking.md:281
 msgid "\"location\""
 msgstr "\"location\""
 
-#: src/31-login-tracking.md:261
+#: src/31-login-tracking.md:281
 msgid "\"countryCode\""
 msgstr "\"countryCode\""
 
-#: src/31-login-tracking.md:261
+#: src/31-login-tracking.md:281
 msgid "\"BR\""
 msgstr ""
 
-#: src/31-login-tracking.md:261
+#: src/31-login-tracking.md:281
 msgid "\"city\""
 msgstr ""
 
-#: src/31-login-tracking.md:261
+#: src/31-login-tracking.md:281
 msgid "\"Campinas\""
 msgstr ""
 
-#: src/31-login-tracking.md:262
+#: src/31-login-tracking.md:282
 msgid "\"isNewDevice\""
 msgstr ""
 
-#: src/31-login-tracking.md:266
+#: src/31-login-tracking.md:286
 msgid ""
 "`channel` is `hostedLogin`, `federationLink` or `telegram`; `ip` and "
 "`location` may be `null`."
@@ -4868,7 +4944,7 @@ msgstr ""
 "`channel` é `hostedLogin`, `federationLink` ou `telegram`; `ip` e `location` "
 "podem ser `null`."
 
-#: src/31-login-tracking.md:272
+#: src/31-login-tracking.md:292
 msgid ""
 "Right after this feature is deployed, every user has zero known devices. The "
 "next login, whoever makes it, becomes the silent baseline and sends no email."
@@ -4877,7 +4953,7 @@ msgstr ""
 "conhecidos. O próximo login, seja de quem for, vira a referência silenciosa "
 "e não envia e-mail."
 
-#: src/31-login-tracking.md:274
+#: src/31-login-tracking.md:294
 msgid ""
 "Logins without the cookie (private/incognito windows, cleared cookies, "
 "another browser profile) appear as new devices."
@@ -4885,7 +4961,7 @@ msgstr ""
 "Logins sem o cookie (janelas privadas/anônimas, cookies apagados, outro "
 "perfil do navegador) aparecem como novos dispositivos."
 
-#: src/31-login-tracking.md:276
+#: src/31-login-tracking.md:296
 msgid ""
 "Logins from sessions started before the upgrade (in flight at deploy time) "
 "are not recorded."
@@ -4893,7 +4969,7 @@ msgstr ""
 "Logins de sessões iniciadas antes da atualização (em andamento no momento do "
 "deploy) não são registrados."
 
-#: src/31-login-tracking.md:277
+#: src/31-login-tracking.md:297
 msgid ""
 "Login tracking does not revoke sessions: JWTs are stateless and stay valid "
 "until they expire."
@@ -15443,6 +15519,22 @@ msgstr ""
 "ciclo é o fluxo de identidade/perfil de uma requisição; use-os para comparar "
 "a primeira requisição (geralmente mais `resolved`) vs. requisições "
 "posteriores (geralmente mais `from_cache`)."
+
+#~ msgid ""
+#~ "or, when the ingress pods run in a dedicated node pool or subnet, that "
+#~ "range:"
+#~ msgstr ""
+#~ "ou, quando os pods do ingress rodam em um pool de nós ou sub-rede "
+#~ "dedicados, essa faixa:"
+
+#~ msgid ""
+#~ "Kubernetes: store the file in a volume (a `PersistentVolumeClaim` "
+#~ "refreshed by a job, or a `Secret` when it fits the size limit) and mount "
+#~ "it read-only:"
+#~ msgstr ""
+#~ "Kubernetes: guarde o arquivo em um volume (um `PersistentVolumeClaim` "
+#~ "atualizado por um job, ou um `Secret` quando couber no limite de tamanho) "
+#~ "e monte-o como somente leitura:"
 
 #~ msgid "Lifetime of temporary JWTs (default 300). No current flow issues one"
 #~ msgstr ""
