@@ -5588,6 +5588,156 @@
                     "name": "users"
                 }
             ]
+        },
+        {
+            "description": "Lists the login events of the authenticated user, newest first: date, channel, browser, OS, IP, location (when GeoIP is enabled) and whether the device was new. Always the caller's own events; there is no user parameter.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "beginners.loginActivity.list",
+            "params": [
+                {
+                    "name": "params",
+                    "required": false,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "additionalProperties": false,
+                        "description": "The caller's own login events; there is no user parameter",
+                        "properties": {
+                            "page": {
+                                "description": "Page number, starting at 1 (default 1)",
+                                "format": "int32",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "integer"
+                            },
+                            "pageSize": {
+                                "description": "Events per page (default 10, at most 100)",
+                                "format": "int32",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "integer"
+                            }
+                        },
+                        "title": "ListLoginActivityParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Paginated LoginActivityEntry records: { count, skip, size, records }; null when the page has no event",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "count": {
+                            "properties": {},
+                            "type": "integer"
+                        },
+                        "records": {
+                            "items": {
+                                "properties": {
+                                    "browser": {
+                                        "properties": {},
+                                        "type": "string"
+                                    },
+                                    "channel": {
+                                        "enum": [
+                                            "hostedLogin",
+                                            "telegram",
+                                            "federationLink"
+                                        ],
+                                        "properties": {},
+                                        "type": "string"
+                                    },
+                                    "createdAt": {
+                                        "format": "date-time",
+                                        "properties": {},
+                                        "type": "string"
+                                    },
+                                    "ip": {
+                                        "properties": {},
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "isNewDevice": {
+                                        "properties": {},
+                                        "type": "boolean"
+                                    },
+                                    "location": {
+                                        "properties": {
+                                            "city": {
+                                                "properties": {},
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "countryCode": {
+                                                "properties": {},
+                                                "type": "string"
+                                            }
+                                        },
+                                        "type": [
+                                            "object",
+                                            "null"
+                                        ]
+                                    },
+                                    "os": {
+                                        "properties": {},
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "createdAt",
+                                    "channel",
+                                    "browser",
+                                    "os",
+                                    "isNewDevice"
+                                ],
+                                "type": "object"
+                            },
+                            "properties": {},
+                            "type": "array"
+                        },
+                        "size": {
+                            "properties": {},
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        },
+                        "skip": {
+                            "properties": {},
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    "type": [
+                        "object",
+                        "null"
+                    ]
+                }
+            },
+            "summary": "List my login activity",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "loginActivity"
+                }
+            ]
         }
     ],
     "openrpc": "1.2.6",

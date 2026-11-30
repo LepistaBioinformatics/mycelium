@@ -194,6 +194,17 @@ pub struct TotpDisableParams {
     pub token: String,
 }
 
+/// The caller's own login events; there is no user parameter
+#[derive(Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ListLoginActivityParams {
+    #[schemars(description = "Page number, starting at 1 (default 1)")]
+    pub page: Option<i32>,
+
+    #[schemars(description = "Events per page (default 10, at most 100)")]
+    pub page_size: Option<i32>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,5 +239,29 @@ mod tests {
         }));
 
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn login_activity_params_parse_page_and_page_size() {
+        let params: ListLoginActivityParams =
+            serde_json::from_value(serde_json::json!({
+                "page": 2,
+                "pageSize": 25,
+            }))
+            .unwrap();
+
+        assert_eq!(params.page, Some(2));
+        assert_eq!(params.page_size, Some(25));
+    }
+
+    #[test]
+    fn login_activity_params_reject_a_user_parameter() {
+        for field in ["userId", "email"] {
+            let result = serde_json::from_value::<ListLoginActivityParams>(
+                serde_json::json!({ field: "user-01@example.com" }),
+            );
+
+            assert!(result.is_err(), "{field}");
+        }
     }
 }

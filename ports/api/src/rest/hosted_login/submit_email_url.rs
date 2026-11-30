@@ -1,11 +1,15 @@
 use super::{
+    device_cookie::read_device_id,
     hosted_login_session_cookie::read_hosted_login_session_id,
     render_hosted_login_page::{
         domain_name, render_hosted_login_error, render_hosted_login_page,
     },
     HOSTED_LOGIN_PATH,
 };
-use crate::models::active_backend_modules::SqlAppModule;
+use crate::{
+    client_context::build_login_client_context,
+    models::{active_backend_modules::SqlAppModule, api_config::ApiConfig},
+};
 
 use actix_web::{
     http::StatusCode, post, web, HttpRequest, HttpResponse, Responder,
@@ -32,6 +36,7 @@ pub async fn submit_email_url(
     req: HttpRequest,
     form: web::Form<EmailForm>,
     life_cycle_settings: web::Data<AccountLifeCycle>,
+    api_config: web::Data<ApiConfig>,
     sql_app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
     let domain_name = domain_name(&life_cycle_settings).await;
@@ -45,10 +50,18 @@ pub async fn submit_email_url(
         return render_email_page_with_error(&domain_name, &form.csrf_token);
     };
 
+    let client_context = build_login_client_context(
+        &req,
+        read_device_id(&req).as_ref(),
+        &api_config.trusted_proxies,
+        api_config.trusted_proxy_header,
+    );
+
     let session = match send_hosted_login_code(
         session_id,
         form.csrf_token,
         email.clone(),
+        client_context,
         life_cycle_settings.get_ref().to_owned(),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),

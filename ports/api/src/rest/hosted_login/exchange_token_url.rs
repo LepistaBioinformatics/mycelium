@@ -1,4 +1,5 @@
 use crate::{
+    login_tracking::record_login,
     middleware::sign_in_blocked_by_staff_bootstrap,
     models::active_backend_modules::SqlAppModule,
 };
@@ -8,7 +9,14 @@ use actix_web::{
     post, web, HttpRequest, HttpResponse, Responder,
 };
 use myc_core::{
-    domain::dtos::user::User, models::AccountLifeCycle,
+    domain::{
+        dtos::{
+            hosted_login::HostedLoginExchange, login_tracking::LoginChannel,
+            user::User,
+        },
+        entities::LoginLocationResolving,
+    },
+    models::{AccountLifeCycle, LoginTrackingConfig},
     use_cases::role_scoped::beginner::hosted_login::exchange_hosted_login_code,
 };
 use myc_http_tools::{
@@ -17,7 +25,7 @@ use myc_http_tools::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use shaku::HasComponent;
-use tracing::warn;
+use tracing::{debug, warn};
 
 /// Access token request (RFC 6749 §4.1.3, RFC 7636 §4.5).
 #[derive(Deserialize)]
@@ -46,6 +54,8 @@ pub async fn exchange_token_url(
     sql_app_module: web::Data<SqlAppModule>,
     auth_config: web::Data<InternalOauthConfig>,
     life_cycle_settings: web::Data<AccountLifeCycle>,
+    login_tracking_config: web::Data<LoginTrackingConfig>,
+    location_resolving: web::Data<dyn LoginLocationResolving>,
 ) -> impl Responder {
     if sign_in_blocked_by_staff_bootstrap(&req).await {
         return token_error("access_denied");
@@ -66,7 +76,7 @@ pub async fn exchange_token_url(
         return token_error("invalid_request");
     };
 
-    let user = match exchange_hosted_login_code(
+    let exchange = match exchange_hosted_login_code(
         client_id,
         redirect_uri,
         code,
@@ -78,33 +88,55 @@ pub async fn exchange_token_url(
     )
     .await
     {
-        Ok(user) => user,
+        Ok(exchange) => exchange,
         Err(err) => {
             warn!("Hosted login code exchange refused: {}", err);
             return token_error("invalid_grant");
         }
     };
 
-    match encode_jwt(
+    let HostedLoginExchange {
+        user,
+        client_context,
+    } = exchange;
+
+    let (token, duration) = match encode_jwt(
         user.to_owned(),
         auth_config.get_ref().to_owned(),
         life_cycle_settings.get_ref().to_owned(),
     )
     .await
     {
-        Err(response) => response,
-        Ok((token, duration)) => HttpResponse::Ok()
-            .insert_header((
-                CACHE_CONTROL,
-                HeaderValue::from_static("no-store"),
-            ))
-            .json(TokenResponse {
-                access_token: token,
-                token_type: "Bearer",
-                expires_in: duration.num_seconds(),
-                user,
-            }),
+        Err(response) => return response,
+        Ok(minted) => minted,
+    };
+
+    // Sessions created before login tracking carry no context: recording
+    // them would report every such login as a new device
+    match client_context {
+        None => debug!("Login not recorded: session without client context"),
+        Some(context) => {
+            record_login(
+                &user,
+                context,
+                LoginChannel::HostedLogin,
+                &login_tracking_config,
+                &life_cycle_settings,
+                location_resolving.get_ref(),
+                &sql_app_module,
+            )
+            .await
+        }
     }
+
+    HttpResponse::Ok()
+        .insert_header((CACHE_CONTROL, HeaderValue::from_static("no-store")))
+        .json(TokenResponse {
+            access_token: token,
+            token_type: "Bearer",
+            expires_in: duration.num_seconds(),
+            user,
+        })
 }
 
 /// Error response (RFC 6749 §5.2).

@@ -16,6 +16,7 @@ use myc_core::domain::{
             MAX_FAILED_HOSTED_LOGIN_ATTEMPTS,
             MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         },
+        login_tracking::LoginClientContext,
         totp_secret_digest::TotpSecretDigest,
     },
     entities::{
@@ -94,12 +95,44 @@ async fn session_with_code(
         .attach_email_code(
             &session.session_id,
             email_code,
+            LoginClientContext::default(),
             MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         )
         .await?;
     assert_eq!(attachment, HostedLoginCodeAttachment::Attached);
 
     Ok((session.session_id, code))
+}
+
+#[tokio::test]
+async fn attached_code_keeps_the_client_context() -> Result<(), MappedErrors> {
+    let repos = repos();
+    let session = open_session(&repos).await?;
+    let context = LoginClientContext {
+        ip: Some("203.0.113.7".parse().unwrap()),
+        ..LoginClientContext::default()
+    };
+
+    repos
+        .updating
+        .attach_email_code(
+            &session.session_id,
+            HostedLoginEmailCode::new(email()),
+            context.clone(),
+            MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
+        )
+        .await?;
+
+    let FetchResponseKind::Found(stored) = repos
+        .fetching
+        .get_by_session_id(&session.session_id)
+        .await?
+    else {
+        panic!("session not found");
+    };
+    assert_eq!(stored.client_context, Some(context));
+
+    Ok(())
 }
 
 fn wrong_code(code: &str) -> String {
@@ -206,6 +239,7 @@ async fn a_session_receives_a_single_code() -> Result<(), MappedErrors> {
         .attach_email_code(
             &session_id,
             HostedLoginEmailCode::new(email()),
+            LoginClientContext::default(),
             MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         )
         .await?;
@@ -229,6 +263,7 @@ async fn pending_codes_per_email_are_capped() -> Result<(), MappedErrors> {
         .attach_email_code(
             &session.session_id,
             HostedLoginEmailCode::new(email()),
+            LoginClientContext::default(),
             MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         )
         .await?;
@@ -243,6 +278,7 @@ async fn pending_codes_per_email_are_capped() -> Result<(), MappedErrors> {
             HostedLoginEmailCode::new(Email::from_string(
                 "other@example.com".to_string(),
             )?),
+            LoginClientContext::default(),
             MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         )
         .await?;
@@ -268,6 +304,7 @@ async fn email_case_variants_share_the_cap() -> Result<(), MappedErrors> {
             HostedLoginEmailCode::new(Email::from_string(
                 "USER@Example.com".to_string(),
             )?),
+            LoginClientContext::default(),
             MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         )
         .await?;
@@ -419,6 +456,7 @@ async fn exhausted_sessions_keep_counting_against_the_email_cap(
         .attach_email_code(
             &session.session_id,
             HostedLoginEmailCode::new(email()),
+            LoginClientContext::default(),
             MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         )
         .await?;
@@ -495,6 +533,7 @@ async fn pending_second_factor_session_is_not_usable_as_authorized(
         .attach_email_code(
             &session_id,
             HostedLoginEmailCode::new(email()),
+            LoginClientContext::default(),
             MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         )
         .await?;
@@ -721,6 +760,7 @@ async fn pending_second_factors_count_against_the_email_cap(
         .attach_email_code(
             &session.session_id,
             HostedLoginEmailCode::new(email()),
+            LoginClientContext::default(),
             MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         )
         .await?;

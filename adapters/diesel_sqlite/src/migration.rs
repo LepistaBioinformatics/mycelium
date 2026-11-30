@@ -109,6 +109,8 @@ mod tests {
             "webhook_execution",
             "message_queue",
             "notification_dispatch",
+            "known_device",
+            "login_event",
         ] {
             assert!(
                 names.contains(&expected.to_string()),

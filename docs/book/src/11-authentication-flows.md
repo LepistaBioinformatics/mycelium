@@ -56,6 +56,9 @@ clients = [
 
 SMTP must also be configured so Mycelium can send the code. See [Configuration](./04-configuration.md#smtp-and-queue--email).
 
+Every login completed through the hosted login is recorded, and the user is emailed when it
+comes from a new device. See [Login Tracking and New-Device Alerts](./31-login-tracking.md).
+
 ### Using the JWT
 
 After login, include the JWT in every request:

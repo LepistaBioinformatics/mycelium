@@ -38,6 +38,8 @@ pub fn methods() -> Vec<serde_json::Value> {
         schema::param_schema_value::<params::TotpFinishActivationParams>();
     let totp_disable_schema =
         schema::param_schema_value::<params::TotpDisableParams>();
+    let list_login_activity_schema =
+        schema::param_schema_value::<params::ListLoginActivityParams>();
 
     vec![
         serde_json::json!({
@@ -241,6 +243,48 @@ pub fn methods() -> Vec<serde_json::Value> {
             "result": { "name": "result", "description": "Empty object on success", "schema": { "type": "object" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
+        serde_json::json!({
+            "name": method_names::BEGINNERS_LOGIN_ACTIVITY_LIST,
+            "summary": "List my login activity",
+            "description": "Lists the login events of the authenticated user, newest first: date, channel, browser, OS, IP, location (when GeoIP is enabled) and whether the device was new. Always the caller's own events; there is no user parameter.",
+            "tags": [{ "name": "beginners" }, { "name": "loginActivity" }],
+            "params": [{ "name": "params", "required": false, "schema": list_login_activity_schema }],
+            "result": {
+                "name": "result",
+                "description": "Paginated LoginActivityEntry records: { count, skip, size, records }; null when the page has no event",
+                "schema": {
+                    "type": ["object", "null"],
+                    "properties": {
+                        "count": { "type": "integer" },
+                        "skip": { "type": ["integer", "null"] },
+                        "size": { "type": ["integer", "null"] },
+                        "records": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "createdAt": { "type": "string", "format": "date-time" },
+                                    "channel": { "type": "string", "enum": ["hostedLogin", "telegram", "federationLink"] },
+                                    "browser": { "type": "string" },
+                                    "os": { "type": "string" },
+                                    "ip": { "type": ["string", "null"] },
+                                    "location": {
+                                        "type": ["object", "null"],
+                                        "properties": {
+                                            "countryCode": { "type": "string" },
+                                            "city": { "type": ["string", "null"] }
+                                        }
+                                    },
+                                    "isNewDevice": { "type": "boolean" }
+                                },
+                                "required": ["createdAt", "channel", "browser", "os", "isNewDevice"]
+                            }
+                        }
+                    }
+                }
+            },
+            "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
+        }),
     ]
 }
 
@@ -282,5 +326,27 @@ mod tests {
 
         assert!(properties["senderTag"].is_object(), "{method}");
         assert!(properties["expiration"].is_object(), "{method}");
+    }
+
+    #[test]
+    fn openrpc_spec_documents_the_login_activity_method_without_user_param() {
+        let spec = generate_openrpc_spec(&OpenRpcSpecConfig::default());
+
+        let method = spec["methods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|method| {
+                method["name"] == method_names::BEGINNERS_LOGIN_ACTIVITY_LIST
+            })
+            .expect("method missing from the OpenRPC spec");
+
+        let properties = method["params"][0]["schema"]["properties"]
+            .as_object()
+            .unwrap();
+        let mut names: Vec<&String> = properties.keys().collect();
+        names.sort();
+
+        assert_eq!(names, ["page", "pageSize"], "{method}");
     }
 }

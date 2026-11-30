@@ -12,6 +12,7 @@ use myc_core::domain::dtos::{
 use myc_core::models::ServiceNotificationsConfig;
 
 use super::webapp_config::WebappConfig;
+use crate::client_context::{TrustedProxies, TrustedProxyHeader};
 use mycelium_base::utils::errors::{creation_err, MappedErrors};
 use serde::{
     de::{MapAccess, SeqAccess, Visitor},
@@ -332,6 +333,15 @@ pub struct ApiConfig {
     pub service_port: u16,
     #[serde(default)]
     pub allowed_origins: Vec<String>,
+
+    /// Proxies whose forwarded header carries the client IP (CIDRs)
+    #[serde(default)]
+    pub trusted_proxies: TrustedProxies,
+
+    /// The forwarded header read from a trusted proxy
+    #[serde(default)]
+    pub trusted_proxy_header: TrustedProxyHeader,
+
     #[serde(default = "default_service_workers")]
     pub service_workers: i32,
     #[serde(default = "default_gateway_timeout")]
@@ -696,6 +706,11 @@ mod tests {
         assert_eq!(config.service_workers, 1);
         assert_eq!(config.gateway_timeout, 60);
         assert_eq!(config.allowed_origins, Vec::<String>::new());
+        assert_eq!(config.trusted_proxies, TrustedProxies::default());
+        assert_eq!(
+            config.trusted_proxy_header,
+            TrustedProxyHeader::XForwardedFor
+        );
         assert!(matches!(config.tls, OptionalConfig::Disabled));
         assert_eq!(config.cache.jwks_ttl, CacheConfig::default().jwks_ttl);
         assert_eq!(config.cache.email_ttl, CacheConfig::default().email_ttl);
@@ -703,6 +718,33 @@ mod tests {
             config.cache.profile_ttl,
             CacheConfig::default().profile_ttl
         );
+    }
+
+    #[test]
+    fn trusted_proxies_parse_from_api_block() {
+        let toml = r#"
+            trustedProxies = ["10.0.0.0/8", "fd00::/8"]
+            trustedProxyHeader = "forwarded"
+            [logging]
+        "#;
+        let config: ApiConfig = toml::from_str(toml).unwrap();
+
+        assert!(config.trusted_proxies.contains("10.1.2.3".parse().unwrap()));
+        assert_eq!(config.trusted_proxy_header, TrustedProxyHeader::Forwarded);
+    }
+
+    #[test]
+    fn invalid_trusted_proxy_cidr_fails_config_load() {
+        let error = load_from_file(
+            r#"
+            [api]
+            trustedProxies = ["10.0.0.0/8", "10.0.0.0/40"]
+            [api.logging]
+            "#,
+        )
+        .unwrap_err();
+
+        assert!(error.to_string().contains("10.0.0.0/40"), "{error}");
     }
 
     fn parse_services(toml_content: &str) -> Result<ApiConfig, String> {

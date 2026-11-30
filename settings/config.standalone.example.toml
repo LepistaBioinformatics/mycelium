@@ -199,6 +199,39 @@ secret = "replaced-at-boot-by-standalone-secret-resolution"
 #templatesDir = "service-templates"
 
 # ------------------------------------------------------------------------------
+# LOGIN TRACKING
+#
+# Login history and "new device" alert emails for gateway-issued logins
+# (hosted login, federation link, Telegram). The whole block is optional;
+# every key below shows its default. The client IP shown in history and
+# emails comes from `[api] trustedProxies` / `trustedProxyHeader`.
+# ------------------------------------------------------------------------------
+
+#[core.loginTracking]
+#
+## Email the user when a login comes from a device not seen before (never on
+## the first recorded login). History is recorded either way.
+#notifyNewDevice = true
+#
+## Lifetime of the device cookie; devices unseen for longer are purged.
+#deviceCookieLifetimeDays = 400
+#
+## Days login events are kept; purged at most once an hour.
+#eventRetentionDays = 180
+#
+## An alert already sent for the same browser/OS and IP within this window
+## suppresses a second one.
+#newDeviceAlertDedupMinutes = 60
+#
+## Optional GeoIP enrichment (off when absent). Point it at a MaxMind-format
+## database you download and license (GeoLite2-Country or GeoLite2-City); a
+## missing or unreadable file fails the boot. With alertOnCountryChange, a
+## known device logging in from a new country is treated as a new device.
+#[core.loginTracking.geoIp]
+#databasePath = "/data/GeoLite2-City.mmdb"
+#alertOnCountryChange = true
+
+# ------------------------------------------------------------------------------
 # SQLITE DATABASE ADAPTER SETTINGS
 #
 # Path to the SQLite database file. Created and migrated automatically on
@@ -337,6 +370,19 @@ jwtSecret = "replaced-at-boot-by-standalone-secret-resolution"
 # practice -- defaults to an empty list, which blocks every browser-based
 # client.
 allowedOrigins = ["http://localhost:8080"]
+
+# Reverse proxies (e.g. the Kubernetes ingress controller) whose forwarded
+# header carries the real client IP, as CIDRs or single addresses. Optional
+# -- defaults to an empty list: the TCP peer address is the client IP and
+# forwarded headers are ignored (right for direct exposure). When the peer is
+# trusted, the right-most hop of `trustedProxyHeader` that is not trusted is
+# the client IP. Prefer the ingress pods' CIDR/IPs over the whole pod CIDR
+# (any trusted pod can forge the header). An invalid entry fails startup.
+# trustedProxies = ["10.244.0.0/16"]
+
+# The only header read from a trusted proxy: "x-forwarded-for" (default) or
+# "forwarded" (RFC 7239). Pick the one your proxy overwrites.
+# trustedProxyHeader = "x-forwarded-for"
 
 # Optional -- defaults to "disabled" if omitted. To enable, replace with a
 # `[api.tls.define]` table (see config.full.example.toml for the shape).

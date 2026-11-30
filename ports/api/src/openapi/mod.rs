@@ -30,6 +30,7 @@ use notifications as Notifications__Email;
 use role_scoped::account_manager::guest_endpoints as Account_Manager__Guest;
 use role_scoped::account_manager::guest_role_endpoints as Account_Manager__Guest_Role;
 use role_scoped::beginners::account_endpoints as Beginners__Account;
+use role_scoped::beginners::login_activity_endpoints as Beginners__LoginActivity;
 use role_scoped::beginners::meta_endpoints as Beginners__Meta;
 use role_scoped::beginners::profile_endpoints as Beginners__Profile;
 use role_scoped::beginners::tenant_endpoints as Beginners__Tenant;
@@ -290,6 +291,7 @@ struct BeginnersProfileApiDoc;
         Beginners__User::totp_start_activation_url,
         Beginners__User::totp_finish_activation_url,
         Beginners__User::totp_disable_url,
+        Beginners__LoginActivity::list_own_login_events_url,
     )
 )]
 struct BeginnersUserApiDoc;

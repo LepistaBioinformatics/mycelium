@@ -1,14 +1,20 @@
+mod record_telegram_login;
+
+use record_telegram_login::record_telegram_login;
+
 use crate::dtos::{MyceliumProfileData, TenantData};
 
-use crate::models::active_backend_modules::SqlAppModule;
+use crate::models::{
+    active_backend_modules::SqlAppModule, api_config::ApiConfig,
+};
 use actix_web::{delete, post, web, HttpRequest, HttpResponse, Responder};
 use chrono::Utc;
 use myc_core::{
     domain::entities::{
-        AccountDeletion, AccountFetching, AccountUpdating, TelegramConfig,
-        TenantFetching,
+        AccountDeletion, AccountFetching, AccountUpdating,
+        LoginLocationResolving, TelegramConfig, TenantFetching,
     },
-    models::{AccountLifeCycle, TotpPolicyConfig},
+    models::{AccountLifeCycle, LoginTrackingConfig, TotpPolicyConfig},
     use_cases::gateway::telegram::{
         link_telegram_identity, login_via_telegram, unlink_telegram_identity,
     },
@@ -296,10 +302,14 @@ pub async fn unlink_telegram_url(
 )]
 #[post("/login/{tenant_id}")]
 pub async fn login_via_telegram_url(
+    req: HttpRequest,
     tenant_id: web::Path<Uuid>,
     body: web::Json<TelegramInitDataBody>,
     life_cycle_settings: web::Data<AccountLifeCycle>,
     totp_policy: web::Data<TotpPolicyConfig>,
+    api_config: web::Data<ApiConfig>,
+    login_tracking_config: web::Data<LoginTrackingConfig>,
+    location_resolving: web::Data<dyn LoginLocationResolving>,
     sql_app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
     let tenant_id = tenant_id.into_inner();
@@ -375,10 +385,21 @@ pub async fn login_via_telegram_url(
     )
     .await
     {
-        Ok((connection_string, expires_at)) => {
+        Ok(login) => {
+            record_telegram_login(
+                login.account_id,
+                &req,
+                &api_config,
+                &login_tracking_config,
+                &life_cycle_settings,
+                location_resolving.get_ref(),
+                &sql_app_module,
+            )
+            .await;
+
             HttpResponse::Ok().json(TelegramLoginResponse {
-                connection_string: connection_string.to_string(),
-                expires_at,
+                connection_string: login.connection_string.to_string(),
+                expires_at: login.expires_at,
             })
         }
         Err(err) => handle_mapped_error(err),

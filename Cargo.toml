@@ -51,6 +51,17 @@ hmac = "0.12"
 # Used by the notifier's local-transport stub (standalone builds) to render
 # HTML emails as terminal-readable text; not compiled into full mode.
 html2text = "0.17"
+# CIDR matching for `[api] trustedProxies` (client IP resolution behind a
+# reverse proxy). Already in the lockfile via reqwest/hyper-util; avoids
+# hand-rolled CIDR math.
+ipnet = "2.12"
+# GeoIP lookup of the login IP for the new-device login alert (adapters/geoip).
+# ISC, pure Rust, no network access: reads the operator-supplied MaxMind
+# `.mmdb` file into memory at boot; inert unless
+# `[core.loginTracking.geoIp]` is configured. The de facto Rust reader,
+# maintained by a MaxMind engineer. New transitive crates: ipnetwork (and
+# memchr/thiserror, already in the lockfile).
+maxminddb = "=0.33.0"
 sha2 = "0.10"
 secrecy = "0.8"
 subtle = "2"
@@ -137,6 +148,7 @@ mycelium-adapters-shared-lib = { version = "9.1.0", path = "adapters/shared" }
 mycelium-key-value = { version = "9.1.0", path = "adapters/kv_db" }
 mycelium-moka-cache = { version = "9.1.0", path = "adapters/moka_cache" }
 mycelium-postgres-kv = { version = "9.1.0", path = "adapters/postgres_kv" }
+mycelium-geoip = { version = "9.1.0", path = "adapters/geoip" }
 
 
 #
