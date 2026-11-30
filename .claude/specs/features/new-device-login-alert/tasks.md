@@ -198,6 +198,7 @@ Dashboard profile; i18n en/pt-br/es; vitest for the component/hook.
 **Tests**: unit (vitest) — **Gate**: webapp
 
 ### L18: Docs
+**Status**: Done
 **What**: book section "Login tracking" (K8s ingress vs direct exposure, `trustedProxies` +
 `trustedProxyHeader` examples, `externalTrafficPolicy: Local` / PROXY protocol caveat, pod-CIDR
 trust caveat, first-login baseline limitation, cookie, retention, GeoIP download + mount), config reference,

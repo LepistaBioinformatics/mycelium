@@ -111,6 +111,35 @@ maxAttempts = 3
 
 ---
 
+### `[core.loginTracking]` — Login history and new-device alerts
+
+Optional. Every key has a default, so the section can be left out.
+
+```toml
+[core.loginTracking]
+notifyNewDevice = true
+deviceCookieLifetimeDays = 400
+eventRetentionDays = 180
+newDeviceAlertDedupMinutes = 60
+
+[core.loginTracking.geoIp]          # optional; no GeoIP lookup when absent
+databasePath = "/data/GeoLite2-City.mmdb"
+alertOnCountryChange = true
+```
+
+| Field | Default | Description |
+|---|---|---|
+| `notifyNewDevice` | `true` | Email the user when a login comes from a new device (never on the first recorded login). Logins are recorded either way |
+| `deviceCookieLifetimeDays` | `400` | `Max-Age` of the `myc_device` cookie; devices not seen for longer are purged. Must be greater than 0 |
+| `eventRetentionDays` | `180` | Days login events are kept. Must be greater than 0 |
+| `newDeviceAlertDedupMinutes` | `60` | An alert already sent for the same browser/OS and IP within this window suppresses another one. `0` disables deduplication |
+| `geoIp.databasePath` | — | MaxMind-format `.mmdb` file (GeoLite2-Country or GeoLite2-City) that you download and license. A missing or unreadable file stops the gateway at boot |
+| `geoIp.alertOnCountryChange` | `true` | A known device signing in from a different country counts as a new device |
+
+See [Login Tracking and New-Device Alerts](./31-login-tracking.md).
+
+---
+
 ### `[diesel]` — Database
 
 ```toml
@@ -252,6 +281,19 @@ profileTtl = 120   # cache resolved profiles for 2 minutes
 | `gatewayTimeout` | Request timeout in seconds |
 | `allowedOrigins` | CORS whitelist. Use `["*"]` in dev only |
 | `healthCheckInterval` | How often to probe downstream health endpoints (seconds) |
+| `trustedProxies` | Reverse proxies whose forwarded header carries the client IP, as CIDRs or bare addresses (default `[]`: the TCP peer address is the client IP). An invalid entry stops the gateway at startup |
+| `trustedProxyHeader` | The only header read from a trusted proxy: `"x-forwarded-for"` (default) or `"forwarded"` (RFC 7239) |
+
+Behind a Kubernetes ingress, trust the ingress controller pods only:
+
+```toml
+[api]
+trustedProxies = ["10.244.8.0/24"]      # ingress controller pods, not the whole pod CIDR
+trustedProxyHeader = "x-forwarded-for"
+```
+
+The client IP resolved this way is shown in login history and new-device emails. See
+[Login Tracking → Client IP behind a proxy](./31-login-tracking.md#client-ip-behind-a-proxy).
 
 ---
 

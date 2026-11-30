@@ -139,6 +139,15 @@ Requires: **authenticated** (any logged-in user). No admin role needed.
 | `beginners.tokens.revoke` | Revoke a specific token |
 | `beginners.tokens.delete` | Delete a token |
 
+**Login activity**
+
+| Method | Params | Description |
+|---|---|---|
+| `beginners.loginActivity.list` | `page?` (default 1), `pageSize?` (default 10, at most 100) | List the authenticated user's own logins, newest first (time, channel, browser, OS, IP, location, new-device flag) |
+
+REST mirror: `GET /_adm/beginners/users/login-activity?page=&pageSize=`. See
+[Login Tracking and New-Device Alerts](./31-login-tracking.md#recent-activity).
+
 **Metadata**
 
 | Method | Description |
