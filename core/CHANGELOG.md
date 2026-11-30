@@ -2,6 +2,57 @@
 
 All notable changes to this project will be documented in this file.
 
+## [10.0.0-rc.1] - 2026-11-30
+
+### 🚀 Features
+
+- *(auth)* [**breaking**] Remove password login and password reset (T2)
+- *(auth)* [**breaking**] Make Provider::Internal a unit variant (T3)
+- *(cli)* [**breaking**] Remove accounts create-seed-account (T6)
+- *(bootstrap)* Email ownership code for staff bootstrap (T7)
+- *(auth)* [**breaking**] Remove magic link and legacy JWT-minting endpoints (T9)
+- *(auth)* Add [auth.totp] requiredFor policy config (T10)
+- *(auth)* Evaluate the TOTP requirement of a user (T11)
+- *(auth)* [**breaking**] Refuse disabling TOTP required by policy (T14)
+- *(auth)* [**breaking**] Add hosted-login second-factor stage DTO (T15)
+- *(auth)* [**breaking**] Persist the hosted-login second-factor stage (T16)
+- *(auth)* [**breaking**] Decide the hosted-login second-factor stage at /code (T18)
+- *(auth)* Prepare the hosted-login TOTP enrollment secret (T19)
+- *(auth)* Verify the hosted-login TOTP second factor (T20)
+- *(auth)* Hosted-login TOTP pages and routes (T21)
+- *(auth)* Refuse replayed TOTP codes (T21b)
+- *(auth)* Refuse Telegram login for TOTP-covered accounts (T22)
+- *(staff)* Reset another user's TOTP (T23)
+- *(auth)* [**breaking**] Remove email-confirmation activation
+- *(core)* Add login tracking DTOs (L2)
+- *(core)* Add [core.loginTracking] config (L3)
+- *(core)* Add login tracking ports (L4)
+- *(db)* Add login tracking storage on Postgres (L5)
+- *(login-tracking)* Decide whether a login comes from a known device (L8)
+- *(login-tracking)* Email users about sign-ins from new devices (L9)
+- *(login-tracking)* Register logins and alert on new devices (L10)
+- *(login-tracking)* [**breaking**] Capture the login client context on hosted login (L11)
+- *(login-tracking)* Record hosted and federation-link logins (L12)
+- *(login-tracking)* Record Telegram logins (L13)
+- *(login-tracking)* List own login activity (L15)
+
+### 🐛 Bug Fixes
+
+- *(auth)* Conditional write-back of accepted TOTP codes (T21b)
+- *(auth)* Activate users when hosted login proves their email
+- *(login-tracking)* Decide the new-device alert before marking the device known (L10)
+
+### 🚜 Refactor
+
+- *(core)* [**breaking**] Rename PasswordHash to SecretHash (T1)
+- *(auth)* [**breaking**] Extract shared TOTP primitives (T12)
+
+## [9.1.0] - 2026-11-24
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 9.1.0
+
 ## [9.1.0-rc.1] - 2026-11-23
 
 ### 🚀 Features

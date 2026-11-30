@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [10.0.0-rc.1] - 2026-11-30
+
+### 🚀 Features
+
+- *(auth)* [**breaking**] Remove password login and password reset (T2)
+- *(auth)* [**breaking**] Remove magic link and legacy JWT-minting endpoints (T9)
+
+## [9.1.0] - 2026-11-24
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 9.1.0
+
 ## [9.1.0-rc.1] - 2026-11-23
 
 ### 🚀 Features
