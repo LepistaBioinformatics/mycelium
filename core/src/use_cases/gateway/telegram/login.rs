@@ -3,7 +3,8 @@ use crate::{
     domain::{
         dtos::{
             account::Account, native_error_codes::NativeErrorCodes,
-            telegram::TelegramUser, token::UserAccountScope,
+            telegram::TelegramUser, telegram_login::TelegramLogin,
+            token::UserAccountScope,
         },
         entities::AccountFetching,
     },
@@ -20,7 +21,8 @@ use uuid::Uuid;
 /// use-case is called — it receives an already-verified `TelegramUser`.
 ///
 /// Returns a `UserAccountScope` connection string that the caller uses for
-/// subsequent Mycelium MCP or REST API calls (Mode A authentication).
+/// subsequent Mycelium MCP or REST API calls (Mode A authentication), with
+/// the linked account, for recording the login.
 ///
 /// Refused with `MYC00044` when the linked account type is covered by
 /// `[auth.totp] requiredFor`: Telegram login has no TOTP step, so a linked
@@ -35,7 +37,7 @@ pub async fn login_via_telegram(
     account_fetching: Box<&dyn AccountFetching>,
     config: AccountLifeCycle,
     totp_policy: &TotpPolicyConfig,
-) -> Result<(UserAccountScope, chrono::DateTime<Local>), MappedErrors> {
+) -> Result<TelegramLogin, MappedErrors> {
     let account =
         resolve_account_by_telegram_id(telegram_user.id, account_fetching)
             .await
@@ -63,7 +65,11 @@ pub async fn login_via_telegram(
     )
     .await?;
 
-    Ok((connection_string, expires_at))
+    Ok(TelegramLogin {
+        connection_string,
+        expires_at,
+        account_id,
+    })
 }
 
 fn refuse_totp_covered_account(
@@ -164,7 +170,7 @@ mod tests {
 
     async fn login(
         account_type: AccountType,
-    ) -> Result<(UserAccountScope, chrono::DateTime<Local>), MappedErrors> {
+    ) -> Result<TelegramLogin, MappedErrors> {
         login_via_telegram(
             Uuid::new_v4(),
             TelegramUser {
@@ -195,10 +201,10 @@ mod tests {
     #[tokio::test]
     async fn uncovered_account_gets_connection_string(
     ) -> Result<(), MappedErrors> {
-        let (connection_string, expires_at) = login(AccountType::User).await?;
+        let login = login(AccountType::User).await?;
 
-        assert!(!connection_string.to_string().is_empty());
-        assert!(expires_at > Local::now());
+        assert!(!login.connection_string.to_string().is_empty());
+        assert!(login.expires_at > Local::now());
         Ok(())
     }
 }

@@ -36,6 +36,7 @@ pub mod service;
 pub mod service_notification_config;
 pub mod tag;
 pub mod telegram;
+pub mod telegram_login;
 pub mod tenant;
 pub mod token;
 pub mod totp_requirement;

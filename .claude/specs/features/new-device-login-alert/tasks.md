@@ -144,6 +144,7 @@ context (core + SQLite); old session JSON deserializes. Gate: full + feature bui
 **Tests**: unit — **Gate**: full
 
 ### L12: Record on exchange and federation link
+**Status**: Done (9fefbf1f)
 **What**: `exchange_hosted_login_code` → `HostedLoginExchange { user, client_context }`;
 `exchange_token_url` calls `register_login` best-effort (channel HostedLogin) after the JWT;
 federation `link_callback` (channel FederationLink).
