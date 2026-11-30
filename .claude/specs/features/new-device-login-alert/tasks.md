@@ -113,6 +113,7 @@ other fingerprint → New; no cookie → fingerprint+channel match; country chan
 **Tests**: unit — **Gate**: quick
 
 ### L9: `notify_new_device_login` + templates
+**Status**: Done (dcfb25e4)
 **What**: use-case + `templates/{en-us,pt-br,es}/email/new-device-login.{jinja,subject}` (no auth
 links; location block only when present).
 **Depends on**: L8 — **Requirement**: NDL-07
