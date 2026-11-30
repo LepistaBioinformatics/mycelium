@@ -10,6 +10,7 @@ use myc_core::domain::{
         hosted_login::{
             HostedLoginCodeAttachment, HostedLoginEmailCode, HostedLoginSession,
         },
+        login_tracking::LoginClientContext,
         native_error_codes::NativeErrorCodes,
         totp_secret_digest::TotpSecretDigest,
     },
@@ -36,6 +37,7 @@ impl HostedLoginSessionUpdating for HostedLoginSessionUpdatingSqlDbRepository {
         &self,
         session_id: &str,
         email_code: HostedLoginEmailCode,
+        client_context: LoginClientContext,
         max_pending_per_email: u8,
     ) -> Result<HostedLoginCodeAttachment, MappedErrors> {
         let conn = &mut self.db_config.get_pool().get().map_err(|e| {
@@ -50,6 +52,7 @@ impl HostedLoginSessionUpdating for HostedLoginSessionUpdatingSqlDbRepository {
                 conn,
                 session_id,
                 email_code,
+                client_context,
                 max_pending_per_email,
             )
         })
@@ -92,6 +95,7 @@ fn attach_within_cap(
     conn: &mut SqliteConnection,
     session_id: &str,
     email_code: HostedLoginEmailCode,
+    client_context: LoginClientContext,
     max_pending_per_email: u8,
 ) -> Result<HostedLoginCodeAttachment, Rollback> {
     let Some((id, mut session)) = find_active_session(conn, session_id)? else {
@@ -108,7 +112,7 @@ fn attach_within_cap(
         return Ok(HostedLoginCodeAttachment::EmailCapReached);
     }
 
-    session.email_code = Some(email_code);
+    session.attach_email_code(email_code, client_context);
     save_session(conn, id, &session)?;
 
     Ok(HostedLoginCodeAttachment::Attached)

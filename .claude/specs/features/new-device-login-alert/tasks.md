@@ -123,6 +123,7 @@ the mailbox, enable TOTP, contact staff). Gate: quick.
 **Tests**: unit — **Gate**: quick
 
 ### L10: `register_login`
+**Status**: Done (4cbcbd68)
 **What**: orchestrating use-case (fingerprint, location, novelty, upsert, insert, notify rules:
 first login, toggle, dedup).
 **Depends on**: L9, L7 — **Requirement**: NDL-07, NDL-08, NDL-09, NDL-16

@@ -5,6 +5,7 @@ use crate::domain::{
             HostedLoginCodeAttachment, HostedLoginEmailCode,
             HostedLoginSession, MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         },
+        login_tracking::LoginClientContext,
         native_error_codes::NativeErrorCodes,
     },
     entities::{HostedLoginSessionFetching, HostedLoginSessionUpdating},
@@ -24,6 +25,7 @@ pub async fn attach_hosted_login_code(
     session_id: String,
     csrf_token: String,
     email: Email,
+    client_context: LoginClientContext,
     session_fetching_repo: Box<&dyn HostedLoginSessionFetching>,
     session_updating_repo: Box<&dyn HostedLoginSessionUpdating>,
 ) -> Result<(HostedLoginSession, HostedLoginEmailCode), MappedErrors> {
@@ -45,6 +47,7 @@ pub async fn attach_hosted_login_code(
         .attach_email_code(
             &session_id,
             email_code.clone(),
+            client_context,
             MAX_PENDING_HOSTED_LOGIN_CODES_PER_EMAIL,
         )
         .await?
@@ -111,7 +114,7 @@ mod tests {
         updating
             .expect_attach_email_code()
             .times(times)
-            .returning(move |_, _, _| Ok(attachment.clone()));
+            .returning(move |_, _, _, _| Ok(attachment.clone()));
         updating
     }
 
@@ -124,6 +127,7 @@ mod tests {
             "session".to_string(),
             csrf_token,
             email(),
+            LoginClientContext::default(),
             Box::new(&fetching),
             Box::new(&updating),
         )
@@ -144,6 +148,37 @@ mod tests {
 
         assert_eq!(email_code.email, email());
         assert_eq!(email_code.failed_attempts, 0);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn stores_the_client_context_with_the_code(
+    ) -> Result<(), MappedErrors> {
+        let session = session();
+        let csrf = session.csrf_token.clone();
+        let context = LoginClientContext {
+            ip: Some("203.0.113.7".parse().unwrap()),
+            ..LoginClientContext::default()
+        };
+        let expected = context.clone();
+
+        let mut updating = MockHostedLoginSessionUpdating::new();
+        updating
+            .expect_attach_email_code()
+            .withf(move |_, _, client_context, _| client_context == &expected)
+            .times(1)
+            .returning(|_, _, _, _| Ok(HostedLoginCodeAttachment::Attached));
+
+        attach_hosted_login_code(
+            "session".to_string(),
+            csrf,
+            email(),
+            context,
+            Box::new(&fetching_returning(session)),
+            Box::new(&updating),
+        )
+        .await?;
 
         Ok(())
     }

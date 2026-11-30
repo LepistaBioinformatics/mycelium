@@ -3,7 +3,9 @@ use super::{
     HostedLoginCodeOutcome, HostedLoginEmailCode, HostedLoginRequest,
     HostedLoginSecondFactor, HostedLoginSecondFactorStage,
 };
-use crate::domain::dtos::totp_secret_digest::TotpSecretDigest;
+use crate::domain::dtos::{
+    login_tracking::LoginClientContext, totp_secret_digest::TotpSecretDigest,
+};
 
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
@@ -27,6 +29,12 @@ pub struct HostedLoginSession {
     /// second factor. Absent in sessions created before this stage existed.
     #[serde(default)]
     pub second_factor: Option<HostedLoginSecondFactor>,
+
+    /// Device, IP and user agent of the browser that submitted the email,
+    /// recorded when the login completes. Absent in sessions created before
+    /// login tracking existed.
+    #[serde(default)]
+    pub client_context: Option<LoginClientContext>,
 }
 
 impl HostedLoginSession {
@@ -38,7 +46,18 @@ impl HostedLoginSession {
             email_code: None,
             authorization: None,
             second_factor: None,
+            client_context: None,
         }
+    }
+
+    /// Bind the emailed code and the browser that asked for it.
+    pub fn attach_email_code(
+        &mut self,
+        email_code: HostedLoginEmailCode,
+        client_context: LoginClientContext,
+    ) {
+        self.email_code = Some(email_code);
+        self.client_context = Some(client_context);
     }
 
     /// Whether the session already received its single code.
@@ -341,6 +360,57 @@ mod tests {
 
         Ok(())
     }
+    #[test]
+    fn attaching_the_code_records_the_client_context() {
+        let mut session = session_with_code();
+        session.email_code = None;
+        let context = LoginClientContext {
+            ip: Some("203.0.113.7".parse().unwrap()),
+            ..LoginClientContext::default()
+        };
+
+        session.attach_email_code(
+            HostedLoginEmailCode::new(Email {
+                username: "user".to_string(),
+                domain: "example.com".to_string(),
+            }),
+            context.clone(),
+        );
+
+        assert!(session.email_code.is_some());
+        assert_eq!(session.client_context, Some(context));
+    }
+
+    #[test]
+    fn session_json_round_trips_the_client_context(
+    ) -> Result<(), serde_json::Error> {
+        let mut session = session_with_code();
+        session.client_context = Some(LoginClientContext {
+            ip: Some("2001:db8::1".parse().unwrap()),
+            ..LoginClientContext::default()
+        });
+
+        let json = serde_json::to_value(&session)?;
+        let restored: HostedLoginSession = serde_json::from_value(json)?;
+
+        assert_eq!(restored, session);
+
+        Ok(())
+    }
+
+    #[test]
+    fn session_json_without_client_context_deserializes(
+    ) -> Result<(), serde_json::Error> {
+        let mut json = serde_json::to_value(session_with_code())?;
+        json.as_object_mut().unwrap().remove("clientContext");
+
+        let session: HostedLoginSession = serde_json::from_value(json)?;
+
+        assert!(session.client_context.is_none());
+
+        Ok(())
+    }
+
     fn session_in_stage(
         stage: HostedLoginSecondFactorStage,
     ) -> HostedLoginSession {

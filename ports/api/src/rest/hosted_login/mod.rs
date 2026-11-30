@@ -7,6 +7,7 @@
 
 mod authorize_url;
 mod build_client_redirect;
+mod device_cookie;
 mod exchange_token_url;
 mod hosted_login_session_cookie;
 mod otpauth_manual_entry_secret;
