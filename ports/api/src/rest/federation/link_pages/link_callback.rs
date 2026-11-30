@@ -5,15 +5,21 @@ use super::{
 };
 use crate::{
     federation::{link_callback_url, PreparedFederation, LINK_LOGIN_CLIENT_ID},
+    login_tracking::record_login,
     models::active_backend_modules::SqlAppModule,
 };
 
 use actix_web::{http::StatusCode, web, HttpResponse};
 use myc_core::{
-    domain::dtos::{
-        federation::{FederationPeer, LinkConsent},
-        user::User,
+    domain::{
+        dtos::{
+            federation::{FederationPeer, LinkConsent},
+            hosted_login::HostedLoginExchange,
+            login_tracking::LoginChannel,
+        },
+        entities::LoginLocationResolving,
     },
+    models::{AccountLifeCycle, LoginTrackingConfig},
     use_cases::{
         federation::{accept_link_login, LinkingUser},
         role_scoped::beginner::hosted_login::exchange_hosted_login_code,
@@ -26,6 +32,7 @@ use myc_http_tools::{
 use serde::Deserialize;
 use shaku::HasComponent;
 use tera::Context as TeraContext;
+use tracing::debug;
 use uuid::Uuid;
 
 const REFUSED: &str = "The sign-in did not complete, the accounts' emails \
@@ -45,15 +52,20 @@ pub(crate) async fn link_callback(
     query: web::Query<LinkCallbackQuery>,
     prepared: web::Data<Option<PreparedFederation>>,
     sql_module: web::Data<SqlAppModule>,
+    life_cycle_settings: web::Data<AccountLifeCycle>,
+    login_tracking_config: web::Data<LoginTrackingConfig>,
+    location_resolving: web::Data<dyn LoginLocationResolving>,
 ) -> HttpResponse {
     let Some(prepared) = enabled_federation(&prepared, &sql_module).await
     else {
         return HttpResponse::NotFound().finish();
     };
     let query = query.into_inner();
-    let Some(user) = signed_in_user(prepared, &query, &sql_module).await else {
+    let Some(exchange) = signed_in_user(prepared, &query, &sql_module).await
+    else {
         return render_link_error(REFUSED);
     };
+    let user = &exchange.user;
     let (Some(id), email) = (user.id, user.email.email()) else {
         return render_link_error(REFUSED);
     };
@@ -69,16 +81,51 @@ pub(crate) async fn link_callback(
     )
     .await
     {
-        Ok((consent, peer)) => confirm_page(prepared, &consent, &peer, &email),
+        Ok((consent, peer)) => {
+            record_link_login(
+                exchange,
+                &login_tracking_config,
+                &life_cycle_settings,
+                location_resolving.get_ref(),
+                &sql_module,
+            )
+            .await;
+            confirm_page(prepared, &consent, &peer, &email)
+        }
         Err(_) => render_link_error(REFUSED),
     }
+}
+
+/// Best-effort; sessions created before login tracking are not recorded
+async fn record_link_login(
+    exchange: HostedLoginExchange,
+    config: &LoginTrackingConfig,
+    life_cycle_settings: &AccountLifeCycle,
+    location_resolving: &dyn LoginLocationResolving,
+    sql_module: &SqlAppModule,
+) {
+    let Some(context) = exchange.client_context else {
+        debug!("Link login not recorded: session without client context");
+        return;
+    };
+
+    record_login(
+        &exchange.user,
+        context,
+        LoginChannel::FederationLink,
+        config,
+        life_cycle_settings,
+        location_resolving,
+        sql_module,
+    )
+    .await
 }
 
 async fn signed_in_user(
     prepared: &PreparedFederation,
     query: &LinkCallbackQuery,
     sql_module: &SqlAppModule,
-) -> Option<User> {
+) -> Option<HostedLoginExchange> {
     let verifier = derive_link_secret(
         &prepared.signing.primary,
         LinkSecretPurpose::Pkce,

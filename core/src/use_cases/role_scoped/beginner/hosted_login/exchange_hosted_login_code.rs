@@ -1,9 +1,10 @@
 use crate::{
     domain::{
         dtos::{
-            hosted_login::{HostedLoginRequest, HostedLoginSession},
+            hosted_login::{
+                HostedLoginExchange, HostedLoginRequest, HostedLoginSession,
+            },
             native_error_codes::NativeErrorCodes,
-            user::User,
         },
         entities::{
             HostedLoginSessionInvalidation, UserFetching, UserRegistration,
@@ -19,7 +20,8 @@ use mycelium_base::{
 };
 
 /// Exchange an authorization code for the user it was issued to
-/// (RFC 6749 §4.1.3 with PKCE, RFC 7636 §4.6).
+/// (RFC 6749 §4.1.3 with PKCE, RFC 7636 §4.6), with the client context the
+/// session captured, for recording the login.
 ///
 /// The code is consumed before any check, so a failed exchange burns it.
 #[tracing::instrument(name = "exchange_hosted_login_code", skip_all)]
@@ -32,7 +34,7 @@ pub async fn exchange_hosted_login_code(
     user_fetching_repo: Box<&dyn UserFetching>,
     user_registration_repo: Box<&dyn UserRegistration>,
     user_updating_repo: Box<&dyn UserUpdating>,
-) -> Result<User, MappedErrors> {
+) -> Result<HostedLoginExchange, MappedErrors> {
     let session = match session_invalidation_repo
         .consume_authorization_code(&authorization_code)
         .await?
@@ -49,13 +51,18 @@ pub async fn exchange_hosted_login_code(
         return invalid_grant("Authorization code without verified email");
     };
 
-    ensure_principal_user_by_email(
+    let user = ensure_principal_user_by_email(
         authorization.email,
         user_fetching_repo,
         user_registration_repo,
         user_updating_repo,
     )
-    .await
+    .await?;
+
+    Ok(HostedLoginExchange {
+        user,
+        client_context: session.client_context,
+    })
 }
 
 fn check_exchange(
@@ -89,9 +96,19 @@ fn invalid_grant<T>(msg: &str) -> Result<T, MappedErrors> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::dtos::{
-        email::Email, hosted_login::HostedLoginAuthorization,
+    use crate::domain::{
+        dtos::{
+            email::Email, hosted_login::HostedLoginAuthorization,
+            login_tracking::LoginClientContext, user::User,
+        },
+        entities::{
+            MockHostedLoginSessionInvalidation, MockUserFetching,
+            MockUserRegistration, MockUserUpdating,
+        },
     };
+
+    use chrono::Local;
+    use uuid::Uuid;
 
     // RFC 7636 Appendix B test vector
     const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
@@ -152,5 +169,75 @@ mod tests {
         assert!(
             check_exchange(&session, "webapp", REDIRECT_URI, "short").is_err()
         );
+    }
+
+    fn principal_user() -> User {
+        User::new(
+            Some(Uuid::new_v4()),
+            "user".to_string(),
+            Email::from_string("user@example.com".to_string()).unwrap(),
+            None,
+            None,
+            true,
+            Local::now(),
+            None,
+            None,
+            None,
+        )
+        .with_principal(true)
+    }
+
+    async fn exchange(
+        session: HostedLoginSession,
+    ) -> Result<HostedLoginExchange, MappedErrors> {
+        let mut invalidation = MockHostedLoginSessionInvalidation::new();
+        invalidation
+            .expect_consume_authorization_code()
+            .times(1)
+            .returning(move |_| Ok(FetchResponseKind::Found(session.clone())));
+        let mut user_fetching = MockUserFetching::new();
+        user_fetching
+            .expect_get_not_redacted_user_by_email()
+            .returning(|_| Ok(FetchResponseKind::Found(principal_user())));
+
+        exchange_hosted_login_code(
+            "webapp".to_string(),
+            REDIRECT_URI.to_string(),
+            "auth-code".to_string(),
+            VERIFIER.to_string(),
+            Box::new(&invalidation),
+            Box::new(&user_fetching),
+            Box::new(&MockUserRegistration::new()),
+            Box::new(&MockUserUpdating::new()),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn exchange_returns_the_user_and_the_client_context(
+    ) -> Result<(), MappedErrors> {
+        let context = LoginClientContext {
+            ip: Some("203.0.113.7".parse().unwrap()),
+            ..LoginClientContext::default()
+        };
+        let mut session = verified_session();
+        session.client_context = Some(context.clone());
+
+        let exchange = exchange(session).await?;
+
+        assert_eq!(exchange.user.email.email(), "user@example.com");
+        assert_eq!(exchange.client_context, Some(context));
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn session_without_context_exchanges_without_it(
+    ) -> Result<(), MappedErrors> {
+        let exchange = exchange(verified_session()).await?;
+
+        assert_eq!(exchange.client_context, None);
+
+        Ok(())
     }
 }

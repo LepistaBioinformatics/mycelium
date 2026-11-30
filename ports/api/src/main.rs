@@ -4,6 +4,7 @@ mod dispatchers;
 mod dtos;
 #[cfg(feature = "federation")]
 mod federation;
+mod login_tracking;
 mod mcp;
 mod middleware;
 mod models;
@@ -119,7 +120,7 @@ use myc_core::{
         },
         entities::{
             GuestRoleRegistration, InstanceSettingsFetching,
-            LocalMessageReading, LocalMessageWrite,
+            LocalMessageReading, LocalMessageWrite, LoginLocationResolving,
             NotificationDispatchRegistration, RemoteMessageWrite, ServiceRead,
         },
     },
@@ -147,6 +148,7 @@ use myc_diesel_sqlite::{
         ResourceAuditLogRegistrationSqlDbRepositoryParameters,
     },
 };
+use myc_geoip::build_location_resolver;
 #[cfg(feature = "standalone")]
 use myc_http_tools::models::internal_auth_config::InternalOauthConfig;
 use myc_http_tools::settings::DEFAULT_REQUEST_ID_KEY;
@@ -702,6 +704,23 @@ pub async fn main() -> std::io::Result<()> {
     .await;
 
     // ? -----------------------------------------------------------------------
+    // ? BUILD THE LOGIN LOCATION RESOLVER
+    //
+    // Opened once at boot: a configured but unreadable GeoIP database fails
+    // the boot instead of silently dropping login locations.
+    // ? -----------------------------------------------------------------------
+    info!("Building the login location resolver");
+
+    let location_resolver: Arc<dyn LoginLocationResolving> =
+        build_location_resolver(&config.core.login_tracking).map_err(
+            |err| {
+                tracing::error!("Error opening the GeoIP database: {err}");
+
+                std::io::Error::new(std::io::ErrorKind::Other, err.to_string())
+            },
+        )?;
+
+    // ? -----------------------------------------------------------------------
     // ? CONFIGURE THE SERVER
     // ? -----------------------------------------------------------------------
     info!("Startup the server configuration");
@@ -786,6 +805,7 @@ pub async fn main() -> std::io::Result<()> {
             .app_data(web::Data::new(token_config).clone())
             .app_data(web::Data::new(service_notifications_config))
             .app_data(web::Data::new(login_tracking_config))
+            .app_data(web::Data::from(location_resolver.clone()))
             .app_data(service_templates.clone())
             .app_data(web::Data::new(auth_config.to_owned()).clone())
             .app_data(web::Data::new(auth_config.totp.to_owned()))

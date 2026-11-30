@@ -93,6 +93,13 @@ decided by fingerprint + channel.
   `HostedLoginSession.client_context` (`#[serde(default)]`).
 - **Read back**: `exchange_hosted_login_code` returns `HostedLoginExchange { user, client_context }`
   (consumed session); `exchange_token_url` and federation `link_callback` use it.
+  `client_context` is `None` only for sessions created before this feature (in flight at the
+  upgrade): those logins are **not recorded** (debug log), since an empty context would be
+  reported as a new device and could email the user.
+- **Location resolver**: built once at boot (`myc_geoip::build_location_resolver`, fails on an
+  unreadable configured database) and registered as `web::Data<dyn LoginLocationResolving>`;
+  the port helper `ports/api/src/login_tracking/record_login.rs` wraps `register_login`
+  best-effort for every caller.
 
 ### 3. Recording and novelty (NDL-05/07/08/09/11, NDL-15..17)
 

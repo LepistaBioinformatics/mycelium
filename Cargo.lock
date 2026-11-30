@@ -2700,6 +2700,7 @@ dependencies = [
  "mycelium-diesel",
  "mycelium-diesel-sqlite",
  "mycelium-federation-client",
+ "mycelium-geoip",
  "mycelium-http-tools",
  "mycelium-key-value",
  "mycelium-memory-db",
