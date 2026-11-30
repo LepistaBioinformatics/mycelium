@@ -706,7 +706,7 @@ mod tests {
         assert_eq!(config.service_workers, 1);
         assert_eq!(config.gateway_timeout, 60);
         assert_eq!(config.allowed_origins, Vec::<String>::new());
-        assert!(config.trusted_proxies.is_empty());
+        assert_eq!(config.trusted_proxies, TrustedProxies::default());
         assert_eq!(
             config.trusted_proxy_header,
             TrustedProxyHeader::XForwardedFor

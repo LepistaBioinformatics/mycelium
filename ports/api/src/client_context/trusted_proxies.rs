@@ -13,10 +13,6 @@ use std::net::IpAddr;
 pub(crate) struct TrustedProxies(Vec<IpNet>);
 
 impl TrustedProxies {
-    pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
     pub(crate) fn contains(&self, ip: IpAddr) -> bool {
         let ip = ip.to_canonical();
         self.0.iter().any(|network| network.contains(&ip))
@@ -76,7 +72,7 @@ mod tests {
     fn absent_list_trusts_nothing() {
         let proxies = parse("").unwrap();
 
-        assert!(proxies.is_empty());
+        assert_eq!(proxies, TrustedProxies::default());
         assert!(!proxies.contains(ip("10.0.0.1")));
     }
 
