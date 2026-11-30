@@ -28,7 +28,9 @@ use mycelium_base::utils::errors::{use_case_err, MappedErrors};
 /// device
 ///
 /// A failed alert is logged and recorded as not sent; it never fails the
-/// registration.
+/// registration. The alert goes out before the device and the event are
+/// stored: when storing fails afterwards the error is returned, and the
+/// alert has already been delivered.
 #[tracing::instrument(name = "register_login", skip_all)]
 pub async fn register_login(
     user: &User,
@@ -54,7 +56,10 @@ pub async fn register_login(
     let location = context.ip.and_then(|ip| location_resolving.resolve(ip));
 
     // ? -----------------------------------------------------------------------
-    // ? Decide novelty and refresh the device
+    // ? Decide novelty and whether to alert
+    //
+    // The alert is decided before the device is marked known, so a storage
+    // failure afterwards can never swallow it.
     // ? -----------------------------------------------------------------------
 
     let decision = decide_device_novelty(
@@ -68,22 +73,6 @@ pub async fn register_login(
     )
     .await?;
 
-    known_device_registration_repo
-        .upsert(build_known_device(
-            user_id,
-            &context,
-            fingerprint,
-            channel,
-            location.as_ref(),
-            decision.matched_device.as_ref(),
-            now,
-        ))
-        .await?;
-
-    // ? -----------------------------------------------------------------------
-    // ? Alert and record the event
-    // ? -----------------------------------------------------------------------
-
     let send_alert = should_send_new_device_alert(
         &decision,
         config,
@@ -93,7 +82,17 @@ pub async fn register_login(
         now,
         *login_event_fetching_repo,
     )
-    .await?;
+    .await;
+
+    let known_device = build_known_device(
+        user_id,
+        &context,
+        fingerprint,
+        channel,
+        location.as_ref(),
+        decision.matched_device.as_ref(),
+        now,
+    );
 
     let mut event = build_login_event(
         user_id,
@@ -104,6 +103,10 @@ pub async fn register_login(
         decision.novelty,
         now,
     );
+
+    // ? -----------------------------------------------------------------------
+    // ? Alert, then refresh the device and record the event
+    // ? -----------------------------------------------------------------------
 
     if send_alert {
         event.alert_sent = alert_user(
@@ -116,6 +119,7 @@ pub async fn register_login(
         .await;
     }
 
+    known_device_registration_repo.upsert(known_device).await?;
     login_event_registration_repo.create(event.clone()).await?;
 
     Ok(event)
@@ -503,6 +507,56 @@ mod tests {
         assert!(event.ip.is_none());
 
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn failed_dedup_query_still_sends_the_alert(
+    ) -> Result<(), MappedErrors> {
+        let mut ports = Ports::new(1).expecting_emails(1);
+        ports
+            .event_fetching
+            .expect_exists_sent_alert_since()
+            .times(1)
+            .returning(|_, _, _, _| use_case_err("db down").as_error());
+
+        let event = ports
+            .register(context("cookie-02", Some(ip_a())), &Default::default())
+            .await?;
+
+        assert!(event.is_new_device);
+        assert!(event.alert_sent);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn failed_device_upsert_comes_after_the_alert() {
+        let mut ports = Ports::bare().expecting_emails(1);
+        ports.resolver.expect_resolve().returning(|_| None);
+        ports
+            .device_fetching
+            .expect_find_by_device_digest()
+            .returning(|_, _| Ok(None));
+        ports
+            .device_fetching
+            .expect_count_by_user()
+            .returning(|_| Ok(1));
+        ports
+            .event_fetching
+            .expect_exists_sent_alert_since()
+            .returning(|_, _, _, _| Ok(false));
+        ports
+            .device_registration
+            .expect_upsert()
+            .times(1)
+            .returning(|_| use_case_err("db down").as_error());
+        ports.event_registration.expect_create().times(0);
+
+        let result = ports
+            .register(context("cookie-02", Some(ip_a())), &Default::default())
+            .await;
+
+        assert!(result.is_err());
     }
 
     // ? -----------------------------------------------------------------------

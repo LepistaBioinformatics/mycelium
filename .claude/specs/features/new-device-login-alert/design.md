@@ -103,13 +103,18 @@ decided by fingerprint + channel.
      without → `find_by_fingerprint(user, fingerprint, channel)`. Known iff found AND fingerprint
      equal (cookie path) AND NOT (`alertOnCountryChange` && both countries known && differ).
      Returns `DeviceNovelty { New, Known }` plus `had_devices_before`.
-  3. Upsert `known_device` (first/last seen, last country), insert `login_event`.
-  4. `New && had_devices_before && notifyNewDevice && !recent_alert(user, fingerprint, ip, dedup window)`
+  3. `New && had_devices_before && notifyNewDevice && !recent_alert(user, fingerprint, ip, dedup window)`
      → `notify_new_device_login`; the event is stored with `alert_sent = true` only when the email
      was queued. Dedup matches **only events whose alert was sent** with the same fingerprint AND
      IP (a silent first login or a different IP never suppresses an alert — browser/OS families
      are shared by many users) (own file; `dispatch_notification("email/new-device-login", ..)`
      with date UTC, IP, browser, OS, channel, location).
+  4. Upsert `known_device` (first/last seen, last country), insert `login_event`.
+  - **Order** (security review): novelty → alert decision → notify → upsert → event insert. The
+    device is marked known only after the alert went out, so a later storage error cannot
+    swallow it; a failed dedup query is logged and treated as "not deduplicated" (alert sent,
+    fail closed). An upsert/insert error after the alert is returned as an error (the alert was
+    already delivered — acceptable).
 - **Callers** wrap it best-effort: errors are logged with `warn!`, never fail the login (NDL-08
   AC4, NDL-09 AC5).
   - `exchange_token_url` after the JWT is minted (channel `HostedLogin`).

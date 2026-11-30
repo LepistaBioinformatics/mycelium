@@ -134,6 +134,7 @@ fingerprint inside the window → email sent (silent baseline never dedups); dif
 **Tests**: unit — **Gate**: quick
 
 ### L11: Hosted-login capture
+**Status**: Done (835933d3)
 **What**: `device_cookie.rs` set on `GET /authorize`; `build_login_client_context.rs`;
 `HostedLoginSession.client_context`; `attach_email_code(.., client_context)` in core + both
 adapters; `submit_email_url` passes it.
