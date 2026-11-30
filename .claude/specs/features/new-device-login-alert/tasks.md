@@ -104,6 +104,7 @@ doc comment + Cargo.toml comment. Gate: full.
 **Tests**: unit — **Gate**: full
 
 ### L8: `decide_device_novelty`
+**Status**: Done (c3d09dae)
 **What**: `core/src/use_cases/role_scoped/beginner/login_tracking/decide_device_novelty.rs`.
 **Depends on**: L6 — **Requirement**: NDL-05, NDL-17
 **Done when**: tests: known cookie+fingerprint → Known; unknown cookie → New; known cookie,

@@ -38,6 +38,20 @@ impl OsFamily {
             Self::Unknown => "unknown",
         }
     }
+
+    /// The operating system's product name, `None` when it was not
+    /// recognized
+    pub fn product_name(self) -> Option<&'static str> {
+        match self {
+            Self::Windows => Some("Windows"),
+            Self::MacOs => Some("macOS"),
+            Self::Ios => Some("iOS"),
+            Self::Android => Some("Android"),
+            Self::Linux => Some("Linux"),
+            Self::ChromeOs => Some("ChromeOS"),
+            Self::Other | Self::Unknown => None,
+        }
+    }
 }
 
 impl Display for OsFamily {
@@ -97,5 +111,12 @@ mod tests {
     #[test]
     fn unknown_token_is_rejected() {
         assert!("beos".parse::<OsFamily>().is_err());
+    }
+
+    #[test]
+    fn only_recognized_families_have_a_product_name() {
+        assert_eq!(OsFamily::MacOs.product_name(), Some("macOS"));
+        assert_eq!(OsFamily::Other.product_name(), None);
+        assert_eq!(OsFamily::Unknown.product_name(), None);
     }
 }

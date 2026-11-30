@@ -38,6 +38,19 @@ impl BrowserFamily {
             Self::Unknown => "unknown",
         }
     }
+
+    /// The browser's product name, `None` when it was not recognized
+    pub fn product_name(self) -> Option<&'static str> {
+        match self {
+            Self::Edge => Some("Microsoft Edge"),
+            Self::Opera => Some("Opera"),
+            Self::SamsungInternet => Some("Samsung Internet"),
+            Self::Firefox => Some("Firefox"),
+            Self::Chrome => Some("Chrome"),
+            Self::Safari => Some("Safari"),
+            Self::Other | Self::Unknown => None,
+        }
+    }
 }
 
 impl Display for BrowserFamily {
@@ -97,5 +110,12 @@ mod tests {
     #[test]
     fn unknown_token_is_rejected() {
         assert!("netscape".parse::<BrowserFamily>().is_err());
+    }
+
+    #[test]
+    fn only_recognized_families_have_a_product_name() {
+        assert_eq!(BrowserFamily::Edge.product_name(), Some("Microsoft Edge"));
+        assert_eq!(BrowserFamily::Other.product_name(), None);
+        assert_eq!(BrowserFamily::Unknown.product_name(), None);
     }
 }
