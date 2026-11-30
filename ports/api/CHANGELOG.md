@@ -42,6 +42,10 @@ All notable changes to this project will be documented in this file.
 - Hosted login only, TOTP policy and recovery (T25)
 - *(api)* Register staff bootstrap endpoints in OpenAPI
 
+### ⚙️ Miscellaneous Tasks
+
+- Release version 10.0.0-rc.1
+
 ## [9.1.0] - 2026-11-24
 
 ### ⚙️ Miscellaneous Tasks
