@@ -208,6 +208,32 @@ RPC table, pt-BR.
 **Tests**: none — **Gate**: full
 
 ### L19: Verification
+**Status**: Done (gateway; L17 webapp verified separately) — fix bcb7a643
+**Results** (2026-11-30):
+- Gate: fmt ok; workspace build ok and warning-free after bcb7a643 (removed
+  test-only `TrustedProxies::is_empty`, the only dead_code warning); tests
+  1382 passed / 0 failed / 2 ignored; postgres-only, standalone, federation
+  builds ok.
+- Schema (postgres:16): branch `up.sql` fresh install ok; develop `up.sql` +
+  `20261129_01` + `20261130_01` applied twice (idempotent, NOTICEs only);
+  `pg_dump -s` of both databases identical.
+- Postgres-only smoke (GeoIP test DB, `trustedProxies = ["127.0.0.1/32"]`):
+  first login → new, no email; same jar → known; new jar + XFF 81.2.69.142 →
+  email (London, GB / Chrome / Windows / sign-in page), `alert_sent`; same jar
+  + IP → known; new jar same UA + IP within window → new, deduped (no email);
+  new jar other IP → email; known jar from SE (country change) → new, email;
+  `trustedProxies = []` + XFF → peer IP; trusted peer + only `Forwarded` (XFF
+  mode) → peer IP; multi-hop XFF → right-most untrusted hop;
+  `trustedProxyHeader = "forwarded"` reads `Forwarded`, ignores XFF; DB holds
+  only SHA-256 of the cookie; RPC + REST list only the caller's events, no
+  digest/user agent; retention purged 181-day event and 401-day device, kept
+  179/399-day rows; TOTP enrolment and challenge logins recorded (second one
+  emailed).
+- Standalone smoke: same first/known/new/dedup/country-change/Forwarded-ignored
+  results, retention purge, RPC list (pagination 1-based, `page` 0 clamps to 1).
+- Not run live: Telegram and federation-link recording (need per-tenant bot
+  setup / a second peer instance); code paths reviewed, covered by wiring only.
+
 **What**: full gates; UAT smoke in standalone and Postgres-only: first login (no email), same
 browser again (no email), new cookie jar (email), spoofed XFF from untrusted peer (ignored),
 trusted peer XFF (real IP shown), GeoIP on with test DB (country shown; country change alert),
