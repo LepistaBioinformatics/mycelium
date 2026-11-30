@@ -92,6 +92,7 @@ desc, dedup query, purge both tables, cascade on user delete. Gate: full + stand
 **Tests**: unit — **Gate**: full
 
 ### L7: `adapters/geoip` crate
+**Status**: Done (53ab4228)
 **What**: new sibling crate: `MaxMindLocationResolver` (`maxminddb`), `DisabledLocationResolver`;
 private/loopback short-circuit; constructor from `LoginTrackingConfig`.
 **Depends on**: L4 — **Requirement**: NDL-15, NDL-16, NDL-18
