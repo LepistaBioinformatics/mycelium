@@ -60,6 +60,7 @@ pub const BEGINNERS_USERS_TOTP_START_ACTIVATION: &str =
 pub const BEGINNERS_USERS_TOTP_FINISH_ACTIVATION: &str =
     "beginners.users.totpFinishActivation";
 pub const BEGINNERS_USERS_TOTP_DISABLE: &str = "beginners.users.totpDisable";
+pub const BEGINNERS_LOGIN_ACTIVITY_LIST: &str = "beginners.loginActivity.list";
 
 // Guest manager
 pub const GUEST_MANAGER_GUEST_ROLES_CREATE: &str =

@@ -27,7 +27,7 @@ pub(crate) use beginners::{
     CreateDefaultUserParams, CreateNotificationConnectionStringParams,
     DeleteAccountMetaParams, DeleteConnectionStringParams,
     DeleteMyAccountParams, FetchMyProfileParams, FetchTenantPublicInfoParams,
-    RevokeConnectionStringParams, TotpDisableParams,
+    ListLoginActivityParams, RevokeConnectionStringParams, TotpDisableParams,
     TotpFinishActivationParams, TotpStartActivationParams,
     UpdateAccountMetaParams, UpdateOwnAccountNameParams,
 };

@@ -161,6 +161,7 @@ personal account's owner user (resolve via account owners; skip+log when none).
 **Tests**: unit — **Gate**: full
 
 ### L14: Retention
+**Status**: Done (43c062c9)
 **What**: `ports/api/src/dispatchers/login_tracking_retention.rs` (hourly, email dispatcher tick).
 **Depends on**: L6 — **Requirement**: NDL-10
 **Done when**: tests mirror `notification_dispatch_retention` (due/not due, failure counts as run,

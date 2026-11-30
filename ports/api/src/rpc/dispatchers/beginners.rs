@@ -10,10 +10,10 @@ use super::super::{
         CreateDefaultUserParams, CreateNotificationConnectionStringParams,
         DeleteAccountMetaParams, DeleteConnectionStringParams,
         DeleteMyAccountParams, FetchMyProfileParams,
-        FetchTenantPublicInfoParams, RevokeConnectionStringParams,
-        TotpDisableParams, TotpFinishActivationParams,
-        TotpStartActivationParams, UpdateAccountMetaParams,
-        UpdateOwnAccountNameParams,
+        FetchTenantPublicInfoParams, ListLoginActivityParams,
+        RevokeConnectionStringParams, TotpDisableParams,
+        TotpFinishActivationParams, TotpStartActivationParams,
+        UpdateAccountMetaParams, UpdateOwnAccountNameParams,
     },
     response_kind::{
         create_response_kind_to_result, delete_response_kind_to_result,
@@ -48,6 +48,7 @@ use myc_core::{
             update_own_account_name,
         },
         guest_user::accept_invitation,
+        login_tracking::list_own_login_events,
         meta::{create_account_meta, delete_account_meta, update_account_meta},
         tenant::fetch_tenant_public_info,
         token::{
@@ -589,6 +590,24 @@ pub async fn dispatch_beginners(
                     data: None,
                 }
             })
+        }
+        method_names::BEGINNERS_LOGIN_ACTIVITY_LIST => {
+            let p: ListLoginActivityParams = params
+                .map(serde_json::from_value)
+                .transpose()
+                .map_err(|e| invalid_params(e.to_string()))?
+                .unwrap_or_default();
+            let email = authenticated_email(req).await?;
+            let result = list_own_login_events(
+                email,
+                p.page,
+                p.page_size,
+                Box::new(&*app_module.resolve_ref()),
+                Box::new(&*app_module.resolve_ref()),
+            )
+            .await
+            .map_err(mapped_errors_to_jsonrpc_error)?;
+            fetch_many_response_kind_to_result(result)
         }
         method_names::BEGINNERS_APP_CONFIG_GET_PUBLIC_INFO => {
             let life_cycle = life_cycle_settings
