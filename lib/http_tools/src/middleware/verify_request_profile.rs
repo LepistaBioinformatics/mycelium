@@ -118,7 +118,9 @@ async fn verified_profile(
 /// The post-quantum signature header, read only when the policy needs it
 ///
 /// Under the `classical` policy the header is not read at all, so nothing
-/// it carries can refuse a request the policy accepts.
+/// it carries can refuse a request the policy accepts. An absent or empty
+/// header is left to the verifier, which reports it only after the Ed25519
+/// signature passed: the Ed25519 reason comes first, as in every SDK.
 ///
 fn post_quantum_signature<'a>(
     req: &'a HttpRequest,
@@ -128,13 +130,17 @@ fn post_quantum_signature<'a>(
         return Ok(None);
     }
 
-    single_value(
+    let value = single_value(
         req,
         DEFAULT_PROFILE_SIGNATURE_PQ_KEY,
         ProfileSignatureRejection::MissingPostQuantumSignature,
         ProfileSignatureRejection::MalformedSignature,
-    )
-    .map(Some)
+    );
+
+    match value {
+        Err(ProfileSignatureRejection::MissingPostQuantumSignature) => Ok(None),
+        other => other.map(Some),
+    }
 }
 
 fn carries_profile_headers(req: &HttpRequest) -> bool {
@@ -321,6 +327,24 @@ MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g
             .await
             .unwrap_err(),
             ProfileSignatureRejection::DuplicateHeader
+        );
+    }
+
+    #[actix_web::test]
+    async fn the_ed25519_reason_precedes_a_missing_post_quantum_header() {
+        let (header, signature) = signed_headers();
+        let corrupted = format!("{signature}A");
+
+        let reason = dual_outcome(&[
+            (DEFAULT_PROFILE_KEY, &header),
+            (DEFAULT_PROFILE_SIGNATURE_KEY, &corrupted),
+        ])
+        .await
+        .unwrap_err();
+
+        assert_ne!(
+            reason,
+            ProfileSignatureRejection::MissingPostQuantumSignature
         );
     }
 
