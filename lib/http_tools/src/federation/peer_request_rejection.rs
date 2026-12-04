@@ -1,3 +1,5 @@
+use crate::functions::MalformedJws;
+
 use std::fmt;
 
 /// Why a signed peer request was refused
@@ -20,6 +22,12 @@ pub enum PeerRequestRejection {
     /// A valid assertion of another kind than the one asked for; ignored,
     /// never an error (FED-41)
     UnknownKind(String),
+}
+
+impl From<MalformedJws> for PeerRequestRejection {
+    fn from(_: MalformedJws) -> Self {
+        Self::Malformed
+    }
 }
 
 impl fmt::Display for PeerRequestRejection {

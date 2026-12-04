@@ -1,7 +1,5 @@
-use super::{
-    read_jws_segments::{decode_segment, header_kid, split_jws, JwsSegments},
-    PeerRequestRejection,
-};
+use super::PeerRequestRejection;
+use crate::functions::{decode_segment, header_kid, split_jws, JwsSegments};
 
 use jsonwebtoken::{crypto::verify, Algorithm, DecodingKey};
 use myc_core::domain::dtos::federation::PeerKey;
