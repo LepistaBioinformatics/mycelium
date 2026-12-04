@@ -252,6 +252,7 @@ audience = "https://your-app.auth0.com/api/v2/"
 | `jwksUri` | URL of the provider's public keys (for JWT verification) |
 | `userInfoUrl` | URL to fetch the user's email and claims |
 | `audience` | Client ID or API identifier registered with the provider |
+| `allowedAlgorithms` | Optional. Signature algorithms accepted on this provider's tokens (JOSE names, e.g. `["RS256", "ML-DSA-65"]`). When omitted, the key the provider publishes decides, so a provider that changes algorithm keeps working. `none` and `HS*` are never valid. See [Post-Quantum Signatures](./33-post-quantum-signatures.md#identity-provider-tokens) |
 
 ---
 

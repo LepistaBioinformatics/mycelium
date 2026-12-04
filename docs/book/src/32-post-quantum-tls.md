@@ -11,7 +11,8 @@ connection, and falls back to a classical group when the other end does not
 offer it. What it cannot do is configure whatever sits in front of it. This
 chapter says what is automatic, what you have to check, and how to check it.
 
-> **Scope.** This covers the key exchange only. Server certificates stay RSA
+> **Scope.** This covers the key exchange only; for signatures see
+> [Post-Quantum Signatures](./33-post-quantum-signatures.md). Server certificates stay RSA
 > or ECDSA until public certificate authorities issue post-quantum ones.
 
 ---
