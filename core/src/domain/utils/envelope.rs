@@ -1,9 +1,9 @@
-use base64::{engine::general_purpose, Engine};
-use mycelium_base::utils::errors::{dto_err, MappedErrors};
-use ring::{
+use aws_lc_rs::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM},
     rand::{SecureRandom, SystemRandom},
 };
+use base64::{engine::general_purpose, Engine};
+use mycelium_base::utils::errors::{dto_err, MappedErrors};
 use tracing::error;
 use uuid::Uuid;
 
@@ -282,5 +282,34 @@ mod tests {
         let dek = generate_dek().unwrap();
         let result = decrypt_with_dek("no-prefix", &dek, b"aad");
         assert!(result.is_err());
+    }
+}
+
+/// Ciphertexts written while this module ran on `ring`
+///
+/// AES-256-GCM is the same algorithm in every backend; these pin that a
+/// change of backend never orphans a stored DEK or an encrypted field.
+#[cfg(test)]
+mod stored_ciphertext_tests {
+    use super::*;
+
+    const KEK: [u8; 32] = [0x11; 32];
+    const DEK: [u8; 32] = [0x22; 32];
+    const WRAPPED_DEK: &str = "v2:9osZ0yS6xyvaWOOWLxVB0ygmqzg/2QJlkIJhoP0GXajQOnS/yvIEFXrqVJe57MBgqHGnREvl0rwZkoba";
+    const CIPHERTEXT: &str = "v2:L9le5RUTA+SyvIHPFXf85dxWMz/qM0xaoZ6e8PME8YN0PzB4xH7dz95neQsl/xTpPXPe";
+
+    #[test]
+    fn a_dek_wrapped_by_the_previous_backend_still_unwraps() {
+        assert_eq!(unwrap_dek(WRAPPED_DEK, &KEK, b"tenant-aad").unwrap(), DEK);
+        assert!(unwrap_dek(WRAPPED_DEK, &KEK, b"other-aad").is_err());
+    }
+
+    #[test]
+    fn a_field_encrypted_by_the_previous_backend_still_decrypts() {
+        assert_eq!(
+            decrypt_with_dek(CIPHERTEXT, &DEK, b"field-aad").unwrap(),
+            "written before the swap"
+        );
+        assert!(decrypt_with_dek(CIPHERTEXT, &KEK, b"field-aad").is_err());
     }
 }

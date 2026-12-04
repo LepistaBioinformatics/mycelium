@@ -1,10 +1,10 @@
 use super::derive_local_wrapping_key::derive_local_wrapping_key;
 
-use mycelium_base::utils::errors::{execution_err, MappedErrors};
-use ring::{
+use aws_lc_rs::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM},
     rand::{SecureRandom, SystemRandom},
 };
+use mycelium_base::utils::errors::{execution_err, MappedErrors};
 use std::path::{Path, PathBuf};
 
 fn secret_file_path(secrets_dir: &Path, name: &str) -> PathBuf {

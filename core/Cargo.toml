@@ -48,7 +48,7 @@ enum-iterator = "1.4.0"
 hmac.workspace = true
 sha2.workspace = true
 tera = "1"
-ring = "0.17"
+aws-lc-rs.workspace = true
 subtle.workspace = true
 totp-rs = { version = "^5.0", features = ["otpauth", "qr"] }
 

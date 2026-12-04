@@ -2488,6 +2488,7 @@ version = "10.0.0"
 dependencies = [
  "argon2",
  "async-trait",
+ "aws-lc-rs",
  "base32 0.4.0",
  "base64 0.22.1",
  "chrono",
@@ -2506,7 +2507,6 @@ dependencies = [
  "rand 0.8.6",
  "regex",
  "reqwest 0.11.27",
- "ring",
  "serde",
  "serde_json",
  "sha2",
@@ -2667,11 +2667,11 @@ dependencies = [
 name = "mycelium-config"
 version = "10.0.0"
 dependencies = [
+ "aws-lc-rs",
  "keyring",
  "lazy_static",
  "mycelium-base",
  "reqwest 0.11.27",
- "ring",
  "serde",
  "tokio",
  "toml 0.9.12+spec-1.1.0",

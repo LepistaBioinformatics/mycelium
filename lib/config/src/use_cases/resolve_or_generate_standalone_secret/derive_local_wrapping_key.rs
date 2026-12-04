@@ -1,4 +1,4 @@
-use ring::digest::{digest, SHA256};
+use aws_lc_rs::digest::{digest, SHA256};
 use std::path::Path;
 
 /// Derives a 32-byte wrapping key from stable local-machine entropy, used to
