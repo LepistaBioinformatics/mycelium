@@ -3,7 +3,8 @@ mod functions;
 
 use clap::Parser;
 use cmds::{
-    error_codes, federation, federation_peers, migrate_dek, rotate_kek,
+    check_tls_key_exchange, error_codes, federation, federation_peers,
+    migrate_dek, rotate_kek,
 };
 use std::env::set_var;
 
@@ -21,6 +22,9 @@ pub(crate) enum Cli {
 
     /// Instance federation tools
     Federation(federation::Arguments),
+
+    /// TLS diagnostics
+    Tls(check_tls_key_exchange::Arguments),
 }
 
 #[tokio::main]
@@ -47,6 +51,11 @@ pub async fn main() {
         Cli::Kek(sub_args) => match sub_args.cmd {
             rotate_kek::Commands::RotateKek(args) => {
                 rotate_kek::rotate_kek_cmd(args).await
+            }
+        },
+        Cli::Tls(sub_args) => match sub_args.cmd {
+            check_tls_key_exchange::Commands::CheckKeyExchange(args) => {
+                check_tls_key_exchange::check_key_exchange_cmd(args)
             }
         },
         Cli::Federation(sub_args) => match sub_args.cmd {

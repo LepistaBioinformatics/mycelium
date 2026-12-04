@@ -2667,12 +2667,14 @@ dependencies = [
  "mycelium-diesel",
  "mycelium-http-tools",
  "mycelium-notifier",
+ "openssl",
  "rpassword",
  "serde",
  "serde_json",
  "shaku",
  "tokio",
  "tracing",
+ "url",
  "uuid",
 ]
 

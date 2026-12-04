@@ -30,6 +30,11 @@ clap = { version = "4", features = ["derive"] }
 uuid.workspace = true
 rpassword = "7.3.0"
 
+# TLS key-exchange probe (`myc-cli tls check-key-exchange`). Both are
+# already workspace dependencies of the gateway.
+openssl.workspace = true
+url.workspace = true
+
 # ------------------------------------------------------------------------------
 # Mycelium packages
 # ------------------------------------------------------------------------------
