@@ -13,6 +13,7 @@ mod profile_signature_verification;
 mod profile_signature_verifier;
 mod profile_signing_state;
 mod published_profile_keys;
+mod token_signature_algorithm;
 mod trusted_profile_keys;
 mod versioned_ed25519_signer;
 
@@ -26,5 +27,6 @@ pub use profile_signature_verification::*;
 pub use profile_signature_verifier::*;
 pub use profile_signing_state::*;
 pub use published_profile_keys::*;
+pub use token_signature_algorithm::*;
 pub use trusted_profile_keys::*;
 pub use versioned_ed25519_signer::*;
