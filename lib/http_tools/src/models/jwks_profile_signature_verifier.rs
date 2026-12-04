@@ -1,13 +1,15 @@
 use super::{
     invalid_verification_setting, ProfileJwksFetcher, ProfileJwksUrl,
-    ProfileKeyStore, ProfileSignatureTolerance, ProfileSignatureVerifier,
+    ProfileKeyStore, ProfileSignaturePolicy, ProfileSignatureTolerance,
+    ProfileSignatureVerifier, SignedProfileHeaders,
 };
 use crate::{
     functions::{read_signature_key_version, verify_and_decode_profile},
     settings::{
         PROFILE_JWKS_ALLOW_INSECURE_HTTP_ENV,
         PROFILE_JWKS_REFETCH_COOLDOWN_SECONDS, PROFILE_JWKS_URL_ENV,
-        PROFILE_SIGNATURE_AUDIENCE_ENV, PROFILE_SIGNATURE_TOLERANCE_ENV,
+        PROFILE_SIGNATURE_AUDIENCE_ENV, PROFILE_SIGNATURE_POLICY_ENV,
+        PROFILE_SIGNATURE_TOLERANCE_ENV,
     },
 };
 
@@ -27,12 +29,15 @@ use std::{collections::BTreeMap, time::Duration};
 /// required, so a signed pair issued for another service is always refused.
 /// The verification itself is the shared, local contract; only the keys are
 /// remote, refreshed as described in `ProfileKeyStore`.
+/// `MYC_PROFILE_SIGNATURE_POLICY=dual` additionally requires the gateway's
+/// ML-DSA-65 signature on every profile.
 ///
 #[derive(Debug)]
 pub struct JwksProfileSignatureVerifier {
     store: ProfileKeyStore,
     tolerance: ProfileSignatureTolerance,
     audience: ProfileSignatureAudience,
+    policy: ProfileSignaturePolicy,
 }
 
 impl JwksProfileSignatureVerifier {
@@ -45,7 +50,19 @@ impl JwksProfileSignatureVerifier {
             store,
             tolerance,
             audience,
+            policy: ProfileSignaturePolicy::default(),
         }
+    }
+
+    /// The same verifier under another signature policy
+    pub fn with_policy(mut self, policy: ProfileSignaturePolicy) -> Self {
+        self.policy = policy;
+        self
+    }
+
+    /// Whether a request must also carry the post-quantum signature
+    pub fn requires_post_quantum_signature(&self) -> bool {
+        self.policy.requires_post_quantum()
     }
 
     /// Read the settings; `None` when `MYCELIUM_JWKS_URL` is absent
@@ -61,6 +78,9 @@ impl JwksProfileSignatureVerifier {
             variables.get(PROFILE_SIGNATURE_TOLERANCE_ENV),
         )?;
         let audience = parse_audience(variables)?;
+        let policy = ProfileSignaturePolicy::from_variable(
+            variables.get(PROFILE_SIGNATURE_POLICY_ENV),
+        )?;
         let allow_insecure_http = parse_insecure_switch(variables)?;
 
         let Some(raw_url) = variables.get(PROFILE_JWKS_URL_ENV) else {
@@ -73,7 +93,9 @@ impl JwksProfileSignatureVerifier {
             Duration::from_secs(PROFILE_JWKS_REFETCH_COOLDOWN_SECONDS);
         let store = ProfileKeyStore::new(url, fetcher, cooldown);
 
-        Ok(Some(Self::new(store, tolerance, audience)))
+        Ok(Some(
+            Self::new(store, tolerance, audience).with_policy(policy),
+        ))
     }
 
     /// Download the key set before serving; failures abort startup
@@ -86,31 +108,24 @@ impl JwksProfileSignatureVerifier {
     #[tracing::instrument(name = "verify_profile_with_jwks", skip_all)]
     pub async fn verify_and_decode(
         &self,
-        profile_header: &str,
-        signature_header: &str,
+        headers: &SignedProfileHeaders<'_>,
         now: UnixTimestampSeconds,
     ) -> Result<Profile, ProfileSignatureRejection> {
         self.store.refresh_if_stale().await;
-        let (first, generation) = self.verify_with_current_keys(
-            profile_header,
-            signature_header,
-            now,
-        );
+        let (first, generation) = self.verify_with_current_keys(headers, now);
 
-        if !deserves_refetch(&first, signature_header)
+        if !self.deserves_refetch(&first, headers)
             || !self.store.refresh_after_unknown_key(generation).await
         {
             return first;
         }
 
-        self.verify_with_current_keys(profile_header, signature_header, now)
-            .0
+        self.verify_with_current_keys(headers, now).0
     }
 
     fn verify_with_current_keys(
         &self,
-        profile_header: &str,
-        signature_header: &str,
+        headers: &SignedProfileHeaders<'_>,
         now: UnixTimestampSeconds,
     ) -> (Result<Profile, ProfileSignatureRejection>, u64) {
         let (keys, generation) = self.store.current();
@@ -118,25 +133,37 @@ impl JwksProfileSignatureVerifier {
             keys,
             self.tolerance,
             Some(self.audience.clone()),
-        );
-        let outcome = verify_and_decode_profile(
-            profile_header,
-            signature_header,
-            &verifier,
-            now,
-        );
+        )
+        .with_policy(self.policy);
 
-        (outcome, generation)
+        (
+            verify_and_decode_profile(headers, &verifier, now),
+            generation,
+        )
     }
-}
 
-/// Only an unknown but canonical `kid` justifies network work
-fn deserves_refetch(
-    outcome: &Result<Profile, ProfileSignatureRejection>,
-    signature_header: &str,
-) -> bool {
-    matches!(outcome, Err(ProfileSignatureRejection::UnknownKey))
-        && read_signature_key_version(signature_header).is_some()
+    /// Only an unknown but canonical `kid` justifies network work
+    ///
+    /// The post-quantum header counts only under the policy that reads it.
+    ///
+    fn deserves_refetch(
+        &self,
+        outcome: &Result<Profile, ProfileSignatureRejection>,
+        headers: &SignedProfileHeaders<'_>,
+    ) -> bool {
+        if !matches!(outcome, Err(ProfileSignatureRejection::UnknownKey)) {
+            return false;
+        }
+
+        let post_quantum = headers
+            .post_quantum_signature
+            .filter(|_| self.policy.requires_post_quantum());
+
+        [Some(headers.signature), post_quantum]
+            .into_iter()
+            .flatten()
+            .any(|signature| read_signature_key_version(signature).is_some())
+    }
 }
 
 fn missing_audience() -> MappedErrors {

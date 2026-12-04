@@ -59,6 +59,7 @@ mod tests {
 
         PublishedProfileKeys::new(
             &[Ed25519PublicJwk::new(version, [7; 32])],
+            &[],
             JwksMaxAgeSeconds::try_from(600).unwrap(),
         )
     }

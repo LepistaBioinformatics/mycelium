@@ -13,7 +13,7 @@ use myc_http_tools::{
     functions::verify_and_decode_profile,
     models::{
         Ed25519PublicJwk, ProfileSignatureTolerance, ProfileSignatureVerifier,
-        TrustedProfileKeys,
+        SignedProfileHeaders, TrustedProfileKeys,
     },
 };
 use serde::Deserialize;
@@ -77,8 +77,10 @@ fn verifier(corpus: &Corpus, vector: &Vector) -> ProfileSignatureVerifier {
 
 fn outcome(corpus: &Corpus, vector: &Vector) -> String {
     let result = verify_and_decode_profile(
-        &vector.profile_header,
-        &vector.signature,
+        &SignedProfileHeaders::classical(
+            &vector.profile_header,
+            &vector.signature,
+        ),
         &verifier(corpus, vector),
         UnixTimestampSeconds::try_from(vector.now_seconds).unwrap(),
     );
@@ -117,8 +119,10 @@ fn valid_profile_decodes_to_the_signed_account() {
     let vector = &corpus.vectors[0];
 
     let profile = verify_and_decode_profile(
-        &vector.profile_header,
-        &vector.signature,
+        &SignedProfileHeaders::classical(
+            &vector.profile_header,
+            &vector.signature,
+        ),
         &verifier(&corpus, vector),
         UnixTimestampSeconds::try_from(vector.now_seconds).unwrap(),
     )

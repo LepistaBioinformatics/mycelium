@@ -1,9 +1,10 @@
-use super::{Ed25519PublicJwk, ED25519_PUBLIC_KEY_BYTES};
-
-use aws_lc_rs::{
-    hkdf::{Salt, HKDF_SHA256},
-    signature::{Ed25519KeyPair, KeyPair},
+use super::{
+    ClaimsSigner, Ed25519PublicJwk, KeyDerivationPurpose,
+    ED25519_PUBLIC_KEY_BYTES,
 };
+use crate::functions::derive_signing_seed;
+
+use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
 use myc_core::domain::dtos::{
@@ -70,7 +71,7 @@ impl VersionedEd25519Signer {
         secret: &[u8],
         purpose: KeyDerivationPurpose,
     ) -> Result<Self, MappedErrors> {
-        let seed = derive_seed(secret, purpose)
+        let seed = derive_signing_seed(secret, purpose.ed25519_label())
             .ok_or_else(|| invalid_key(version, "derivation"))?;
         let pair = Ed25519KeyPair::from_seed_unchecked(&seed)
             .map_err(|_| invalid_key(version, "public_key_derivation"))?;
@@ -135,58 +136,21 @@ impl VersionedEd25519Signer {
     }
 }
 
-/// What a derived Ed25519 key is for
-///
-/// Each purpose has its own HKDF domain separation label. The label is part
-/// of the key: changing it changes every derived key. It keeps each derived
-/// key cryptographically independent from the others and from the HMAC use
-/// of the same secret.
-///
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KeyDerivationPurpose {
-    /// Signs the downstream profile (`x-mycelium-profile-signature`)
-    ProfileSigning,
-
-    /// Signs instance federation assertions and peer requests
-    Federation,
-}
-
-impl KeyDerivationPurpose {
-    fn label(self) -> &'static [u8] {
-        match self {
-            Self::ProfileSigning => PROFILE_SIGNING_DERIVATION_LABEL,
-            Self::Federation => FEDERATION_DERIVATION_LABEL,
-        }
+impl ClaimsSigner for VersionedEd25519Signer {
+    fn sign_typed_claims<T: Serialize>(
+        &self,
+        typ: Option<&str>,
+        claims: &T,
+    ) -> Result<String, MappedErrors> {
+        VersionedEd25519Signer::sign_typed_claims(self, typ, claims)
     }
 }
-
-const PROFILE_SIGNING_DERIVATION_LABEL: &[u8] =
-    b"mycelium/profile-signing/ed25519/v1";
-
-const FEDERATION_DERIVATION_LABEL: &[u8] = b"mycelium/federation/ed25519/v1";
 
 /// PKCS#8 v1 prefix of an Ed25519 private key (RFC 8410); the seed follows
 const PKCS8_ED25519_PREFIX: [u8; 16] = [
     0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70,
     0x04, 0x22, 0x04, 0x20,
 ];
-
-/// HKDF-SHA256 of the secret, expanded to one Ed25519 seed per purpose
-fn derive_seed(
-    secret: &[u8],
-    purpose: KeyDerivationPurpose,
-) -> Option<[u8; ED25519_PUBLIC_KEY_BYTES]> {
-    let mut seed = [0u8; ED25519_PUBLIC_KEY_BYTES];
-
-    Salt::new(HKDF_SHA256, &[])
-        .extract(secret)
-        .expand(&[purpose.label()], HKDF_SHA256)
-        .ok()?
-        .fill(&mut seed)
-        .ok()?;
-
-    Some(seed)
-}
 
 /// The raw Ed25519 public key of a PKCS#8 PEM private key
 ///

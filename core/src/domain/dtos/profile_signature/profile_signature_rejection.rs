@@ -11,6 +11,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 pub enum ProfileSignatureRejection {
     MissingProfile,
     MissingSignature,
+    MissingPostQuantumSignature,
     DuplicateHeader,
     MalformedSignature,
     UnsupportedAlgorithm,
@@ -28,6 +29,9 @@ impl ProfileSignatureRejection {
         match self {
             Self::MissingProfile => "missing_profile",
             Self::MissingSignature => "missing_signature",
+            Self::MissingPostQuantumSignature => {
+                "missing_post_quantum_signature"
+            }
             Self::DuplicateHeader => "duplicate_header",
             Self::MalformedSignature => "malformed_signature",
             Self::UnsupportedAlgorithm => "unsupported_algorithm",

@@ -2,8 +2,10 @@
 //!
 //! Not a benchmark of the HTTP pipeline and not a performance guarantee:
 //! compares the existing encoding step alone with encoding + signing, on the
-//! small synthetic profile and on `test/mock/large-profile.json`. Ignored by
-//! default; run in release mode:
+//! small synthetic profile and on `test/mock/large-profile.json`, for the
+//! Ed25519 signature alone (`postQuantumSignatures = "off"`) and for the
+//! Ed25519 + ML-DSA-65 pair (`"dual"`). Ignored by default; run in release
+//! mode:
 //!
 //! ```bash
 //! cargo test --release -p mycelium-http-tools --test profile_signature_cost \
@@ -18,7 +20,7 @@ use myc_core::domain::dtos::{
 };
 use myc_http_tools::{
     functions::{compress_and_encode_profile_to_base64, sign_profile_payload},
-    models::VersionedEd25519Signer,
+    models::{VersionedEd25519Signer, VersionedMlDsaSigner},
 };
 use std::time::{Duration, Instant};
 use uuid::Uuid;
@@ -101,6 +103,19 @@ fn measure(label: &str, profile: Profile) {
             .collect(),
     );
 
+    let post_quantum_signer = VersionedMlDsaSigner::from_seed(
+        SigningKeyVersion::try_from(1).unwrap(),
+        &[7u8; 32],
+    )
+    .unwrap();
+    let post_quantum_token = sign_profile_payload(
+        &header,
+        audience.clone(),
+        &post_quantum_signer,
+        issued_at,
+    )
+    .unwrap();
+
     let encode_and_sign = median(
         (0..ROUNDS)
             .map(|_| {
@@ -120,6 +135,32 @@ fn measure(label: &str, profile: Profile) {
             .collect(),
     );
 
+    let encode_and_sign_twice = median(
+        (0..ROUNDS)
+            .map(|_| {
+                per_operation(|| {
+                    let header =
+                        compress_and_encode_profile_to_base64(profile.clone())
+                            .unwrap();
+                    sign_profile_payload(
+                        &header,
+                        audience.clone(),
+                        &signer,
+                        issued_at,
+                    )
+                    .unwrap();
+                    sign_profile_payload(
+                        &header,
+                        audience.clone(),
+                        &post_quantum_signer,
+                        issued_at,
+                    )
+                    .unwrap();
+                })
+            })
+            .collect(),
+    );
+
     println!(
         "{label}: profile header {} bytes, signature header {} bytes, \
          encode {:?}/op, encode+sign {:?}/op, signing overhead {:?}/op \
@@ -129,6 +170,13 @@ fn measure(label: &str, profile: Profile) {
         encode_only,
         encode_and_sign,
         encode_and_sign.saturating_sub(encode_only),
+    );
+    println!(
+        "{label}, dual: post-quantum signature header {} bytes, \
+         encode+sign twice {:?}/op, added by ML-DSA-65 {:?}/op",
+        post_quantum_token.len(),
+        encode_and_sign_twice,
+        encode_and_sign_twice.saturating_sub(encode_and_sign),
     );
 }
 

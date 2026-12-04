@@ -33,6 +33,16 @@ pub const DEFAULT_PROFILE_KEY: &str = "x-mycelium-profile";
 ///
 pub const DEFAULT_PROFILE_SIGNATURE_KEY: &str = "x-mycelium-profile-signature";
 
+/// Default post-quantum profile signature key
+///
+/// Carries a second compact JWS (`alg: ML-DSA-65`) over the same claims as
+/// `DEFAULT_PROFILE_SIGNATURE_KEY`. Sent only when the gateway runs with
+/// `postQuantumSignatures = "dual"`, always together with the Ed25519 one.
+/// A separate header because each value stays a standard compact JWS.
+///
+pub const DEFAULT_PROFILE_SIGNATURE_PQ_KEY: &str =
+    "x-mycelium-profile-signature-pq";
+
 /// Signed federation peer request
 ///
 /// Carries the compact JWS (EdDSA, `typ: mycelium-peer-request+jwt`) a peer
@@ -140,6 +150,15 @@ pub const PROFILE_JWKS_MAX_STALE_SECONDS: u64 = 86_400;
 
 /// Largest accepted `x-mycelium-profile-signature` value, in bytes
 pub const MAX_PROFILE_SIGNATURE_BYTES: usize = 4096;
+
+/// Largest accepted `x-mycelium-profile-signature-pq` value, in bytes
+///
+/// An ML-DSA-65 signature alone is 4412 Base64URL characters.
+///
+pub const MAX_PROFILE_SIGNATURE_PQ_BYTES: usize = 8192;
+
+/// Which signatures a downstream requires: `classical` (default) or `dual`
+pub const PROFILE_SIGNATURE_POLICY_ENV: &str = "MYC_PROFILE_SIGNATURE_POLICY";
 
 /// Default email key
 ///

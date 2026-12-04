@@ -10,7 +10,10 @@ use myc_http_tools::{
     functions::{compress_and_encode_profile_to_base64, sign_profile_payload},
     models::ProfileSigningState,
     responses::GatewayError,
-    settings::{DEFAULT_PROFILE_KEY, DEFAULT_PROFILE_SIGNATURE_KEY},
+    settings::{
+        DEFAULT_PROFILE_KEY, DEFAULT_PROFILE_SIGNATURE_KEY,
+        DEFAULT_PROFILE_SIGNATURE_PQ_KEY,
+    },
     Profile,
 };
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -19,6 +22,9 @@ const PROFILE_KEY: HeaderName = HeaderName::from_static(DEFAULT_PROFILE_KEY);
 
 const PROFILE_SIGNATURE_KEY: HeaderName =
     HeaderName::from_static(DEFAULT_PROFILE_SIGNATURE_KEY);
+
+const PROFILE_SIGNATURE_PQ_KEY: HeaderName =
+    HeaderName::from_static(DEFAULT_PROFILE_SIGNATURE_PQ_KEY);
 
 /// Source of "now" for signatures, replaceable in tests
 pub(crate) type SignatureClock = fn() -> Result<u64, GatewayError>;
@@ -46,11 +52,13 @@ pub(crate) fn profile_signing_state_from(
     Ok(state.get_ref().clone())
 }
 
-/// Encode the profile once and inject it, plus its signature when enabled
+/// Encode the profile once and inject it, plus its signatures when enabled
 ///
-/// Enabled: either both headers are inserted or the request is not sent
-/// (error). Disabled: only the profile header, exactly as before, and any
-/// residual signature header is removed.
+/// Enabled: the profile and every signature the gateway issues are inserted,
+/// or the request is not sent (error). In `dual` mode that is the Ed25519
+/// and the ML-DSA signature, over identical claims. Disabled: only the
+/// profile header, exactly as before. Residual signature headers are always
+/// removed first.
 ///
 pub(crate) fn inject_signed_profile(
     request: ClientRequest,
@@ -76,27 +84,29 @@ pub(crate) fn inject_signed_profile_with_clock(
 ) -> Result<ClientRequest, GatewayError> {
     let encoded = compress_and_encode_profile_to_base64(profile)?;
     let profile_value = header_value(&encoded)?;
-    let signature = issue_signature(&encoded, service_name, signing, clock)?;
+    let signatures = issue_signatures(&encoded, service_name, signing, clock)?;
 
     let headers = request.headers_mut();
     headers.remove(&PROFILE_SIGNATURE_KEY);
+    headers.remove(&PROFILE_SIGNATURE_PQ_KEY);
     headers.insert(PROFILE_KEY, profile_value);
 
-    if let Some(signature_value) = signature {
-        headers.insert(PROFILE_SIGNATURE_KEY, signature_value);
+    for (name, value) in signatures {
+        headers.insert(name, value);
     }
 
     Ok(request)
 }
 
-fn issue_signature(
+/// Every signature header of one forwarded profile; none when disabled
+fn issue_signatures(
     encoded_profile: &str,
     service_name: &str,
     signing: &ProfileSigningState,
     clock: SignatureClock,
-) -> Result<Option<HeaderValue>, GatewayError> {
-    let ProfileSigningState::Enabled(signer) = signing else {
-        return Ok(None);
+) -> Result<Vec<(HeaderName, HeaderValue)>, GatewayError> {
+    let ProfileSigningState::Enabled(signers) = signing else {
+        return Ok(vec![]);
     };
 
     let issued_at = UnixTimestampSeconds::try_from(clock()?)
@@ -104,17 +114,32 @@ fn issue_signature(
     let audience = ProfileSignatureAudience::try_from(service_name.to_owned())
         .map_err(|_| signing_failure("invalid_audience"))?;
 
-    let token =
-        sign_profile_payload(encoded_profile, audience, signer, issued_at)
-            .map_err(|_| signing_failure("encoding_failed"))?;
+    let classical = sign_profile_payload(
+        encoded_profile,
+        audience.clone(),
+        signers.classical(),
+        issued_at,
+    )
+    .map_err(|_| signing_failure("encoding_failed"))?;
+    let mut signatures =
+        vec![(PROFILE_SIGNATURE_KEY, header_value(&classical)?)];
+
+    if let Some(signer) = signers.post_quantum() {
+        let post_quantum =
+            sign_profile_payload(encoded_profile, audience, signer, issued_at)
+                .map_err(|_| signing_failure("post_quantum_encoding_failed"))?;
+        signatures
+            .push((PROFILE_SIGNATURE_PQ_KEY, header_value(&post_quantum)?));
+    }
 
     tracing::debug!(
         event = "profile_signature.sign",
         outcome = "ok",
-        kid = %signer.version()
+        kid = %signers.classical().version(),
+        signatures = signatures.len()
     );
 
-    header_value(&token).map(Some)
+    Ok(signatures)
 }
 
 fn system_clock() -> Result<u64, GatewayError> {
@@ -156,7 +181,13 @@ mod tests {
     use myc_core::domain::dtos::profile_signature::{
         ProfileHeaderHash, ProfileSignatureClaims, SigningKeyVersion,
     };
-    use myc_http_tools::models::VersionedEd25519Signer;
+    use myc_http_tools::{
+        functions::{decode_segment, split_jws, verify_ml_dsa_signature},
+        models::{
+            KeyDerivationPurpose, MlDsaPublicJwk, ProfileSigners,
+            VersionedEd25519Signer, VersionedMlDsaSigner,
+        },
+    };
     use std::sync::Arc;
     use uuid::Uuid;
 
@@ -240,7 +271,94 @@ MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=
         let signer =
             VersionedEd25519Signer::from_pem(version, PRIVATE_PEM).unwrap();
 
-        ProfileSigningState::Enabled(Arc::new(signer))
+        ProfileSigningState::Enabled(Arc::new(ProfileSigners::classical_only(
+            signer,
+        )))
+    }
+
+    fn post_quantum_signer() -> VersionedMlDsaSigner {
+        VersionedMlDsaSigner::derive_from_secret(
+            SigningKeyVersion::try_from(4).unwrap(),
+            b"0123456789abcdef0123456789abcdef",
+            KeyDerivationPurpose::ProfileSigning,
+        )
+        .unwrap()
+    }
+
+    fn dual() -> ProfileSigningState {
+        let version = SigningKeyVersion::try_from(4).unwrap();
+        let signer =
+            VersionedEd25519Signer::from_pem(version, PRIVATE_PEM).unwrap();
+
+        ProfileSigningState::Enabled(Arc::new(ProfileSigners::dual(
+            signer,
+            post_quantum_signer(),
+        )))
+    }
+
+    #[actix_web::test]
+    async fn classical_only_never_sends_the_post_quantum_header() {
+        let request = downstream_request()
+            .insert_header((DEFAULT_PROFILE_SIGNATURE_PQ_KEY, "residual"));
+
+        let request = inject_signed_profile_with_clock(
+            request,
+            profile(),
+            "svc",
+            &enabled(),
+            fixed_clock,
+        )
+        .unwrap();
+
+        assert!(header(&request, DEFAULT_PROFILE_SIGNATURE_KEY).is_some());
+        assert!(header(&request, DEFAULT_PROFILE_SIGNATURE_PQ_KEY).is_none());
+    }
+
+    #[actix_web::test]
+    async fn dual_sends_two_signatures_over_identical_claims() {
+        let request = inject_signed_profile_with_clock(
+            downstream_request(),
+            profile(),
+            "billing-api",
+            &dual(),
+            fixed_clock,
+        )
+        .unwrap();
+
+        let classical =
+            split_jws(header(&request, DEFAULT_PROFILE_SIGNATURE_KEY).unwrap())
+                .unwrap();
+        let token = header(&request, DEFAULT_PROFILE_SIGNATURE_PQ_KEY).unwrap();
+        let post_quantum = split_jws(token).unwrap();
+        let protected = decode_segment(post_quantum.header).unwrap();
+
+        assert_eq!(classical.payload, post_quantum.payload);
+        assert_eq!(protected["alg"], "ML-DSA-65");
+        assert_eq!(protected["kid"], "4");
+        assert!(verify_ml_dsa_signature(
+            MlDsaPublicJwk::PARAMETER_SET,
+            post_quantum_signer().public_jwk().public_key(),
+            post_quantum.signing_input().as_bytes(),
+            &URL_SAFE_NO_PAD.decode(post_quantum.signature).unwrap(),
+        ));
+        assert!(token.len() < 8192, "{}", token.len());
+    }
+
+    #[actix_web::test]
+    async fn disabled_removes_a_residual_post_quantum_header() {
+        let request = downstream_request()
+            .insert_header((DEFAULT_PROFILE_SIGNATURE_PQ_KEY, "residual"));
+
+        let request = inject_signed_profile_with_clock(
+            request,
+            profile(),
+            "svc",
+            &ProfileSigningState::Disabled,
+            fixed_clock,
+        )
+        .unwrap();
+
+        assert!(header(&request, DEFAULT_PROFILE_SIGNATURE_PQ_KEY).is_none());
     }
 
     fn downstream_request() -> ClientRequest {

@@ -1,4 +1,4 @@
-use super::VersionedEd25519Signer;
+use super::ProfileSigners;
 
 use std::sync::Arc;
 
@@ -11,7 +11,7 @@ use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub enum ProfileSigningState {
     Disabled,
-    Enabled(Arc<VersionedEd25519Signer>),
+    Enabled(Arc<ProfileSigners>),
 }
 
 impl ProfileSigningState {

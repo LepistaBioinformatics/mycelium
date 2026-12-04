@@ -22,7 +22,7 @@ use myc_http_tools::{
     models::{
         FetchedProfileJwks, JwksProfileSignatureVerifier, ProfileJwksFetcher,
         ProfileJwksUrl, ProfileKeyStore, ProfileSignatureTolerance,
-        ProfileSignatureVerification, TrustedProfileKeys,
+        ProfileSignatureVerification, SignedProfileHeaders, TrustedProfileKeys,
         VersionedEd25519Signer,
     },
 };
@@ -175,7 +175,12 @@ async fn verify(
 ) -> Result<Profile, ProfileSignatureRejection> {
     let (header, signature) = signed_by(version);
 
-    verifier.verify_and_decode(&header, &signature, now()).await
+    verifier
+        .verify_and_decode(
+            &SignedProfileHeaders::classical(&header, &signature),
+            now(),
+        )
+        .await
 }
 
 // ? ---------------------------------------------------------------------------
