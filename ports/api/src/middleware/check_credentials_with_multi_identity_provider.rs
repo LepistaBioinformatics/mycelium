@@ -1,5 +1,10 @@
 use crate::{
-    dtos::{Audience, GenericAccessTokenClaims, JWKS},
+    dtos::Audience,
+    identity_provider_keys::{
+        fetch_provider_key_set, refetch_provider_key_set,
+        verify_provider_token, ProviderKeySet, ProviderTokenRejection,
+        SeenProviderAlgorithms, VerifiedProviderToken,
+    },
     middleware::{
         get_email_or_provider_from_request, sign_in_blocked_by_staff_bootstrap,
         STAFF_BOOTSTRAP_PENDING_MESSAGE,
@@ -12,20 +17,27 @@ use crate::models::{
 };
 use actix_web::{web, HttpRequest};
 use base64::{engine::general_purpose, Engine};
-use jsonwebtoken::{decode, decode_header, DecodingKey, Validation};
+use chrono::Utc;
 use myc_core::domain::{
     dtos::email::Email,
     entities::{KVArtifactRead, KVArtifactWrite},
 };
 use myc_http_tools::{
-    models::external_providers_config::ExternalProviderConfig,
+    models::{
+        external_providers_config::ExternalProviderConfig,
+        TokenSignatureAlgorithm,
+    },
     responses::GatewayError,
 };
 use mycelium_base::entities::FetchResponseKind;
-use openssl::{stack::Stack, x509::X509};
 use serde::Deserialize;
 use shaku::HasComponent;
+use std::sync::LazyLock;
 use tracing::Instrument;
+
+/// The algorithms each provider's tokens have used, to announce a change
+static SEEN_PROVIDER_ALGORITHMS: LazyLock<SeenProviderAlgorithms> =
+    LazyLock::new(SeenProviderAlgorithms::default);
 
 #[derive(Deserialize)]
 struct UserInfo {
@@ -141,7 +153,11 @@ pub(crate) async fn check_credentials_with_multi_identity_provider(
     ))
 }
 
-#[tracing::instrument(name = "get_email_from_external_provider", skip_all)]
+#[tracing::instrument(
+    name = "get_email_from_external_provider",
+    skip_all,
+    fields(myc.router.token_alg = tracing::field::Empty)
+)]
 async fn get_email_from_external_provider(
     provider: &ExternalProviderConfig,
     token: &str,
@@ -168,126 +184,6 @@ async fn get_email_from_external_provider(
             ))
         })?;
 
-    //
-    // Extract kid from token
-    //
-    let decoded_headers = decode_header(&token).map_err(|err| {
-        tracing::error!("Error decoding header: {err}");
-
-        GatewayError::Unauthorized(format!(
-            "JWT token has not valid format. Unable to decode header: {token}"
-        ))
-    })?;
-
-    //
-    // Extract kid from token
-    //
-    let kid =
-        decoded_headers
-            .kid
-            .ok_or(GatewayError::Unauthorized(format!(
-                "JWT kid not found: {token}"
-            )))?;
-
-    //
-    // Find JWK in JWKS
-    //
-    let jwks = fetch_jwks(&jwks_uri, req).await?;
-    let jwk = jwks.find(&kid).ok_or(GatewayError::Unauthorized(format!(
-        "JWT kid not found in JWKS: {kid}"
-    )))?;
-
-    // ? -----------------------------------------------------------------------
-    // ? Start token verification
-    //
-    // The token verification is performed using the public key collected from
-    // the provider. If the public key is not found, return an error.
-    //
-    // ? -----------------------------------------------------------------------
-
-    let decoded_key = if let Some(x5c) = &jwk.x5c {
-        //
-        // Case token is signed with X5C perform the verification of the token
-        // using the root certificate
-        //
-        let mut certs = Stack::new().map_err(|err| {
-            tracing::error!("Error on create stack: {err}");
-
-            GatewayError::Unauthorized("Error on parse token".to_string())
-        })?;
-
-        for cert in x5c {
-            let cert_der =
-                general_purpose::STANDARD.decode(cert).map_err(|err| {
-                    tracing::error!("Error on decode X5C: {err}");
-
-                    GatewayError::Unauthorized(
-                        "Error on parse token".to_string(),
-                    )
-                })?;
-
-            let x509 = X509::from_der(&cert_der).map_err(|err| {
-                tracing::error!("Error on create X509 from der: {err}");
-
-                GatewayError::Unauthorized("Error on parse token".to_string())
-            })?;
-
-            certs.push(x509).map_err(|err| {
-                tracing::error!("Error on push X509 to stack: {err}");
-
-                GatewayError::Unauthorized("Error on parse token".to_string())
-            })?;
-        }
-
-        let root_cert = certs.get(0).ok_or(GatewayError::Unauthorized(
-            "No certificates found".to_string(),
-        ))?;
-
-        let public_key = root_cert.public_key().map_err(|err| {
-            tracing::error!("Error getting public key: {err}");
-
-            GatewayError::Unauthorized("Error on parse token".to_string())
-        })?;
-
-        let leaf_cert =
-            certs
-                .get(certs.len() - 1)
-                .ok_or(GatewayError::Unauthorized(
-                    "No leaf certificate found".to_string(),
-                ))?;
-
-        leaf_cert.verify(public_key.as_ref()).map_err(|err| {
-            tracing::error!("Error on verify X509: {err}");
-
-            GatewayError::Unauthorized("Error on parse token".to_string())
-        })?;
-
-        let public_key_pem = public_key.public_key_to_pem().map_err(|err| {
-            tracing::error!("Error on generate public key pem from X5C: {err}");
-
-            GatewayError::Unauthorized("Error on parse token".to_string())
-        })?;
-
-        DecodingKey::from_rsa_pem(&public_key_pem).map_err(|err| {
-            tracing::error!("Error on create RSA decoding key: {err}");
-
-            GatewayError::Unauthorized("Error on parse token".to_string())
-        })?
-    } else {
-        //
-        // Case token is signed with RS256 perform the verification of the token
-        // using the RSA components
-        //
-        DecodingKey::from_rsa_components(&jwk.n, &jwk.e).map_err(|err| {
-            tracing::error!("Error creating RSA decoding key: {err}");
-
-            GatewayError::Unauthorized("Error on parse token".to_string())
-        })?
-    };
-
-    //
-    // Extract expected audience from issuer v2
-    //
     let expected_audience =
         provider.audience.async_get_or_error().await.map_err(|e| {
             tracing::error!("Error getting audience: {e}");
@@ -295,45 +191,26 @@ async fn get_email_from_external_provider(
             GatewayError::Unauthorized("JWT audience not found".to_string())
         })?;
 
+    // ? -----------------------------------------------------------------------
+    // ? Verify the token against the provider's own key set
     //
-    // Decode token
+    // The token only names a key (`kid`) and claims an algorithm. The key
+    // found in the provider's key set decides which algorithm may verify,
+    // so a provider that rotates to another algorithm keeps working while
+    // the token can never pick its own verification.
     //
-    let mut validation = Validation::new(decoded_headers.alg);
-    validation.set_audience(&[expected_audience.to_owned()]);
+    // ? -----------------------------------------------------------------------
 
-    let token_data =
-        decode::<GenericAccessTokenClaims>(&token, &decoded_key, &validation)
-            .map_err(|err| {
-            tracing::error!("Error decoding token: {err}");
+    let token_data = verify_with_provider_keys(
+        provider,
+        &jwks_uri,
+        &expected_audience,
+        token,
+        req,
+    )
+    .await?;
 
-            GatewayError::Unauthorized("Error on parse token".to_string())
-        })?;
-
-    //
-    // Validate audience
-    //
-    match token_data.claims.audience.to_owned() {
-        Audience::Single(aud) => {
-            if aud != expected_audience {
-                tracing::trace!("Expected audience: {:?}", expected_audience);
-                tracing::trace!("Token audience: {:?}", aud);
-
-                return Err(GatewayError::Unauthorized(format!(
-                    "Invalid audience: {expected_audience}"
-                )));
-            }
-        }
-        Audience::Multiple(auds) => {
-            if !auds.contains(&expected_audience) {
-                tracing::trace!("Expected audience: {:?}", expected_audience);
-                tracing::trace!("Token audience: {:?}", auds);
-
-                return Err(GatewayError::Unauthorized(format!(
-                    "Invalid audience: {expected_audience}"
-                )));
-            }
-        }
-    }
+    announce_token_algorithm(provider, token_data.algorithm).await;
 
     // ? -----------------------------------------------------------------------
     // ? Try to extract email from token
@@ -451,156 +328,71 @@ async fn get_email_from_external_provider(
     Err(GatewayError::Unauthorized("Email not found".to_string()))
 }
 
-/// Fetch JWKS from the given URI
-///
-/// This function is used to fetch the JWKS from the given URI.
-#[tracing::instrument(name = "fetch_jwks", skip_all)]
-async fn fetch_jwks(
-    uri: &str,
+/// Verify the token with the provider's key set, fetching the set once
+/// more when the token names a key the cached set does not have
+async fn verify_with_provider_keys(
+    provider: &ExternalProviderConfig,
+    jwks_uri: &str,
+    expected_audience: &str,
+    token: &str,
     req: &HttpRequest,
-) -> Result<JWKS, GatewayError> {
-    tracing::debug!(
-        stage = "identity.jwks",
-        jwks_uri = %uri,
-        "Resolving JWKS"
-    );
+) -> Result<VerifiedProviderToken, GatewayError> {
+    let allowed = provider.allowed_algorithms.as_deref();
+    let now = Utc::now().timestamp().max(0) as u64;
+    let verify = |key_set: &ProviderKeySet| {
+        verify_provider_token(token, key_set, allowed, expected_audience, now)
+    };
 
-    // ? -----------------------------------------------------------------------
-    // ? Try to fetch JWKS cache
-    // ? -----------------------------------------------------------------------
-
-    let search_key = format!("jwks_{uri}");
-
-    let app_module = req.app_data::<web::Data<KVAppModule>>().ok_or(
-        GatewayError::InternalServerError(
-            "Unable to extract profile fetching module from request"
-                .to_string(),
-        ),
-    )?;
-
-    let kv_artifact_read: &dyn KVArtifactRead = app_module.resolve_ref();
-
-    let jwks = kv_artifact_read
-        .get_encoded_artifact(search_key.to_owned())
-        .await
-        .map_err(|e| {
-            tracing::error!("Unexpected error on fetch JWKS from cache: {e}");
-
-            GatewayError::InternalServerError(
-                "Unexpected error on fetch JWKS from cache".to_string(),
-            )
-        })?;
-
-    if let FetchResponseKind::Found(jwks) = jwks {
-        let jwks_slice = match general_purpose::STANDARD.decode(jwks) {
-            Ok(res) => res,
-            Err(err) => {
-                tracing::warn!(
-                    "Unexpected error on fetch JWKS from cache: {err}"
-                );
-
-                return Err(GatewayError::InternalServerError(
-                    "Unexpected error on parse JWKS".to_string(),
-                ));
-            }
-        };
-
-        match serde_json::from_slice::<JWKS>(&jwks_slice) {
-            Ok(jwks) => {
-                tracing::debug!(
-                    stage = "identity.jwks",
-                    outcome = "from_cache",
-                    jwks_uri = %uri,
-                    "JWKS obtained from cache"
-                );
-                return Ok(jwks);
-            }
-            Err(err) => {
-                tracing::error!("Unexpected error on parse JWKS: {err}");
-
-                return Err(GatewayError::InternalServerError(
-                    "Unexpected error on parse JWKS".to_string(),
-                ));
-            }
-        }
+    let key_set = fetch_provider_key_set(jwks_uri, req).await?;
+    let outcome = verify(&key_set);
+    if outcome.as_ref().err() != Some(&ProviderTokenRejection::UnknownKid) {
+        return outcome.map_err(refuse_provider_token);
     }
 
-    // ? -----------------------------------------------------------------------
-    // ? Try to fetch JWKS from the given URI
-    // ? -----------------------------------------------------------------------
-
-    let res = reqwest::get(uri).await.map_err(|e| {
-        tracing::error!("Error fetching JWKS: {}", e);
-
-        GatewayError::InternalServerError(
-            "Unexpected error on fetch JWKS".to_string(),
-        )
-    })?;
-
-    let jwks = res.json::<JWKS>().await.map_err(|e| {
-        tracing::error!("Error parsing JWKS: {}", e);
-
-        GatewayError::InternalServerError(
-            "Unexpected error on parse JWKS".to_string(),
-        )
-    })?;
-
-    set_jwks_in_cache(search_key, jwks.to_owned(), req).await;
-
-    tracing::debug!(
-        stage = "identity.jwks",
-        outcome = "resolved",
-        jwks_uri = %uri,
-        "JWKS resolved via URI"
-    );
-
-    return Ok(jwks);
+    match refetch_provider_key_set(jwks_uri, req).await {
+        Ok(Some(fresh_key_set)) => verify(&fresh_key_set),
+        _ => outcome,
+    }
+    .map_err(refuse_provider_token)
 }
 
-#[tracing::instrument(name = "set_jwks_in_cache", skip_all)]
-async fn set_jwks_in_cache(search_key: String, jwks: JWKS, req: &HttpRequest) {
-    let app_module = match req.app_data::<web::Data<KVAppModule>>() {
-        Some(app_module) => app_module,
-        None => {
-            tracing::error!(
-                "Unable to extract profile fetching module from request"
-            );
+/// The 401 of a refused token: the reason, never any part of the token
+fn refuse_provider_token(rejection: ProviderTokenRejection) -> GatewayError {
+    tracing::warn!(
+        stage = "identity.external",
+        outcome = "refused",
+        rejection = ?rejection,
+        "External provider token refused"
+    );
 
-            return;
-        }
+    GatewayError::Unauthorized(format!("Token refused: {}", rejection.reason()))
+}
+
+/// Record the algorithm on the span and announce the first token of an
+/// algorithm this provider had not used before in this process
+async fn announce_token_algorithm(
+    provider: &ExternalProviderConfig,
+    algorithm: TokenSignatureAlgorithm,
+) {
+    tracing::Span::current()
+        .record("myc.router.token_alg", algorithm.jose_name());
+
+    let Ok(issuer) = provider.issuer.async_get_or_error().await else {
+        return;
+    };
+    let Some(seen_before) =
+        SEEN_PROVIDER_ALGORITHMS.first_use(&issuer, algorithm)
+    else {
+        return;
     };
 
-    let ttl = if let Some(api_config) = req.app_data::<web::Data<ApiConfig>>() {
-        api_config.cache.jwks_ttl.unwrap_or(60)
-    } else {
-        60
-    };
-
-    let kv_artifact_write: &dyn KVArtifactWrite = app_module.resolve_ref();
-
-    let serialized_jwks = match serde_json::to_string(&jwks) {
-        Ok(serialized_jwks) => serialized_jwks,
-        Err(err) => {
-            tracing::error!("Unexpected error on serialize JWKS: {err}");
-
-            return;
-        }
-    };
-
-    let encoded_jwks =
-        general_purpose::STANDARD.encode(serialized_jwks.as_bytes());
-
-    match kv_artifact_write
-        .set_encoded_artifact(search_key, encoded_jwks, ttl)
-        .await
-    {
-        Ok(_) => (),
-        Err(err) => {
-            tracing::error!("Unexpected error on cache JWKS: {err}");
-
-            return;
-        }
-    }
+    tracing::info!(
+        event = "identity.provider_algorithm_changed",
+        provider = %issuer,
+        algorithm = %algorithm,
+        seen_before = ?seen_before,
+        "First token of this signature algorithm accepted for the provider"
+    );
 }
 
 #[tracing::instrument(name = "fetch_email_from_cache", skip_all)]

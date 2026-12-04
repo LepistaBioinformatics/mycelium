@@ -71,7 +71,6 @@ hex.workspace = true
 http.workspace = true
 ipnet.workspace = true
 jsonwebtoken.workspace = true
-jwt.workspace = true
 lazy_static.workspace = true
 oauth2.workspace = true
 openssl.workspace = true

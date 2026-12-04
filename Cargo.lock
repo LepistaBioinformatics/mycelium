@@ -2186,21 +2186,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "jwt"
-version = "0.16.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6204285f77fe7d9784db3fdc449ecce1a0114927a51d5a41c4c7a292011c015f"
-dependencies = [
- "base64 0.13.1",
- "crypto-common 0.1.7",
- "digest 0.10.7",
- "hmac",
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
 name = "keyring"
 version = "3.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2572,7 +2557,6 @@ dependencies = [
  "http 1.4.2",
  "ipnet",
  "jsonwebtoken",
- "jwt",
  "lazy_static",
  "myc-core",
  "mycelium-adapters-shared-lib",
@@ -2779,7 +2763,6 @@ dependencies = [
  "hex",
  "hmac",
  "jsonwebtoken",
- "jwt",
  "lazy_static",
  "myc-core",
  "mycelium-base",

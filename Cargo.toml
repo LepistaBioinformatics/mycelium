@@ -71,7 +71,6 @@ http = "1.3"
 # crate: it only makes the version explicit and the API directly usable.
 aws-lc-rs = "1.18"
 jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
-jwt = "0.16.0"
 lazy_static = "1.4"
 # RUSTSEC-2026-0141: force lettre >= 0.11.22 (critical -- TLS hostname
 # verification disabled when using the Boring TLS backend).

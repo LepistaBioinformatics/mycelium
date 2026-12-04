@@ -22,7 +22,6 @@ chrono.workspace = true
 derive_more.workspace = true
 futures.workspace = true
 jsonwebtoken.workspace = true
-jwt.workspace = true
 oauth2.workspace = true
 rand.workspace = true
 serde.workspace = true
