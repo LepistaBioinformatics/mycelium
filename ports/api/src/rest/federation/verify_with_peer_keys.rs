@@ -7,7 +7,7 @@ use actix_web::{Error, HttpRequest};
 use chrono::Local;
 use myc_core::{
     domain::{
-        dtos::federation::{FederationPeer, PeerKey},
+        dtos::federation::{FederationPeer, PeerKey, PeerRequestSignatures},
         entities::FederationPeerRead,
     },
     use_cases::federation::peer_keys_refresh_due,
@@ -23,14 +23,23 @@ const KEY_REFRESH_COOL_DOWN: Duration = Duration::from_secs(30);
 
 /// Verify a signed peer request with the stored keys; an unknown `kid`
 /// refreshes them once, at most every `KEY_REFRESH_COOL_DOWN`
+///
+/// `post_quantum_jws` is required, over the same claims, when the stored
+/// keys include an ML-DSA-65 key of the peer, and not read otherwise.
+///
 pub(super) async fn verify(
     req: &HttpRequest,
-    jws: &str,
+    signatures: &PeerRequestSignatures,
     peer: &FederationPeer,
     expected: &ExpectedPeerRequest<'_>,
 ) -> Result<VerifiedPeerRequest, Error> {
     verify_with_peer_keys(req, peer, |keys| {
-        verify_peer_request(jws, keys, expected)
+        verify_peer_request(
+            &signatures.classical,
+            signatures.post_quantum.as_deref(),
+            keys,
+            expected,
+        )
     })
     .await
 }

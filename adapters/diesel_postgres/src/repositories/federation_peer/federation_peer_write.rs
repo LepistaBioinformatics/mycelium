@@ -169,6 +169,18 @@ mod tests {
         "../../../sql/migrations/20261121_01_federation_trust.sql"
     );
 
+    /// The change of `federation_peer_key` for ML-DSA-65 keys, applied on
+    /// top of the tables above once they already hold a key.
+    const POST_QUANTUM_MIGRATION: &str = include_str!(
+        "../../../sql/migrations/20261204_01_federation_peer_key_post_quantum.sql"
+    );
+
+    /// A peer and its Ed25519 key stored before the post-quantum migration
+    const LEGACY_PEER: Uuid =
+        Uuid::from_u128(0x4c45_4741_4359_4000_8000_0000_0000_0001);
+    const LEGACY_PUBLIC_KEY: &str =
+        "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo";
+
     static PREPARE: Once = Once::new();
 
     struct TestPool(DbPool);
@@ -208,7 +220,16 @@ mod tests {
                      DROP TABLE IF EXISTS federation_request_nonce;
                      DROP TABLE IF EXISTS federation_peer_key;
                      DROP TABLE IF EXISTS federation_peer;
-                     {tables}"
+                     {tables}
+                     INSERT INTO federation_peer (id, instance_id, base_url)
+                     VALUES ('{LEGACY_PEER}', '{LEGACY_PEER}',
+                         'https://myc-03.example.com');
+                     INSERT INTO federation_peer_key
+                         (peer_id, kid, alg, public_key)
+                     VALUES ('{LEGACY_PEER}', '1', 'EdDSA',
+                         '{LEGACY_PUBLIC_KEY}');
+                     {POST_QUANTUM_MIGRATION}
+                     {POST_QUANTUM_MIGRATION}"
                 ))
                 .expect("failed to prepare the test schema");
         });
@@ -241,6 +262,15 @@ mod tests {
             kid: kid.to_string(),
             alg: "EdDSA".to_string(),
             public_key: format!("public-key-{kid}"),
+            expires_at: None,
+        }
+    }
+
+    fn post_quantum_key(kid: &str) -> NewPeerKey {
+        NewPeerKey {
+            kid: kid.to_string(),
+            alg: "ML-DSA-65".to_string(),
+            public_key: "p".repeat(2603),
             expires_at: None,
         }
     }
@@ -435,5 +465,68 @@ mod tests {
             UpdatingResponseKind::Updated(ref peer)
                 if peer.status == PeerStatus::Active
         ));
+    }
+
+    /// The migration ran twice over a table that already held this row
+    #[tokio::test]
+    async fn the_post_quantum_migration_keeps_the_keys_stored_before_it() {
+        let Some((read, _)) = live() else {
+            return;
+        };
+
+        let keys = read.list_keys(LEGACY_PEER).await.unwrap();
+
+        assert_eq!(keys.len(), 1);
+        assert_eq!(keys[0].kid, "1");
+        assert_eq!(keys[0].alg, "EdDSA");
+        assert_eq!(keys[0].public_key, LEGACY_PUBLIC_KEY);
+    }
+
+    #[tokio::test]
+    async fn both_key_forms_of_one_kid_are_stored_side_by_side() {
+        let Some((read, write)) = live() else {
+            return;
+        };
+        let peer_id = declared(&write).await;
+
+        write
+            .record_keys(
+                peer_id,
+                vec![post_quantum_key("1"), key("1"), key("2")],
+            )
+            .await
+            .unwrap();
+
+        let stored: Vec<(String, String, usize)> = read
+            .list_keys(peer_id)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|key| (key.kid, key.alg, key.public_key.len()))
+            .collect();
+
+        assert_eq!(
+            stored,
+            [
+                ("1".to_string(), "EdDSA".to_string(), 12),
+                ("1".to_string(), "ML-DSA-65".to_string(), 2603),
+                ("2".to_string(), "EdDSA".to_string(), 12),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn one_kid_twice_under_one_algorithm_is_refused_whole() {
+        let Some((read, write)) = live() else {
+            return;
+        };
+        let peer_id = declared(&write).await;
+        write.record_keys(peer_id, vec![key("1")]).await.unwrap();
+
+        let outcome =
+            write.record_keys(peer_id, vec![key("2"), key("2")]).await;
+
+        assert!(outcome.is_err());
+        assert_eq!(read.list_keys(peer_id).await.unwrap().len(), 1);
     }
 }

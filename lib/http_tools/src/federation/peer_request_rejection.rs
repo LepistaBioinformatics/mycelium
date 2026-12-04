@@ -22,6 +22,13 @@ pub enum PeerRequestRejection {
     /// A valid assertion of another kind than the one asked for; ignored,
     /// never an error (FED-41)
     UnknownKind(String),
+    /// The keys stored for the peer include an ML-DSA-65 key, and what it
+    /// sent carries no ML-DSA-65 signature
+    MissingPostQuantumSignature,
+    /// The ML-DSA-65 signature is not a valid one of the peer
+    InvalidPostQuantumSignature,
+    /// Both signatures are valid, over different claims
+    PostQuantumClaimsMismatch,
 }
 
 impl From<MalformedJws> for PeerRequestRejection {
@@ -44,6 +51,15 @@ impl fmt::Display for PeerRequestRejection {
             Self::IssuedInFuture => f.write_str("issued in the future"),
             Self::UnknownKind(kind) => {
                 write!(f, "unknown assertion kind {kind}")
+            }
+            Self::MissingPostQuantumSignature => {
+                f.write_str("missing post-quantum signature")
+            }
+            Self::InvalidPostQuantumSignature => {
+                f.write_str("invalid post-quantum signature")
+            }
+            Self::PostQuantumClaimsMismatch => {
+                f.write_str("the two signatures cover different claims")
             }
             Self::RequestMismatch => {
                 f.write_str("method, path or body differ from the signature")

@@ -127,7 +127,7 @@ async fn signed_in_user(
     sql_module: &SqlAppModule,
 ) -> Option<HostedLoginExchange> {
     let verifier = derive_link_secret(
-        &prepared.signing.primary,
+        &prepared.signing.link_secrets,
         LinkSecretPurpose::Pkce,
         query.state,
     )
@@ -155,7 +155,7 @@ fn confirm_page(
     local_email: &str,
 ) -> HttpResponse {
     let Ok(csrf_token) = derive_link_secret(
-        &prepared.signing.primary,
+        &prepared.signing.link_secrets,
         LinkSecretPurpose::Csrf,
         consent.id,
     ) else {

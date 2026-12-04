@@ -1,7 +1,10 @@
 //! In-process doubles of the federation ports, so the peer-authenticated
 //! endpoints are tested over HTTP without a database or a real peer.
 
-use crate::federation::{FederationSigning, PreparedFederation};
+use crate::federation::{
+    describe_this_instance, federation_signing_for_tests, FederationSigning,
+    PreparedFederation,
+};
 
 use actix_web::web;
 use async_trait::async_trait;
@@ -12,10 +15,10 @@ use myc_core::{
             federation::{
                 FederationPeer, FederationPolicy, FederationPublicJwk,
                 InstanceSelfDescription, NewFederationPeer, NewPeerKey,
-                PeerKey, PeerStatus,
+                PeerKey, PeerRequestSignatures, PeerStatus,
             },
             instance_settings::{InstanceSetting, FEDERATION_ROLE_CATALOG_KEY},
-            profile_signature::SigningKeyVersion,
+            profile_signature::PostQuantumSignatureMode,
             written_by::WrittenBy,
         },
         entities::{
@@ -25,10 +28,7 @@ use myc_core::{
     },
     models::FederationConfig,
 };
-use myc_http_tools::{
-    federation::{sign_peer_request, PeerRequest},
-    models::{KeyDerivationPurpose, VersionedEd25519Signer},
-};
+use myc_http_tools::federation::{sign_peer_request, PeerRequest};
 use mycelium_base::{
     entities::{
         CreateResponseKind, DeletionResponseKind, FetchManyResponseKind,
@@ -44,15 +44,6 @@ use std::{
     },
 };
 use uuid::Uuid;
-
-pub(crate) fn signer(secret: &[u8]) -> VersionedEd25519Signer {
-    VersionedEd25519Signer::derive_from_secret(
-        SigningKeyVersion::try_from(1).unwrap(),
-        secret,
-        KeyDerivationPurpose::Federation,
-    )
-    .unwrap()
-}
 
 /// One declared peer, its stored key, and what was done to it
 pub(crate) struct PeerBook {
@@ -177,6 +168,13 @@ impl FederationPeerWrite for PeerBook {
 #[derive(Default)]
 pub(crate) struct SeenNonces(Mutex<HashSet<String>>);
 
+impl SeenNonces {
+    /// How many distinct `jti`s were claimed
+    pub(crate) fn claimed(&self) -> usize {
+        self.0.lock().unwrap().len()
+    }
+}
+
 #[async_trait]
 impl RequestNonceRegistration for SeenNonces {
     async fn claim(
@@ -254,7 +252,7 @@ impl PeerClient for RemotePeer {
         _: &str,
         _: &str,
         _: Vec<u8>,
-        _: &str,
+        _: &PeerRequestSignatures,
     ) -> Result<Vec<u8>, MappedErrors> {
         unreachable!()
     }
@@ -263,7 +261,7 @@ impl PeerClient for RemotePeer {
 /// This instance, one declared peer, and the doubles both sides talk through
 pub(crate) struct FederationWorld {
     pub(crate) local: PreparedFederation,
-    pub(crate) peer_signer: VersionedEd25519Signer,
+    pub(crate) peer_signing: FederationSigning,
     pub(crate) peers: Arc<PeerBook>,
     pub(crate) nonces: Arc<SeenNonces>,
     pub(crate) remote: Arc<RemotePeer>,
@@ -271,33 +269,44 @@ pub(crate) struct FederationWorld {
     pub(crate) role_catalog: Option<&'static str>,
 }
 
+/// Two instances signing with Ed25519 alone (`postQuantumSignatures = "off"`)
 pub(crate) fn federation_world(status: PeerStatus) -> FederationWorld {
-    let local_signer = signer(b"local-test-secret");
-    let peer_signer = signer(b"peer-test-secret");
+    world_signing_in(PostQuantumSignatureMode::Off, status)
+}
+
+/// Two instances signing in `dual` mode: this one stores the peer's Ed25519
+/// and ML-DSA-65 keys
+pub(crate) fn dual_federation_world(status: PeerStatus) -> FederationWorld {
+    world_signing_in(PostQuantumSignatureMode::Dual, status)
+}
+
+fn world_signing_in(
+    mode: PostQuantumSignatureMode,
+    status: PeerStatus,
+) -> FederationWorld {
     let peer = declared_peer(status);
-    let key = PeerKey {
-        peer_id: peer.id,
-        kid: "1".to_string(),
-        alg: "EdDSA".to_string(),
-        public_key: peer_signer.public_jwk().x(),
-        fetched_at: Local::now(),
-        expires_at: None,
+    let peer_side = PreparedFederation {
+        instance_id: peer.instance_id,
+        ..prepared(federation_signing_for_tests(b"peer-test-secret", mode))
     };
-    let published = serde_json::from_value::<FederationPublicJwk>(
-        peer_signer.public_jwk().to_json(),
-    )
-    .unwrap();
+    let published = describe_this_instance(&peer_side, false).keys;
     let remote = RemotePeer {
-        description: Some(remote_description(peer.instance_id, published)),
+        description: Some(remote_description(
+            peer.instance_id,
+            published.clone(),
+        )),
         calls: AtomicUsize::new(0),
     };
 
     FederationWorld {
-        local: prepared(local_signer),
-        peer_signer,
+        local: prepared(federation_signing_for_tests(
+            b"local-test-secret",
+            mode,
+        )),
+        peer_signing: peer_side.signing,
         peers: Arc::new(PeerBook {
+            keys: Mutex::new(stored_keys(peer.id, &published)),
             peer,
-            keys: Mutex::new(vec![key]),
             key_reads: AtomicUsize::new(0),
             statuses: Mutex::new(vec![]),
         }),
@@ -308,17 +317,33 @@ pub(crate) fn federation_world(status: PeerStatus) -> FederationWorld {
     }
 }
 
-fn prepared(signer: VersionedEd25519Signer) -> PreparedFederation {
+/// What a handshake would store of the peer's published keys
+fn stored_keys(
+    peer_id: Uuid,
+    published: &[FederationPublicJwk],
+) -> Vec<PeerKey> {
+    published
+        .iter()
+        .filter_map(|key| Some((key, key.usable_key()?)))
+        .map(|(key, (algorithm, public_key))| PeerKey {
+            peer_id,
+            kid: key.kid.clone(),
+            alg: algorithm.jose_name().to_string(),
+            public_key: public_key.to_string(),
+            fetched_at: Local::now(),
+            expires_at: None,
+        })
+        .collect()
+}
+
+fn prepared(signing: FederationSigning) -> PreparedFederation {
     PreparedFederation {
         config: serde_json::from_value::<FederationConfig>(
             serde_json::json!({"baseUrl": "https://myc-01.example.com"}),
         )
         .unwrap(),
         instance_id: Uuid::new_v4(),
-        signing: FederationSigning {
-            public_keys: vec![signer.public_jwk().clone()],
-            primary: Arc::new(signer),
-        },
+        signing,
     }
 }
 
@@ -344,7 +369,7 @@ fn declared_peer(status: PeerStatus) -> FederationPeer {
 
 fn remote_description(
     instance_id: Uuid,
-    key: FederationPublicJwk,
+    keys: Vec<FederationPublicJwk>,
 ) -> InstanceSelfDescription {
     InstanceSelfDescription {
         instance_id,
@@ -352,7 +377,7 @@ fn remote_description(
         base_url: "https://myc-02.example.com".to_string(),
         version: "9.0.1".to_string(),
         assertion_kinds: vec![],
-        keys: vec![key],
+        keys,
         role_catalog_url: None,
     }
 }
@@ -379,7 +404,7 @@ impl FederationWorld {
         body: &[u8],
     ) -> String {
         sign_peer_request(
-            &self.peer_signer,
+            &*self.peer_signing.primary,
             &PeerRequest {
                 iss: issuer,
                 aud: self.local.instance_id,
@@ -392,6 +417,27 @@ impl FederationWorld {
             },
         )
         .unwrap()
+    }
+
+    /// A POST signed by every key the declared peer signs with
+    pub(crate) fn sign_with_every_key(
+        &self,
+        path: &str,
+        jti: &str,
+        body: &[u8],
+    ) -> PeerRequestSignatures {
+        self.peer_signing
+            .sign_peer_request(&PeerRequest {
+                iss: self.peers.peer.instance_id,
+                aud: self.local.instance_id,
+                method: "POST",
+                path,
+                body,
+                jti,
+                issued_at: Utc::now().timestamp() as u64,
+                lifetime_secs: 60,
+            })
+            .unwrap()
     }
 
     /// Register every federation port of this world on an actix app

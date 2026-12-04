@@ -4,11 +4,13 @@ use super::{
     VerifiedLinkState, LINK_STATE_TYP,
 };
 
-use myc_core::domain::dtos::federation::PeerKey;
+use myc_core::domain::dtos::federation::{PeerKey, PeerKeyAlgorithm};
 
 /// Verify a link redirect state against the consumer's stored keys
 ///
-/// Algorithm pinned to EdDSA, `typ` to `LINK_STATE_TYP`. The `jti` is
+/// Algorithm pinned to EdDSA, `typ` to `LINK_STATE_TYP`: the state travels
+/// in a redirect URL and is signed with Ed25519 alone, whatever the peer's
+/// other keys. The `jti` is
 /// returned, not checked: single use is the issuer's consent store.
 ///
 pub fn verify_link_state(
@@ -16,7 +18,8 @@ pub fn verify_link_state(
     keys: &[PeerKey],
     expected: &ExpectedLinkState,
 ) -> Result<VerifiedLinkState, PeerRequestRejection> {
-    let (kid, payload) = verify_typed_jws(jws, keys, LINK_STATE_TYP)?;
+    let (kid, payload) =
+        verify_typed_jws(jws, keys, LINK_STATE_TYP, PeerKeyAlgorithm::EdDsa)?;
     let claims: LinkStateClaims = decode_claims(payload)?;
 
     check_claims(&claims, expected)?;

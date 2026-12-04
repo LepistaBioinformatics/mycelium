@@ -40,6 +40,7 @@ pub(crate) async fn approve_link(
         return HttpResponse::NotFound().finish();
     };
     if !link_secret_matches(
+        &prepared.signing.link_secrets,
         &prepared.signing.primary,
         LinkSecretPurpose::Csrf,
         form.consent,

@@ -3,8 +3,16 @@
 //! Produces shared vectors from the real signer and verifier with fixed
 //! TEST ONLY keys, a fixed clock and fixed `jti`s, so a peer written in
 //! another language can check its implementation against the gateway's.
-//! Ed25519 signatures are deterministic: the committed file must equal what
-//! this code produces.
+//! Ed25519 signatures are deterministic: the committed `vectors.json` must
+//! equal what this code produces. It is also what pins the wire format of
+//! `postQuantumSignatures = "off"`: it must never change with this file.
+//!
+//! `dual-vectors.json` covers a caller signing in `dual` mode (a second JWS,
+//! `alg: ML-DSA-65`, in `x-mycelium-peer-signature-pq`). ML-DSA signing is
+//! randomized, so regenerating yields different, equally valid signatures:
+//! that file is checked by its catalog (names, expectations and every
+//! deterministic member) and by the outcome the verifier reports for each
+//! committed case, never byte for byte.
 //!
 //! Regenerate:
 //!
@@ -13,9 +21,11 @@
 //!     cargo test -p mycelium-http-tools --test peer_request_contract
 //! ```
 //!
-//! The keys are the RFC 8032 section 7.1 test vectors 1 and 2: public,
-//! well-known material that must never be used operationally.
+//! The Ed25519 keys are the RFC 8032 section 7.1 test vectors 1 and 2 and
+//! the ML-DSA-65 keys come from fixed seeds: public, well-known material
+//! that must never be used operationally.
 
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use chrono::Local;
 use myc_core::domain::dtos::{
     federation::PeerKey, profile_signature::SigningKeyVersion,
@@ -25,11 +35,12 @@ use myc_http_tools::{
         sign_peer_request, verify_peer_request, ExpectedPeerRequest,
         PeerRequest, PeerRequestRejection, PEER_REQUEST_TYP,
     },
-    models::VersionedEd25519Signer,
+    models::{ClaimsSigner, VersionedEd25519Signer, VersionedMlDsaSigner},
+    settings::{PEER_REQUEST_SIGNATURE_KEY, PEER_REQUEST_SIGNATURE_PQ_KEY},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf};
 use uuid::Uuid;
 
 const PRIVATE_PEM_V1: &str = "-----BEGIN PRIVATE KEY-----
@@ -65,7 +76,7 @@ fn signer(version: u32, pem: &str) -> VersionedEd25519Signer {
     .unwrap()
 }
 
-fn sign(signer: &VersionedEd25519Signer, jti: &str) -> String {
+fn sign(signer: &impl ClaimsSigner, jti: &str) -> String {
     sign_peer_request(
         signer,
         &PeerRequest {
@@ -214,6 +225,7 @@ fn trusted_keys(kids: &[&str]) -> Vec<PeerKey> {
 fn outcome(case: &Case) -> String {
     let result = verify_peer_request(
         &case.jws,
+        None,
         &trusted_keys(&case.trusted_kids),
         &ExpectedPeerRequest {
             audience: case.audience,
@@ -314,4 +326,468 @@ fn committed_fixture_is_what_the_gateway_produces() {
         .replace("\r\n", "\n");
 
     assert_eq!(committed, rendered, "fixture drifted: regenerate it");
+}
+
+// ? ---------------------------------------------------------------------------
+// ? Dual-signed peer requests
+// ? ---------------------------------------------------------------------------
+
+/// TEST ONLY ML-DSA-65 seeds of key versions 1 and 2
+const POST_QUANTUM_SEED_V1: [u8; 32] = [0x11; 32];
+const POST_QUANTUM_SEED_V2: [u8; 32] = [0x22; 32];
+
+const DUAL_FIXTURE_FILE: &str =
+    "test/mock/federation-peer-request/dual-vectors.json";
+const JTI: &str = "00000000-0000-4000-8000-000000000001";
+
+fn classical(version: u32) -> VersionedEd25519Signer {
+    signer(
+        version,
+        [PRIVATE_PEM_V1, PRIVATE_PEM_V2][version as usize - 1],
+    )
+}
+
+fn post_quantum(version: u32) -> VersionedMlDsaSigner {
+    let seed = [POST_QUANTUM_SEED_V1, POST_QUANTUM_SEED_V2];
+
+    VersionedMlDsaSigner::from_seed(
+        SigningKeyVersion::try_from(version).unwrap(),
+        &seed[version as usize - 1],
+    )
+    .unwrap()
+}
+
+/// One key a callee stores for the caller
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct StoredKey {
+    kid: String,
+    alg: String,
+    public_key: String,
+}
+
+fn stored_classical(version: u32) -> StoredKey {
+    StoredKey {
+        kid: version.to_string(),
+        alg: "EdDSA".to_string(),
+        public_key: classical(version).public_jwk().x(),
+    }
+}
+
+fn stored_post_quantum(version: u32) -> StoredKey {
+    let jwk = post_quantum(version).public_jwk().to_json();
+
+    StoredKey {
+        kid: version.to_string(),
+        alg: "ML-DSA-65".to_string(),
+        public_key: jwk["pub"].as_str().unwrap().to_string(),
+    }
+}
+
+/// What the callee stores for the caller in the vectors, by name
+fn key_sets() -> BTreeMap<String, Vec<StoredKey>> {
+    let both = [1, 2].map(stored_classical).to_vec();
+    let with = |versions: &[u32]| {
+        let mut keys = both.clone();
+        keys.extend(versions.iter().map(|one| stored_post_quantum(*one)));
+        keys
+    };
+
+    [
+        ("dual", with(&[1, 2])),
+        ("classicalOnly", with(&[])),
+        ("postQuantumKey2Only", with(&[2])),
+    ]
+    .into_iter()
+    .map(|(name, keys)| (name.to_string(), keys))
+    .collect()
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct DualVector {
+    name: String,
+    description: String,
+    key_set: String,
+    jws: String,
+    post_quantum_jws: Option<String>,
+    audience: Uuid,
+    method: String,
+    path: String,
+    body: String,
+    now_seconds: u64,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DualCorpus {
+    key_sets: BTreeMap<String, Vec<StoredKey>>,
+    vectors: Vec<DualVector>,
+}
+
+struct Pair {
+    jws: String,
+    post_quantum_jws: String,
+}
+
+fn pair(version: u32, jti: &str) -> Pair {
+    Pair {
+        jws: sign(&classical(version), jti),
+        post_quantum_jws: sign(&post_quantum(version), jti),
+    }
+}
+
+fn dual_vector(
+    name: &str,
+    description: &str,
+    post_quantum_jws: Option<String>,
+    expected: &str,
+) -> DualVector {
+    DualVector {
+        name: name.to_string(),
+        description: description.to_string(),
+        key_set: "dual".to_string(),
+        jws: pair(1, JTI).jws,
+        post_quantum_jws,
+        audience: callee(),
+        method: METHOD.to_string(),
+        path: PATH.to_string(),
+        body: BODY.to_string(),
+        now_seconds: ISSUED_AT,
+        expected: expected.to_string(),
+    }
+}
+
+/// The same token with the last signature byte flipped
+fn corrupt_signature(token: &str) -> String {
+    let (message, signature) = token.rsplit_once('.').unwrap();
+    let mut raw = URL_SAFE_NO_PAD.decode(signature).unwrap();
+    let last = raw.len() - 1;
+    raw[last] ^= 0x01;
+
+    format!("{message}.{}", URL_SAFE_NO_PAD.encode(raw))
+}
+
+/// The claims of key 1's request under the signature of ML-DSA key 2
+fn post_quantum_signed_by_key_2_as_kid_1() -> String {
+    let honest = pair(1, JTI).post_quantum_jws;
+    let forged = sign(&post_quantum(2), JTI);
+    let (message, _) = honest.rsplit_once('.').unwrap();
+    let (_, signature) = forged.rsplit_once('.').unwrap();
+
+    format!("{message}.{signature}")
+}
+
+fn dual_catalog() -> Vec<DualVector> {
+    let mut vectors = dual_acceptance_vectors();
+    vectors.extend(classical_peer_vectors());
+    vectors.extend(downgrade_vectors());
+    vectors.extend(request_check_vectors());
+    vectors
+}
+
+fn dual_acceptance_vectors() -> Vec<DualVector> {
+    let rotated = pair(2, "00000000-0000-4000-8000-000000000002");
+
+    vec![
+        dual_vector(
+            "valid_dual",
+            "Both signatures by key 1 over the same claims",
+            Some(pair(1, JTI).post_quantum_jws),
+            "valid",
+        ),
+        DualVector {
+            jws: rotated.jws,
+            ..dual_vector(
+                "valid_dual_key_2",
+                "Caller rotated to key 2; callee stores 1 and 2 of both",
+                Some(rotated.post_quantum_jws),
+                "valid",
+            )
+        },
+    ]
+}
+
+/// A caller whose stored keys are Ed25519 only: verified as before, the
+/// post-quantum header is not read
+fn classical_peer_vectors() -> Vec<DualVector> {
+    let classical_peer = |name: &str, description: &str, second| DualVector {
+        key_set: "classicalOnly".to_string(),
+        ..dual_vector(name, description, second, "valid")
+    };
+
+    vec![
+        classical_peer(
+            "classical_peer_without_post_quantum_header",
+            "The request of a caller that does not sign with ML-DSA",
+            None,
+        ),
+        classical_peer(
+            "classical_peer_ignores_a_garbage_post_quantum_header",
+            "The post-quantum header is not read at all",
+            Some("garbage".to_string()),
+        ),
+        classical_peer(
+            "classical_peer_ignores_a_post_quantum_signature",
+            "A caller already in dual mode, before the callee refreshed its keys",
+            Some(pair(1, JTI).post_quantum_jws),
+        ),
+    ]
+}
+
+/// A caller with a stored ML-DSA-65 key must send a valid second signature
+/// over the same claims
+fn downgrade_vectors() -> Vec<DualVector> {
+    let honest = pair(1, JTI);
+    let untyped = post_quantum(1)
+        .sign_typed_claims(None, &json!({"iss": caller(), "aud": callee()}))
+        .unwrap();
+    let other_request = pair(1, "00000000-0000-4000-8000-000000000009");
+
+    vec![
+        dual_vector(
+            "missing_post_quantum_signature",
+            "Dropping the second header does not fall back to Ed25519",
+            None,
+            "MissingPostQuantumSignature",
+        ),
+        dual_vector(
+            "eddsa_in_post_quantum_header",
+            "The Ed25519 signature cannot stand in for the ML-DSA one",
+            Some(honest.jws.clone()),
+            "InvalidPostQuantumSignature",
+        ),
+        DualVector {
+            jws: honest.post_quantum_jws.clone(),
+            ..dual_vector(
+                "ml_dsa_in_classical_header",
+                "The first header accepts EdDSA only",
+                Some(honest.post_quantum_jws.clone()),
+                "UnsupportedAlgorithm",
+            )
+        },
+        dual_vector(
+            "post_quantum_signature_corrupted",
+            "One signature bit flipped",
+            Some(corrupt_signature(&honest.post_quantum_jws)),
+            "InvalidPostQuantumSignature",
+        ),
+        dual_vector(
+            "post_quantum_signed_by_another_key",
+            "kid 1 header, signature by ML-DSA key 2",
+            Some(post_quantum_signed_by_key_2_as_kid_1()),
+            "InvalidPostQuantumSignature",
+        ),
+        dual_vector(
+            "post_quantum_untyped_token",
+            "ML-DSA-65 token without the peer request typ",
+            Some(untyped),
+            "InvalidPostQuantumSignature",
+        ),
+        dual_vector(
+            "post_quantum_claims_of_another_request",
+            "A valid second signature whose jti differs from the first",
+            Some(other_request.post_quantum_jws),
+            "PostQuantumClaimsMismatch",
+        ),
+        DualVector {
+            key_set: "postQuantumKey2Only".to_string(),
+            ..dual_vector(
+                "unknown_post_quantum_kid",
+                "kid 1 has an Ed25519 key but no stored ML-DSA-65 key",
+                Some(honest.post_quantum_jws),
+                "unknown_kid",
+            )
+        },
+    ]
+}
+
+/// The checks of the request itself still apply to a dual-signed one
+fn request_check_vectors() -> Vec<DualVector> {
+    let second = || Some(pair(1, JTI).post_quantum_jws);
+
+    vec![
+        DualVector {
+            now_seconds: ISSUED_AT + LIFETIME + TOLERANCE + 1,
+            ..dual_vector(
+                "dual_expired",
+                "One second past exp + tolerance",
+                second(),
+                "Expired",
+            )
+        },
+        DualVector {
+            body: r#"{"subject":"other-ref"}"#.to_string(),
+            ..dual_vector(
+                "dual_body_changed",
+                "Body differs from bh",
+                second(),
+                "RequestMismatch",
+            )
+        },
+        DualVector {
+            audience: caller(),
+            ..dual_vector(
+                "dual_wrong_audience",
+                "aud is another instance",
+                second(),
+                "WrongAudience",
+            )
+        },
+    ]
+}
+
+fn dual_outcome(vector: &DualVector, stored: &[StoredKey]) -> String {
+    let keys: Vec<PeerKey> = stored
+        .iter()
+        .map(|key| PeerKey {
+            peer_id: Uuid::nil(),
+            kid: key.kid.clone(),
+            alg: key.alg.clone(),
+            public_key: key.public_key.clone(),
+            fetched_at: Local::now(),
+            expires_at: None,
+        })
+        .collect();
+    let result = verify_peer_request(
+        &vector.jws,
+        vector.post_quantum_jws.as_deref(),
+        &keys,
+        &ExpectedPeerRequest {
+            audience: vector.audience,
+            method: &vector.method,
+            path: &vector.path,
+            body: vector.body.as_bytes(),
+            now: vector.now_seconds,
+            tolerance_secs: TOLERANCE,
+        },
+    );
+
+    match result {
+        Ok(_) => "valid".to_string(),
+        Err(PeerRequestRejection::UnknownKid(_)) => "unknown_kid".to_string(),
+        Err(rejection) => format!("{rejection:?}"),
+    }
+}
+
+/// What does not depend on the randomness of an ML-DSA signature: the whole
+/// token unless it is a compact JWS, of which only `header.payload` is kept
+fn deterministic(token: &str) -> String {
+    match token.split('.').count() {
+        3 => token.rsplit_once('.').unwrap().0.to_string(),
+        _ => token.to_string(),
+    }
+}
+
+fn deterministic_members(vector: &DualVector) -> DualVector {
+    DualVector {
+        jws: deterministic(&vector.jws),
+        post_quantum_jws: vector.post_quantum_jws.as_deref().map(deterministic),
+        ..vector.clone()
+    }
+}
+
+fn render_dual_fixture() -> String {
+    let fixture = json!({
+        "description": "Federation dual-signed (Ed25519 + ML-DSA-65) peer request contract vectors. Generated by the gateway (mycelium-http-tools tests/peer_request_contract.rs) from the real signers and verifier. TEST ONLY keys. ML-DSA signatures are randomized: a regenerated file differs and is equally valid. Do not edit by hand.",
+        "contract": {
+            "algorithms": ["EdDSA", "ML-DSA-65"],
+            "typ": PEER_REQUEST_TYP,
+            "headers": {
+                "jws": PEER_REQUEST_SIGNATURE_KEY,
+                "postQuantumJws": PEER_REQUEST_SIGNATURE_PQ_KEY,
+            },
+            "claims": ["iss", "aud", "iat", "exp", "jti", "htm", "htp", "bh"],
+            "rule": "jws is always verified (EdDSA only). When the keys stored for the caller include an ML-DSA-65 key, postQuantumJws is required, accepts ML-DSA-65 only, must verify with a stored ML-DSA-65 key and must carry the same claims as jws; otherwise postQuantumJws is not read.",
+            "bodyHash": "base64url(sha256(body)), no padding",
+            "toleranceSeconds": TOLERANCE,
+            "caller": caller(),
+            "callee": callee(),
+        },
+        "keySets": key_sets(),
+        "vectors": dual_catalog(),
+    });
+
+    let mut rendered = serde_json::to_string_pretty(&fixture).unwrap();
+    rendered.push('\n');
+    rendered
+}
+
+fn dual_fixture_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(DUAL_FIXTURE_FILE)
+}
+
+fn committed_dual_corpus() -> DualCorpus {
+    if std::env::var("MYC_REGENERATE_PEER_REQUEST_FIXTURES").is_ok() {
+        std::fs::write(dual_fixture_path(), render_dual_fixture()).unwrap();
+    }
+
+    let committed = std::fs::read_to_string(dual_fixture_path())
+        .expect("fixture missing: regenerate with MYC_REGENERATE_PEER_REQUEST_FIXTURES=1");
+
+    serde_json::from_str(&committed).unwrap()
+}
+
+#[test]
+fn every_dual_case_has_the_intended_outcome() {
+    let key_sets = key_sets();
+
+    for vector in dual_catalog() {
+        assert_eq!(
+            dual_outcome(&vector, &key_sets[&vector.key_set]),
+            vector.expected,
+            "{}",
+            vector.name
+        );
+    }
+}
+
+#[test]
+fn the_dual_catalog_covers_acceptance_and_every_new_refusal() {
+    let expected: Vec<String> = dual_catalog()
+        .into_iter()
+        .map(|vector| vector.expected)
+        .collect();
+
+    for outcome in [
+        "valid",
+        "MissingPostQuantumSignature",
+        "InvalidPostQuantumSignature",
+        "PostQuantumClaimsMismatch",
+        "UnsupportedAlgorithm",
+        "unknown_kid",
+    ] {
+        assert!(expected.iter().any(|one| one == outcome), "{outcome}");
+    }
+}
+
+/// The committed file cannot equal a fresh run byte for byte; it must carry
+/// the same catalog, and the verifier must report each expected outcome
+#[test]
+fn committed_dual_fixture_carries_the_catalog_and_verifies() {
+    let corpus = committed_dual_corpus();
+    let catalog = dual_catalog();
+
+    assert_eq!(corpus.key_sets, key_sets());
+    assert_eq!(
+        corpus
+            .vectors
+            .iter()
+            .map(deterministic_members)
+            .collect::<Vec<_>>(),
+        catalog
+            .iter()
+            .map(deterministic_members)
+            .collect::<Vec<_>>(),
+        "fixture drifted: regenerate it"
+    );
+    for vector in &corpus.vectors {
+        assert_eq!(
+            dual_outcome(vector, &corpus.key_sets[&vector.key_set]),
+            vector.expected,
+            "{}",
+            vector.name
+        );
+    }
 }

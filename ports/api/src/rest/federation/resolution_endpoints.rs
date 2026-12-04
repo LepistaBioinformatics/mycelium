@@ -30,7 +30,8 @@ pub(crate) fn configure(config: &mut web::ServiceConfig) {
 /// A peer asks for the grants of a subject linked with it (FED-11, FED-12)
 ///
 /// Answers a signed assertion, or `unknown` for any reference without an
-/// active link with the caller.
+/// active link with the caller. In `dual` mode the answer carries a second
+/// signature of the same claims in `assertionPq`.
 ///
 #[tracing::instrument(name = "answer_resolution", skip_all)]
 pub(crate) async fn answer_resolution(
@@ -75,5 +76,4 @@ fn sign(
     };
 
     issue_profile_assertion(prepared, peer, &asked.subject_ref, payload)
-        .map(|jws| ResolutionAnswer::Assertion { jws })
 }

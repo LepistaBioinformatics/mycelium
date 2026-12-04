@@ -6,7 +6,8 @@ use mycelium_base::{
     entities::FetchManyResponseKind, utils::errors::MappedErrors,
 };
 
-/// Every declared peer with the `kid`s stored for it (FED-33)
+/// Every declared peer with the `kid` and algorithm of each key stored for
+/// it (FED-33)
 #[tracing::instrument(name = "list_federation_peers", skip_all)]
 pub async fn list_federation_peers(
     peer_read_repo: Box<&dyn FederationPeerRead>,
@@ -18,14 +19,9 @@ pub async fn list_federation_peers(
 
     let mut overviews = Vec::with_capacity(peers.len());
     for peer in peers {
-        let key_ids = peer_read_repo
-            .list_keys(peer.id)
-            .await?
-            .into_iter()
-            .map(|key| key.kid)
-            .collect();
+        let keys = peer_read_repo.list_keys(peer.id).await?;
 
-        overviews.push(PeerOverview { peer, key_ids });
+        overviews.push(PeerOverview::new(peer, keys));
     }
 
     Ok(overviews)
@@ -77,11 +73,11 @@ mod tests {
             &self,
             peer_id: Uuid,
         ) -> Result<Vec<PeerKey>, MappedErrors> {
-            Ok(["1", "2"]
-                .map(|kid| PeerKey {
+            Ok([("1", "EdDSA"), ("1", "ML-DSA-65"), ("2", "EdDSA")]
+                .map(|(kid, alg)| PeerKey {
                     peer_id,
                     kid: kid.to_string(),
-                    alg: "EdDSA".to_string(),
+                    alg: alg.to_string(),
                     public_key: "x".to_string(),
                     fetched_at: Local::now(),
                     expires_at: None,
@@ -123,6 +119,14 @@ mod tests {
         assert_eq!(json["status"], "degraded");
         assert_eq!(json["negotiatedKinds"][0], "profile.v1");
         assert_eq!(json["keyIds"], serde_json::json!(["1", "2"]));
+        assert_eq!(
+            json["keys"],
+            serde_json::json!([
+                {"kid": "1", "alg": "EdDSA"},
+                {"kid": "1", "alg": "ML-DSA-65"},
+                {"kid": "2", "alg": "EdDSA"},
+            ])
+        );
         assert_eq!(json["failureCount"], 2);
         assert!(json["lastContactAt"].is_string());
 

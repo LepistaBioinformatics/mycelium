@@ -1,16 +1,16 @@
 use crate::functions::{connect_sql_module, try_to_resolve_database_url};
 
 use clap::Parser;
-use myc_core::domain::{
-    dtos::federation::{FederationPolicy, NewFederationPeer},
-    entities::{FederationPeerRead, FederationPeerWrite},
+use myc_core::{
+    domain::{
+        dtos::federation::{FederationPolicy, NewFederationPeer},
+        entities::{FederationPeerRead, FederationPeerWrite},
+    },
+    use_cases::federation::list_federation_peers,
 };
 use myc_diesel::repositories::SqlAppModule;
 use mycelium_base::{
-    entities::{
-        CreateResponseKind, DeletionResponseKind, FetchManyResponseKind,
-        FetchResponseKind,
-    },
+    entities::{CreateResponseKind, DeletionResponseKind, FetchResponseKind},
     utils::errors::{execution_err, MappedErrors},
 };
 use shaku::HasComponent;
@@ -30,7 +30,8 @@ pub(crate) enum PeerCommands {
     /// accepts the grants it asserts.
     Add(AddPeerArguments),
 
-    /// Print every declared peer as JSON
+    /// Print every declared peer as JSON, with the `kid` and the algorithm
+    /// of each key stored for it
     List,
 
     /// Remove a peer with its stored keys and nonces
@@ -104,10 +105,13 @@ fn sql_module() -> SqlAppModule {
     connect_sql_module(&try_to_resolve_database_url())
 }
 
+fn render_json<T: serde::Serialize>(value: &T) -> Result<String, MappedErrors> {
+    serde_json::to_string_pretty(value)
+        .map_err(|e| execution_err(e.to_string()))
+}
+
 fn print_json<T: serde::Serialize>(value: &T) -> Result<(), MappedErrors> {
-    let json = serde_json::to_string_pretty(value)
-        .map_err(|e| execution_err(e.to_string()))?;
-    println!("{json}");
+    println!("{}", render_json(value)?);
     Ok(())
 }
 
@@ -128,10 +132,7 @@ async fn add_peer(
 async fn list_peers(module: &SqlAppModule) -> Result<(), MappedErrors> {
     let repo: &dyn FederationPeerRead = module.resolve_ref();
 
-    match repo.list().await? {
-        FetchManyResponseKind::Found(peers) => print_json(&peers),
-        _ => print_json(&Vec::<()>::new()),
-    }
+    print_json(&list_federation_peers(Box::new(repo)).await?)
 }
 
 async fn remove_peer(
@@ -161,6 +162,68 @@ async fn remove_peer(
 mod tests {
     use super::*;
     use crate::{cmds::federation, Cli};
+
+    use myc_core::domain::dtos::federation::{
+        FederationPeer, PeerKey, PeerOverview,
+    };
+    use serde_json::json;
+
+    const STORED_AT: &str = "2026-12-04T12:00:00Z";
+
+    fn overview(algorithms: &[&str]) -> PeerOverview {
+        let peer: FederationPeer = serde_json::from_value(json!({
+            "id": Uuid::new_v4(),
+            "instanceId": Uuid::new_v4(),
+            "baseUrl": "https://myc-02.example.com",
+            "displayName": null,
+            "status": "active",
+            "consumeKinds": [],
+            "serveKinds": [],
+            "negotiatedKinds": [],
+            "policy": {},
+            "lastContactAt": null,
+            "failureCount": 0,
+            "created": STORED_AT,
+            "createdBy": null,
+            "updated": null,
+            "updatedBy": null,
+        }))
+        .unwrap();
+        let keys = algorithms
+            .iter()
+            .map(|alg| {
+                serde_json::from_value::<PeerKey>(json!({
+                    "peerId": peer.id,
+                    "kid": "1",
+                    "alg": alg,
+                    "publicKey": "never-printed",
+                    "fetchedAt": STORED_AT,
+                    "expiresAt": null,
+                }))
+                .unwrap()
+            })
+            .collect();
+
+        PeerOverview::new(peer, keys)
+    }
+
+    #[test]
+    fn the_listing_prints_each_kid_with_its_algorithm_and_no_key() {
+        let listing =
+            render_json(&[overview(&["EdDSA", "ML-DSA-65"])]).unwrap();
+        let listed: serde_json::Value = serde_json::from_str(&listing).unwrap();
+
+        assert_eq!(
+            listed[0]["keys"],
+            json!([
+                {"kid": "1", "alg": "EdDSA"},
+                {"kid": "1", "alg": "ML-DSA-65"},
+            ])
+        );
+        assert_eq!(listed[0]["keyIds"], json!(["1"]));
+        assert_eq!(listed[0]["status"], "active");
+        assert!(!listing.contains("never-printed"));
+    }
 
     fn parse(args: &[&str]) -> PeerCommands {
         let mut argv = vec!["myc-cli", "federation", "peer"];

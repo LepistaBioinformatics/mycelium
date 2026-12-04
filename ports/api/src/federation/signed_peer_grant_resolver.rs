@@ -43,13 +43,19 @@ impl PeerGrantResolver for SignedPeerGrantResolver {
                 "malformed answer".to_string(),
             ));
         };
-        let ResolutionAnswer::Assertion { jws } = answer else {
+        let ResolutionAnswer::Assertion { jws, assertion_pq } = answer else {
             return Ok(PeerGrantAnswer::Unknown);
         };
 
         let verified = self
             .verifier
-            .verify(peer, &jws, subject_ref.as_str(), PROFILE_ASSERTION_KIND)
+            .verify(
+                peer,
+                &jws,
+                assertion_pq.as_deref(),
+                subject_ref.as_str(),
+                PROFILE_ASSERTION_KIND,
+            )
             .await?;
 
         Ok(match verified {

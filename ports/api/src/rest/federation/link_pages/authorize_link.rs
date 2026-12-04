@@ -115,7 +115,7 @@ fn send_to_hosted_login(
     consent: &LinkConsent,
 ) -> HttpResponse {
     let Ok(verifier) = derive_link_secret(
-        &prepared.signing.primary,
+        &prepared.signing.link_secrets,
         LinkSecretPurpose::Pkce,
         consent.id,
     ) else {
