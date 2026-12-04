@@ -491,9 +491,9 @@ dependencies = [
 
 [[package]]
 name = "aws-lc-rs"
-version = "1.17.1"
+version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4342d8937fc7e5dd9b1c60292261c0670c882a2cd1719cfc11b1af41731e32ad"
+checksum = "048006790404103c488e6c5616b3e7e702a71292aadda08e8f7698a9e0d2eb53"
 dependencies = [
  "aws-lc-sys",
  "untrusted 0.7.1",
@@ -502,9 +502,9 @@ dependencies = [
 
 [[package]]
 name = "aws-lc-sys"
-version = "0.42.0"
+version = "0.47.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d9ceb1da931507a12f4fccea479dccd00da1943e1b4ae72d8e502d707361444"
+checksum = "8bfbe32ac36b3c428696ce315464181bc4029d689fd58e3f2a4e58c252242f52"
 dependencies = [
  "cc",
  "cmake",
@@ -2888,6 +2888,7 @@ dependencies = [
  "actix-web",
  "actix-web-httpauth",
  "awc",
+ "aws-lc-rs",
  "base64 0.22.1",
  "chrono",
  "derive_more 0.99.20",
@@ -2903,7 +2904,6 @@ dependencies = [
  "mycelium-service",
  "oauth2",
  "rand 0.8.6",
- "ring",
  "secrecy",
  "serde",
  "serde_json",

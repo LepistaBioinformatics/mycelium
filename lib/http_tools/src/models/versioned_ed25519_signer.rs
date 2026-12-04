@@ -1,15 +1,15 @@
 use super::{Ed25519PublicJwk, ED25519_PUBLIC_KEY_BYTES};
 
+use aws_lc_rs::{
+    hkdf::{Salt, HKDF_SHA256},
+    signature::{Ed25519KeyPair, KeyPair},
+};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
 use myc_core::domain::dtos::{
     native_error_codes::NativeErrorCodes, profile_signature::SigningKeyVersion,
 };
 use mycelium_base::utils::errors::{execution_err, MappedErrors};
-use ring::{
-    hkdf::{Salt, HKDF_SHA256},
-    signature::{Ed25519KeyPair, KeyPair},
-};
 use serde::Serialize;
 use std::fmt::{Debug, Formatter, Result as FmtResult};
 
@@ -191,7 +191,7 @@ fn derive_seed(
 /// The raw Ed25519 public key of a PKCS#8 PEM private key
 ///
 /// The PEM was already accepted by `jsonwebtoken`; this only strips the
-/// armor and lets `ring` compute the public point from the seed.
+/// armor and lets `aws-lc-rs` compute the public point from the seed.
 ///
 fn derive_public_key(
     private_key_pem: &str,
@@ -276,6 +276,35 @@ MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=
             "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
         );
         assert_eq!(signer.public_jwk().version(), version(1));
+    }
+
+    /// Pinned against an independent HKDF-SHA256 (RFC 5869) and Ed25519
+    /// implementation: changing the crypto backend or a label must not move
+    /// a key that downstreams and peers already trust.
+    #[test]
+    fn derived_keys_are_stable_per_purpose() {
+        let secret = b"0123456789abcdef0123456789abcdef";
+        let expected = [
+            (
+                KeyDerivationPurpose::ProfileSigning,
+                "x8IFZbDWvqIJwcXrutIG6nDoas8yre1sDB8uArfpWqU",
+            ),
+            (
+                KeyDerivationPurpose::Federation,
+                "Hg-uktEnRiYE7bybMLSDCWiGcSVDSSvz1tvpZVbFGOc",
+            ),
+        ];
+
+        for (purpose, public_key) in expected {
+            let signer = VersionedEd25519Signer::derive_from_secret(
+                version(1),
+                secret,
+                purpose,
+            )
+            .unwrap();
+
+            assert_eq!(signer.public_jwk().x(), public_key);
+        }
     }
 
     #[test]

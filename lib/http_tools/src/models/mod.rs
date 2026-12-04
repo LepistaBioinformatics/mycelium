@@ -5,6 +5,7 @@ pub mod internal_auth_config;
 
 mod ed25519_public_jwk;
 mod jwks_profile_signature_verifier;
+mod ml_dsa_parameter_set;
 mod profile_jwks_url;
 mod profile_key_store;
 mod profile_signature_tolerance;
@@ -17,6 +18,7 @@ mod versioned_ed25519_signer;
 
 pub use ed25519_public_jwk::*;
 pub use jwks_profile_signature_verifier::*;
+pub use ml_dsa_parameter_set::*;
 pub use profile_jwks_url::*;
 pub use profile_key_store::*;
 pub use profile_signature_tolerance::*;

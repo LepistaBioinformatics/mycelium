@@ -7,6 +7,7 @@ mod fetch_profile_jwks;
 mod read_jwks_cache_max_age;
 mod read_signature_key_version;
 mod sign_profile_payload;
+mod verify_ml_dsa_signature;
 mod verify_profile_signature;
 
 pub use check_profile_signature_claims::*;
@@ -18,4 +19,5 @@ pub use fetch_profile_jwks::*;
 pub use read_jwks_cache_max_age::*;
 pub use read_signature_key_version::*;
 pub use sign_profile_payload::*;
+pub use verify_ml_dsa_signature::*;
 pub use verify_profile_signature::*;
