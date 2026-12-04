@@ -1,5 +1,8 @@
 use crate::{
-    domain::utils::derive_key_from_uuid,
+    domain::{
+        dtos::profile_signature::PostQuantumSignatureMode,
+        utils::derive_key_from_uuid,
+    },
     models::{HmacSecretEntry, HmacSecretSet},
 };
 
@@ -59,6 +62,13 @@ pub struct AccountLifeCycle {
     /// verification; only the entry matching `hmac_primary_version` is
     /// used for signing.
     pub(crate) hmac_secrets: HmacSecretSet,
+
+    /// Whether the keys derived from `hmac_secrets` also sign with ML-DSA
+    ///
+    /// `off` (default) or `dual`. Applies to everything the gateway signs
+    /// with a derived key: downstream profiles and federation messages.
+    #[serde(default)]
+    pub post_quantum_signatures: PostQuantumSignatureMode,
 
     /// Operator-supplied secret gating the one-time staff bootstrap web flow
     /// (`/_adm/instance/bootstrap*`). Absent by default — bootstrap stays
@@ -279,6 +289,7 @@ mod tests {
                 secret: SecretResolver::Value("placeholder".to_string()),
             }]),
             staff_bootstrap_secret: None,
+            post_quantum_signatures: Default::default(),
         }
     }
 
