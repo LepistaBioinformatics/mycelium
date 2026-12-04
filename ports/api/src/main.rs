@@ -224,7 +224,7 @@ use tls::{load_tls_acceptor, report_tls_capabilities};
 use tracing::{info, trace, Instrument};
 use tracing_actix_web::TracingLogger;
 use utoipa::OpenApi;
-use utoipa_redoc::{FileConfig, Redoc, Servable};
+use utoipa_redoc::{Redoc, Servable};
 use utoipa_swagger_ui::{oauth, Config, SwaggerUi};
 use uuid::Uuid;
 use webapp::{configure_webapp, ServedWebapp};
@@ -232,25 +232,15 @@ use webapp::{configure_webapp, ServedWebapp};
 #[tokio::main]
 pub async fn main() -> std::io::Result<()> {
     // ? -----------------------------------------------------------------------
-    // ? EXPORT THE UTOIPA_REDOC_CONFIG_FILE ENVIRONMENT VARIABLE
+    // ? LOAD THE REDOC CONFIGURATION
     //
-    // The UTOIPA_REDOC_CONFIG_FILE environment variable should be exported
-    // before the server starts. The variable should contain the path to the
-    // redoc configuration file.
+    // Built into the binary unless UTOIPA_REDOC_CONFIG_FILE names a file. An
+    // unreadable or invalid file refuses the boot here, before any worker
+    // starts.
     //
     // ? -----------------------------------------------------------------------
 
-    if let Err(err) = std::env::var("UTOIPA_REDOC_CONFIG_FILE") {
-        trace!("Error on get env `UTOIPA_REDOC_CONFIG_FILE`: {err}");
-        info!("Env variable `UTOIPA_REDOC_CONFIG_FILE` not set. Setting default value");
-
-        unsafe {
-            std::env::set_var(
-                "UTOIPA_REDOC_CONFIG_FILE",
-                "ports/api/src/openapi/redoc.config.json",
-            );
-        }
-    }
+    let redoc_config = openapi::load_redoc_config()?;
 
     // ? -----------------------------------------------------------------------
     // ? INITIALIZE SERVICES CONFIGURATION
@@ -907,7 +897,10 @@ pub async fn main() -> std::io::Result<()> {
             .service(Redoc::with_url_and_config(
                 "/doc/redoc",
                 ApiDoc::openapi(),
-                FileConfig,
+                {
+                    let redoc_config = redoc_config.clone();
+                    move || redoc_config
+                },
             ))
             .service(
                 SwaggerUi::new("/doc/swagger/{_:.*}")

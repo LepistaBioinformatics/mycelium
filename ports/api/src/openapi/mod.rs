@@ -1,3 +1,7 @@
+mod load_redoc_config;
+
+pub(crate) use load_redoc_config::load_redoc_config;
+
 use crate::modifiers::security::MyceliumSecurity;
 use crate::rest::{
     audit, index, instance, manager, notifications, role_scoped, service, staff,
