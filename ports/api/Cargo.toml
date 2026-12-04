@@ -132,6 +132,15 @@ mycelium-key-value = { workspace = true, optional = true }
 mycelium-moka-cache = { workspace = true, optional = true }
 mycelium-postgres-kv = { workspace = true, optional = true }
 
+# ------------------------------------------------------------------------------
+# Dev dependencies
+# ------------------------------------------------------------------------------
+
+[dev-dependencies]
+# Signs ML-DSA test tokens; the runtime path verifies through
+# `mycelium-http-tools`.
+aws-lc-rs.workspace = true
+
 # ? ----------------------------------------------------------------------------
 # ? BINARIES
 # ? ----------------------------------------------------------------------------

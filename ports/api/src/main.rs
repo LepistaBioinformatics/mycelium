@@ -4,6 +4,7 @@ mod dispatchers;
 mod dtos;
 #[cfg(feature = "federation")]
 mod federation;
+mod identity_provider_keys;
 mod login_tracking;
 mod mcp;
 mod middleware;

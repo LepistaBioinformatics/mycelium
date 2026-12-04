@@ -2563,6 +2563,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "awc",
+ "aws-lc-rs",
  "base64 0.22.1",
  "bytes",
  "chrono",
