@@ -18,6 +18,7 @@ mod revoke_federated_access;
 mod router;
 mod rpc;
 pub(crate) mod settings;
+mod tls;
 mod webapp;
 
 // ? ----------------------------------------------------------------------------
@@ -180,11 +181,6 @@ use myc_postgres_kv::config::{
 use mycelium_base::utils::errors::MappedErrors;
 use oauth2::http::HeaderName;
 use openapi::ApiDoc;
-use openssl::{
-    pkey::PKey,
-    ssl::{SslAcceptor, SslMethod},
-    x509::X509,
-};
 use opentelemetry_instrumentation_actix_web::RequestTracing;
 use otel::initialize_otel;
 use profile_signing::prepare_profile_signing;
@@ -223,6 +219,7 @@ use router::route_request;
 use settings::{ADMIN_API_SCOPE, TOOLS_API_SCOPE};
 use shaku::HasComponent;
 use std::{path::PathBuf, str::FromStr, sync::Arc, sync::Mutex};
+use tls::{load_tls_acceptor, report_tls_capabilities};
 use tracing::{info, trace, Instrument};
 use tracing_actix_web::TracingLogger;
 use utoipa::OpenApi;
@@ -1116,6 +1113,8 @@ pub async fn main() -> std::io::Result<()> {
 
     info!("Listening on Address and Port: {:?}: ", address);
 
+    report_tls_capabilities();
+
     // ? -----------------------------------------------------------------------
     // ? WITH TLS IF CONFIGURED
     // ? -----------------------------------------------------------------------
@@ -1124,45 +1123,9 @@ pub async fn main() -> std::io::Result<()> {
 
         info!("Load TLS cert and key");
 
-        // To create a self-signed temporary cert for testing:
-        //
-        // openssl req
-        //     -x509 \
-        //     -newkey rsa:4096 \
-        //     -nodes \
-        //     -keyout key.pem \
-        //     -out cert.pem \
-        //     -days 365 \
-        //     -subj '/CN=localhost'
-        //
-        let mut builder =
-            SslAcceptor::mozilla_intermediate(SslMethod::tls()).unwrap();
-
-        //
-        // Read the certificate content
-        //
-        let cert_pem = match tls_config.tls_cert.async_get_or_error().await {
-            Ok(path) => path,
-            Err(err) => panic!("Error on get TLS cert path: {err}"),
-        };
-
-        let cert = X509::from_pem(cert_pem.as_bytes())?;
-
-        //
-        // Read the certificate key
-        //
-        let key_pem = match tls_config.tls_key.async_get_or_error().await {
-            Ok(path) => path,
-            Err(err) => panic!("Error on get TLS key path: {err}"),
-        };
-
-        let key = PKey::private_key_from_pem(key_pem.as_bytes())?;
-
-        //
-        // Set the certificate and key
-        //
-        builder.set_certificate(&cert).unwrap();
-        builder.set_private_key(&key).unwrap();
+        let builder = load_tls_acceptor(&tls_config)
+            .await
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
 
         info!("Fire the server with TLS");
         let served = server
