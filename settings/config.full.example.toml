@@ -421,6 +421,13 @@ issuer = "https://accounts.google.com"
 jwksUri = "https://www.googleapis.com/oauth2/v3/certs"
 userInfoUrl = "https://www.googleapis.com/oauth2/v3/userinfo"
 audience = "account-name.apps.googleusercontent.com"
+# Optional -- signature algorithms accepted on this provider's tokens (JOSE
+# names). When omitted, any accepted asymmetric algorithm that fits the key
+# the provider publishes verifies (RSA, ECDSA, EdDSA, ML-DSA), so a provider
+# that rotates to a new algorithm keeps working with no change here. Set it to
+# pin the provider, e.g. to require post-quantum signatures. `none` and the
+# symmetric `HS*` algorithms are never valid values.
+# allowedAlgorithms = ["RS256", "ML-DSA-65"]
 
 [[auth.external.define]]
 # Microsoft 1.0
