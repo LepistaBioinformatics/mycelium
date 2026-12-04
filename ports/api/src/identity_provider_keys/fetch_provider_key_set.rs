@@ -14,6 +14,9 @@ use std::{sync::LazyLock, time::Duration};
 /// Largest provider JWKS document accepted, in bytes
 pub(crate) const PROVIDER_JWKS_MAX_BYTES: usize = 512 * 1024;
 
+/// Upper bound of one JWKS download, connection and body included
+const PROVIDER_JWKS_FETCH_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// How often one provider's key set may be fetched again because a token
 /// named an unknown `kid`
 const KEY_SET_REFETCH_WINDOW: Duration = Duration::from_secs(60);
@@ -108,6 +111,12 @@ async fn download_provider_key_set(
     Ok(key_set)
 }
 
+/// Download the document, never holding more than the accepted size
+///
+/// The body is read chunk by chunk and abandoned as soon as it outgrows
+/// `PROVIDER_JWKS_MAX_BYTES`: neither the declared length nor a check after
+/// buffering bounds what a provider can make the gateway allocate.
+///
 async fn download_document(jwks_uri: &str) -> Result<Vec<u8>, GatewayError> {
     let failure = |step: &str, detail: String| {
         tracing::error!("Error on {step} JWKS: {detail}");
@@ -117,24 +126,38 @@ async fn download_document(jwks_uri: &str) -> Result<Vec<u8>, GatewayError> {
         )
     };
 
-    let response = reqwest::get(jwks_uri)
+    let client = reqwest::Client::builder()
+        .timeout(PROVIDER_JWKS_FETCH_TIMEOUT)
+        .build()
+        .map_err(|err| failure("fetch", err.to_string()))?;
+    let mut response = client
+        .get(jwks_uri)
+        .send()
         .await
         .and_then(reqwest::Response::error_for_status)
         .map_err(|err| failure("fetch", err.to_string()))?;
-    let declared_len = response.content_length().unwrap_or(0) as usize;
-    if declared_len > PROVIDER_JWKS_MAX_BYTES {
-        return Err(failure("fetch", "document too large".to_string()));
-    }
 
-    let document = response
-        .bytes()
+    let mut document = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
         .await
-        .map_err(|err| failure("read", err.to_string()))?;
-    if document.len() > PROVIDER_JWKS_MAX_BYTES {
-        return Err(failure("read", "document too large".to_string()));
+        .map_err(|err| failure("read", err.to_string()))?
+    {
+        if !fits_in_document(document.len(), chunk.len()) {
+            return Err(failure("read", "document too large".to_string()));
+        }
+
+        document.extend_from_slice(&chunk);
     }
 
-    Ok(document.to_vec())
+    Ok(document)
+}
+
+/// Whether one more chunk keeps the document within the accepted size
+fn fits_in_document(received: usize, incoming: usize) -> bool {
+    received
+        .checked_add(incoming)
+        .is_some_and(|total| total <= PROVIDER_JWKS_MAX_BYTES)
 }
 
 fn cache_key(jwks_uri: &str) -> String {
@@ -197,6 +220,14 @@ mod tests {
     use super::*;
     use crate::identity_provider_keys::provider_token_test_doubles::TestProviderKey;
     use serde_json::json;
+
+    #[test]
+    fn a_document_stops_growing_at_the_accepted_size() {
+        assert!(fits_in_document(0, PROVIDER_JWKS_MAX_BYTES));
+        assert!(!fits_in_document(1, PROVIDER_JWKS_MAX_BYTES));
+        assert!(!fits_in_document(PROVIDER_JWKS_MAX_BYTES, 1));
+        assert!(!fits_in_document(usize::MAX, 1));
+    }
 
     #[test]
     fn a_cached_raw_document_is_read_back_with_every_key_family() {
