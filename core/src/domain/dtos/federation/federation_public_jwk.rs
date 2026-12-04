@@ -1,8 +1,10 @@
 use super::PeerKeyAlgorithm;
+use crate::domain::dtos::profile_signature::SigningKeyVersion;
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
+use std::str::FromStr;
 
 /// Members that would carry private key material (RFC 8037 `d`, RFC 9964
 /// `priv`)
@@ -37,9 +39,13 @@ impl FederationPublicJwk {
     /// `None` unless the entry is exactly one of the two key forms a peer
     /// key is recorded from: Ed25519 (`OKP`, `Ed25519`, `EdDSA`, `x` of 32
     /// bytes) or ML-DSA-65 (`AKP`, `ML-DSA-65`, `pub` of 1952 bytes), the
-    /// key being Base64URL without padding.
+    /// key being Base64URL without padding. The `kid` must be a key version
+    /// (a canonical positive integer), which is what every instance
+    /// publishes: any other `kid` names no key a peer can sign with, and
+    /// recording it could only fail the storage of the peer's real keys.
     ///
     pub fn usable_key(&self) -> Option<(PeerKeyAlgorithm, &str)> {
+        SigningKeyVersion::from_str(&self.kid).ok()?;
         let algorithm = self.key_form()?;
         let encoded = match algorithm {
             PeerKeyAlgorithm::EdDsa => self.x.as_deref()?,
@@ -165,6 +171,18 @@ mod tests {
                 post_quantum.public_key.as_deref().unwrap()
             ))
         );
+    }
+
+    #[test]
+    fn a_kid_that_is_not_a_key_version_is_not_a_usable_key() {
+        for kid in ["", "0", "01", "v1", "4294967296", "a-very-long-key-id"] {
+            let key = FederationPublicJwk {
+                kid: kid.to_string(),
+                ..ed25519()
+            };
+
+            assert!(key.usable_key().is_none(), "{kid}");
+        }
     }
 
     #[test]
