@@ -53,3 +53,16 @@ impl SharedClientImpl {
         }))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use redis::Client;
+
+    /// `protocol = "rediss"` only works when the workspace builds the Redis
+    /// client with a TLS feature; without one every such URL is refused
+    #[test]
+    fn a_tls_redis_url_is_accepted_by_the_client() {
+        assert!(Client::open("rediss://:secret@redis.example.com:6380").is_ok());
+        assert!(Client::open("redis://:secret@redis.example.com:6379").is_ok());
+    }
+}

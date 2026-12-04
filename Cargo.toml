@@ -94,7 +94,11 @@ opentelemetry-otlp = { version = "0.33", features = [
     "logs",
 ] }
 rand = "0.8"
-redis = { version = "0.27", features = ["tokio-comp"] }
+# `tokio-native-tls-comp` is what makes `protocol = "rediss"` usable: without
+# a TLS feature the client refuses every `rediss://` URL. native-tls (OpenSSL)
+# rather than the crate's rustls feature, which would enable a second rustls
+# crypto provider (`ring`) next to aws-lc-rs and panic at runtime.
+redis = { version = "0.27", features = ["tokio-comp", "tokio-native-tls-comp"] }
 regex = "1"
 # Use native-tls only to avoid unmaintained rustls-pemfile (RUSTSEC-2025-0134).
 reqwest = { version = "0.11", default-features = false, features = [
