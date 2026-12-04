@@ -1,7 +1,8 @@
 # Shared helpers of the instance federation end-to-end scripts. Sourced, not
 # run. The caller sets API_BIN, CLI_BIN and SIGNER_BIN (empty = build) and
 # NEEDS_SIGNER (1 to build the peer request signer), and may set
-# EXTRA_CONFIG to append TOML to every gateway config.
+# EXTRA_CONFIG to append TOML to every gateway config, and POST_QUANTUM
+# (off, the default, or dual) for postQuantumSignatures of every instance.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORKDIR="$(mktemp -d)"
@@ -9,6 +10,8 @@ RUN_ID="$(date -u +%Y%m%dt%H%M%S)-$RANDOM"
 CONTAINER="myc-federation-e2e-$RUN_ID"
 PIDS=()
 PASSED=0
+POST_QUANTUM="${POST_QUANTUM:-off}"
+case "$POST_QUANTUM" in off|dual) ;; *) echo 'invalid --post-quantum' >&2; exit 2 ;; esac
 
 log() { printf '==> %s\n' "$1"; }
 pass() { PASSED=$((PASSED + 1)); printf '  PASS %s\n' "$1"; }
@@ -26,7 +29,7 @@ cleanup() {
         kill "$pid" 2>/dev/null || true
         wait "$pid" 2>/dev/null || true
     done
-    docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+    docker rm -f -v "$CONTAINER" >/dev/null 2>&1 || true
     [ "$KEEP_WORKDIR" = 1 ] || rm -rf "$WORKDIR"
 }
 trap cleanup EXIT
@@ -119,6 +122,7 @@ supportName = "Mycelium"
 supportEmail = "support@localhost"
 locale = "en-us"
 tokenSecret = { env = "E2E_TOKEN_SECRET" }
+$([ "$POST_QUANTUM" = off ] || printf 'postQuantumSignatures = "%s"' "$POST_QUANTUM")
 hmacPrimaryVersion = 1
 
 [[core.accountLifeCycle.hmacSecrets]]
@@ -211,6 +215,29 @@ signed_post() {
 expect() {
     [ "$3" = "$2" ] || fail "$1: expected $2, got $3"
     pass "$1 -> $2"
+}
+
+# peer_key_algs <database> <peer instance id>: the algorithms of the stored
+# keys of that peer, sorted
+peer_key_algs() {
+    sql "$1" "select coalesce(string_agg(k.alg, ' ' order by k.alg), '') from federation_peer_key k
+              join federation_peer p on p.id = k.peer_id where p.instance_id = '$2'"
+}
+
+# expect_peer_keys <database> <peer instance id> <base url of the peer> <label>:
+# the peer announces, and the database stores, Ed25519 alone (off) or
+# Ed25519 and ML-DSA-65 under one kid (dual)
+expect_peer_keys() {
+    local expected="EdDSA"
+    [ "$POST_QUANTUM" = off ] || expected="EdDSA ML-DSA-65"
+    expect "$4 announces its keys" "$expected" \
+        "$(curl "$3/.well-known/mycelium-instance" | python3 -c '
+import json, sys
+print(" ".join(sorted(key["alg"] for key in json.load(sys.stdin)["keys"])))')"
+    expect "$4 has its keys stored" "$expected" "$(peer_key_algs "$1" "$2")"
+    expect "$4 has one kid stored" 1 \
+        "$(sql "$1" "select count(distinct k.kid) from federation_peer_key k
+                     join federation_peer p on p.id = k.peer_id where p.instance_id = '$2'")"
 }
 
 peer_status() { sql "$1" "select status from federation_peer where instance_id = '$2'"; }

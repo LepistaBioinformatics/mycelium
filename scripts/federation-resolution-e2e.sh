@@ -44,7 +44,10 @@
 #
 # Usage:
 #   scripts/federation-resolution-e2e.sh [--api-bin <myc-api postgres-only+federation>]
-#       [--cli-bin <myc-cli>]
+#       [--cli-bin <myc-cli>] [--post-quantum <off|dual>]
+#
+# --post-quantum dual: both instances sign requests and assertions with
+# Ed25519 and ML-DSA-65; every check below must hold unchanged.
 
 set -euo pipefail
 umask 077
@@ -57,6 +60,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --api-bin) API_BIN="$2"; shift 2 ;;
         --cli-bin) CLI_BIN="$2"; shift 2 ;;
+        --post-quantum) POST_QUANTUM="$2"; shift 2 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -218,6 +222,8 @@ DATABASE_URL="$DB_B" "$CLI_BIN" federation peer add --base-url "$BASE_A" --displ
     --instance-id "$ID_A" --may-assert >"$WORKDIR/cli-b.log" 2>&1 || fail "B could not declare A"
 wait_active fed_a "$ID_B" "B is active on A"
 wait_active fed_b "$ID_A" "A is active on B"
+expect_peer_keys fed_a "$ID_B" "$BASE_B" "B on A"
+expect_peer_keys fed_b "$ID_A" "$BASE_A" "A on B"
 expect "profile.v1 is negotiated on B" profile.v1 \
     "$(sql fed_b "select negotiated_kinds->>0 from federation_peer where instance_id = '$ID_A'")"
 

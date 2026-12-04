@@ -62,6 +62,7 @@ def capture(request: Request):
     return {
         "profile": request.headers.get("x-mycelium-profile"),
         "signature": request.headers.get("x-mycelium-profile-signature"),
+        "signaturePq": request.headers.get("x-mycelium-profile-signature-pq"),
     }
 
 
@@ -69,7 +70,8 @@ def capture(request: Request):
 @app.get("/authenticated")
 def inspect_headers(request: Request):
     return {"profilePresent": "x-mycelium-profile" in request.headers,
-            "signaturePresent": "x-mycelium-profile-signature" in request.headers}
+            "signaturePresent": "x-mycelium-profile-signature" in request.headers,
+            "signaturePqPresent": "x-mycelium-profile-signature-pq" in request.headers}
 
 
 @app.get("/stats")

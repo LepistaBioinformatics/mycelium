@@ -46,7 +46,13 @@
 #       --python <python with SDK-py[fastapi,signature] installed> \
 #       --node <node> --sdk-js-dir <built mycelium-sdk-js checkout> \
 #       --go-bin <built test/profile-signature-consumers/go_app> \
-#       --rust-bin <built test/profile-signature-consumers/rust_app>
+#       --rust-bin <built test/profile-signature-consumers/rust_app> \
+#       [--post-quantum <off|dual>] [--signature-policy <classical|dual>]
+#
+# --post-quantum dual: the gateway also signs with ML-DSA-65
+# (postQuantumSignatures = "dual") and the verifying consumers run with
+# MYC_PROFILE_SIGNATURE_POLICY=dual, unless --signature-policy says otherwise
+# (see profile-signature-e2e-post-quantum-lib.sh). Default: off, policy unset.
 
 set -euo pipefail
 umask 077
@@ -55,6 +61,8 @@ EVIDENCE_DIR=""
 RUN_ID="$(date -u +%Y%m%dt%H%M%S)-$RANDOM"
 INFRA_STARTED=0
 BENCHMARK=0
+POST_QUANTUM=off
+CONSUMER_POLICY=""
 
 API_BIN=""
 PYTHON_BIN="python"
@@ -74,6 +82,8 @@ while [ $# -gt 0 ]; do
         --mode) MODE="$2"; shift 2 ;;
         --evidence-dir) EVIDENCE_DIR="$2"; shift 2 ;;
         --benchmark) BENCHMARK=1; shift ;;
+        --post-quantum) POST_QUANTUM="$2"; shift 2 ;;
+        --signature-policy) CONSUMER_POLICY="$2"; shift 2 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -82,7 +92,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONSUMERS="$REPO_ROOT/test/profile-signature-consumers"
 
 case "$MODE" in standalone|postgres-only|full) ;; *) echo 'invalid mode' >&2; exit 2 ;; esac
+case "$POST_QUANTUM" in off|dual) ;; *) echo 'invalid --post-quantum' >&2; exit 2 ;; esac
+[ -n "$CONSUMER_POLICY" ] || [ "$POST_QUANTUM" = off ] || CONSUMER_POLICY=dual
+case "$CONSUMER_POLICY" in ""|classical|dual) ;; *) echo 'invalid --signature-policy' >&2; exit 2 ;; esac
 source "$REPO_ROOT/scripts/profile-signature-e2e-lib.sh"
+source "$REPO_ROOT/scripts/profile-signature-e2e-post-quantum-lib.sh"
 source "$REPO_ROOT/scripts/hosted-login-lib.sh"
 read -r API_PORT PY_PORT EXPRESS_PORT FASTIFY_PORT GO_PORT RUST_PORT < <("$PYTHON_BIN" - <<'PY'
 import socket
@@ -227,6 +241,7 @@ launch_consumers() {
     if [ "$1" = jwks ]; then
         jwks_env=("MYCELIUM_JWKS_URL=http://127.0.0.1:$API_PORT$JWKS_URL_PATH"
             "MYCELIUM_JWKS_ALLOW_INSECURE_HTTP=true")
+        [ -z "$CONSUMER_POLICY" ] || jwks_env+=("MYC_PROFILE_SIGNATURE_POLICY=$CONSUMER_POLICY")
     fi
 
     env "${jwks_env[@]}" MYC_PROFILE_SIGNATURE_AUDIENCE=py-svc ENVIRONMENT=production \
@@ -274,6 +289,7 @@ supportName = "Mycelium"
 supportEmail = "support@localhost"
 locale = "en-us"
 tokenSecret = { env = "MYC_E2E_TOKEN_SECRET" }
+$([ "$POST_QUANTUM" = off ] || printf 'postQuantumSignatures = "%s"' "$POST_QUANTUM")
 $hmac_block
 
 [core.webhook]
@@ -440,12 +456,13 @@ expect_gateway_status() {
     SCENARIO_STARTED="$started" OBSERVED_STATUS="$status" EXPECTED_STATUS="$expected" HANDLER_BEFORE="$before" HANDLER_AFTER="$after" pass "$label"
 }
 
-# expect_direct <port> <expected status> <label> <profile|-> <signature|->
+# expect_direct <port> <expected status> <label> <profile|-> <signature|-> [<post-quantum signature|->]
 expect_direct() {
     local started="$(date +%s%N)"
-    local port="$1" expected="$2" label="$3" profile="$4" signature="$5" args=() before after status
+    local port="$1" expected="$2" label="$3" profile="$4" signature="$5" pq="${6:--}" args=() before after status
     [ "$profile" = "-" ] || args+=(-H "x-mycelium-profile: $profile")
     [ "$signature" = "-" ] || args+=(-H "x-mycelium-profile-signature: $signature")
+    [ "$pq" = "-" ] || args+=(-H "$PQ_HEADER: $pq")
     before="$(handler_calls "$port")"
     status="$(status_of "${args[@]}" "http://127.0.0.1:$port/whoami")"
     after="$(handler_calls "$port")"
@@ -458,7 +475,7 @@ expect_direct() {
 # ? Scenarios
 # ? ---------------------------------------------------------------------------
 
-log "isolated run $RUN_ID ($MODE)"
+log "isolated run $RUN_ID ($MODE), gateway postQuantumSignatures $POST_QUANTUM, consumer policy ${CONSUMER_POLICY:-unset (classical)}"
 start_infra
 # Cold start: verifying consumers come up before the gateway exists (the key
 # set is fetched on first use), then the gateway boots and reads their
@@ -494,25 +511,32 @@ SERVICE=py-svc
 curl -fsS -H "Authorization: Bearer $JWT" -H "x-psig-control: $PSIG_CONTROL_TOKEN" "http://127.0.0.1:$API_PORT/py-svc/capture" >"$WORKDIR/pair.json"
 PAIR_PROFILE="$(json_field profile <"$WORKDIR/pair.json")"
 PAIR_SIGNATURE="$(json_field signature <"$WORKDIR/pair.json")"
+PAIR_SIGNATURE_PQ="$(pq_signature_of "$WORKDIR/pair.json")"
 [ -n "$PAIR_SIGNATURE" ] && [ "$PAIR_SIGNATURE" != "None" ] || fail "gateway did not send a signature"
 pass "gateway-issued pair captured (aud=py-svc), signature ${#PAIR_SIGNATURE} bytes"
 capture_pair go-svc GO
 capture_pair rust-svc RUST
 
-JWT="$JWT" ACC_ID="$ACC_ID" API_PORT="$API_PORT" PY_PORT="$PY_PORT" EXPRESS_PORT="$EXPRESS_PORT" FASTIFY_PORT="$FASTIFY_PORT" \
-    GO_PORT="$GO_PORT" RUST_PORT="$RUST_PORT" \
-    "$PYTHON_BIN" "$CONSUMERS/extended_scenarios.py" "$WORKDIR" "$MODE"
+if [ "$POST_QUANTUM" = dual ]; then run_post_quantum_scenarios; else expect_classical_only_gateway; fi
+
+if [ "$CONSUMER_POLICY" = dual ]; then
+    log "SKIPPED under consumer policy dual (extended_scenarios.py signs its own JWS with the derived Ed25519 key only: every direct case would be refused for the missing second signature and prove nothing): extended scenarios"
+else
+    JWT="$JWT" ACC_ID="$ACC_ID" API_PORT="$API_PORT" PY_PORT="$PY_PORT" EXPRESS_PORT="$EXPRESS_PORT" FASTIFY_PORT="$FASTIFY_PORT" \
+        GO_PORT="$GO_PORT" RUST_PORT="$RUST_PORT" \
+        "$PYTHON_BIN" "$CONSUMERS/extended_scenarios.py" "$WORKDIR" "$MODE"
+fi
 
 log "2. direct access to consumers (bypassing the gateway)"
 expect_direct "$PY_PORT" 403 "FastAPI: forged unsigned profile -> 403" "$PAIR_PROFILE" -
-expect_direct "$PY_PORT" 403 "FastAPI: tampered profile with valid signature -> 403" "${PAIR_PROFILE}A" "$PAIR_SIGNATURE"
-expect_direct "$PY_PORT" 200 "FastAPI: replay of a valid pair inside the window -> 200 (documented limit)" "$PAIR_PROFILE" "$PAIR_SIGNATURE"
-expect_direct "$EXPRESS_PORT" 403 "Express: pair signed for py-svc rejected by audience -> 403" "$PAIR_PROFILE" "$PAIR_SIGNATURE"
+expect_direct "$PY_PORT" 403 "FastAPI: tampered profile with valid signature -> 403" "${PAIR_PROFILE}A" "$PAIR_SIGNATURE" "$PAIR_SIGNATURE_PQ"
+expect_direct "$PY_PORT" 200 "FastAPI: replay of a valid pair inside the window -> 200 (documented limit)" "$PAIR_PROFILE" "$PAIR_SIGNATURE" "$PAIR_SIGNATURE_PQ"
+expect_direct "$EXPRESS_PORT" 403 "Express: pair signed for py-svc rejected by audience -> 403" "$PAIR_PROFILE" "$PAIR_SIGNATURE" "$PAIR_SIGNATURE_PQ"
 expect_direct "$EXPRESS_PORT" 403 "Express: forged unsigned profile -> 403" "$PAIR_PROFILE" -
-expect_direct "$FASTIFY_PORT" 403 "Fastify: tampered profile -> 403" "${PAIR_PROFILE}A" "$PAIR_SIGNATURE"
-expect_direct "$FASTIFY_PORT" 403 "Fastify: pair signed for py-svc rejected by audience -> 403" "$PAIR_PROFILE" "$PAIR_SIGNATURE"
-expect_compiled_direct Go "$GO_PORT" "$GO_PAIR_PROFILE" "$GO_PAIR_SIGNATURE"
-expect_compiled_direct Rust "$RUST_PORT" "$RUST_PAIR_PROFILE" "$RUST_PAIR_SIGNATURE"
+expect_direct "$FASTIFY_PORT" 403 "Fastify: tampered profile -> 403" "${PAIR_PROFILE}A" "$PAIR_SIGNATURE" "$PAIR_SIGNATURE_PQ"
+expect_direct "$FASTIFY_PORT" 403 "Fastify: pair signed for py-svc rejected by audience -> 403" "$PAIR_PROFILE" "$PAIR_SIGNATURE" "$PAIR_SIGNATURE_PQ"
+expect_compiled_direct Go "$GO_PORT" "$GO_PAIR_PROFILE" "$GO_PAIR_SIGNATURE" "$GO_PAIR_SIGNATURE_PQ"
+expect_compiled_direct Rust "$RUST_PORT" "$RUST_PAIR_PROFILE" "$RUST_PAIR_SIGNATURE" "$RUST_PAIR_SIGNATURE_PQ"
 
 if only_multi_version "3. wrong rollout order: consumers verify, gateway does not sign"; then
     log "3. wrong rollout order: consumers verify, gateway does not sign"

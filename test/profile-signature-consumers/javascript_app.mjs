@@ -28,7 +28,8 @@ const calls = { whoami: 0 }
 const health = () => ({ status: "ok", runId: process.env.PSIG_RUN_ID,
   verification: Boolean(process.env.MYCELIUM_JWKS_URL) })
 const inspect = (headers) => ({ profilePresent: Boolean(headers["x-mycelium-profile"]),
-  signaturePresent: Boolean(headers["x-mycelium-profile-signature"]) })
+  signaturePresent: Boolean(headers["x-mycelium-profile-signature"]),
+  signaturePqPresent: Boolean(headers["x-mycelium-profile-signature-pq"]) })
 const openapi = { openapi: "3.0.3", info: { title: "PSIG synthetic consumer", version: "1" },
   paths: { "/whoami": { get: { operationId: "psigWhoami", responses: { "200": { description: "Account" } } } } } }
 function allowed(headers) {
@@ -40,6 +41,7 @@ function capture(headers) {
   return {
     profile: headers["x-mycelium-profile"] ?? null,
     signature: headers["x-mycelium-profile-signature"] ?? null,
+    signaturePq: headers["x-mycelium-profile-signature-pq"] ?? null,
   }
 }
 

@@ -30,8 +30,9 @@ import (
 )
 
 const (
-	profileHeader   = "x-mycelium-profile"
-	signatureHeader = "x-mycelium-profile-signature"
+	profileHeader     = "x-mycelium-profile"
+	signatureHeader   = "x-mycelium-profile-signature"
+	signaturePQHeader = "x-mycelium-profile-signature-pq"
 )
 
 var whoamiCalls atomic.Int64
@@ -61,8 +62,9 @@ func health(w http.ResponseWriter, _ *http.Request) {
 
 func inspect(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{
-		"profilePresent":   len(r.Header.Values(profileHeader)) > 0,
-		"signaturePresent": len(r.Header.Values(signatureHeader)) > 0,
+		"profilePresent":     len(r.Header.Values(profileHeader)) > 0,
+		"signaturePresent":   len(r.Header.Values(signatureHeader)) > 0,
+		"signaturePqPresent": len(r.Header.Values(signaturePQHeader)) > 0,
 	})
 }
 
@@ -78,8 +80,9 @@ func capture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{
-		"profile":   r.Header.Get(profileHeader),
-		"signature": r.Header.Get(signatureHeader),
+		"profile":     r.Header.Get(profileHeader),
+		"signature":   r.Header.Get(signatureHeader),
+		"signaturePq": r.Header.Get(signaturePQHeader),
 	})
 }
 
