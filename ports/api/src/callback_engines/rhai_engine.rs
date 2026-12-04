@@ -1,5 +1,6 @@
 #![cfg(feature = "rhai")]
 
+use async_trait::async_trait;
 use myc_core::domain::dtos::callback::{
     CallbackContext, CallbackError, CallbackExecutor,
 };
@@ -7,7 +8,6 @@ use rhai::{Dynamic, Engine, Map, Scope, AST};
 use serde_json::Value as JsonValue;
 use shaku::Component;
 use std::sync::Arc;
-use tonic::async_trait;
 
 #[derive(Component)]
 #[shaku(interface = CallbackExecutor)]

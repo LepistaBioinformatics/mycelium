@@ -81,16 +81,19 @@ oauth2 = { version = "4.4", default-features = false, features = ["reqwest", "na
 openssl = ">=0.10.70"
 opentelemetry = { version = "0.33", features = ["trace", "metrics", "logs"] }
 opentelemetry_sdk = { version = "0.33", features = ["rt-tokio"] }
+# `tls-aws-lc`: rustls needs the aws-lc-rs provider to negotiate the hybrid
+# post-quantum key exchange (X25519MLKEM768); the ring provider has none.
+# Exactly one rustls provider may be enabled in the workspace, otherwise
+# rustls cannot pick a default and panics on the first TLS connection.
 opentelemetry-otlp = { version = "0.33", features = [
     "reqwest-client",
     "http-proto",
-    "tls-ring",
+    "tls-aws-lc",
     "grpc-tonic",
     "trace",
     "metrics",
     "logs",
 ] }
-tonic = { version = "0", features = ["tls", "tls-roots"] }
 rand = "0.8"
 redis = { version = "0.27", features = ["tokio-comp"] }
 regex = "1"
@@ -190,7 +193,15 @@ rustls-webpki = "0.103.16"
 # downgrade, buffered data sent after ECH rejection, 1 GiB certificate
 # decompression). Transitive via tokio-rustls → tonic → opentelemetry-otlp.
 #
-rustls = "0.23.46"
+#
+# `prefer-post-quantum` puts the hybrid X25519MLKEM768 first in the client's
+# key shares (without it the group is only supported at low priority). It is
+# a default feature that tokio-rustls turns off, so `ports/api` depends on
+# rustls directly to turn it back on for the OTLP exporter.
+rustls = { version = "0.23.46", default-features = false, features = [
+    "aws_lc_rs",
+    "prefer-post-quantum",
+] }
 #
 # RUSTSEC-2026-0204: force crossbeam-epoch >= 0.9.20 (invalid pointer
 # dereference in the `fmt::Pointer` impl for `Atomic`/`Shared`). Transitive
