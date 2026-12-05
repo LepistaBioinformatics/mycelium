@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - [**breaking**] Sign federation messages with Ed25519 and ML-DSA-65
 
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.0.0-rc.1
+
 ## [10.0.0] - 2026-11-30
 
 ### ⚙️ Miscellaneous Tasks

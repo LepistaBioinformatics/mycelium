@@ -2,7 +2,7 @@
 name = "mycelium-api"
 description = "Provide API ports to the mycelium project."
 
-version = "11.0.0-rc.1"
+version = "11.0.0"
 
 edition.workspace = true
 authors.workspace = true

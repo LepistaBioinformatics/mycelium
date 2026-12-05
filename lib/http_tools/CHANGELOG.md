@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.0.0] - 2026-12-05
+
+### 🧪 Testing
+
+- Keep the signer's debug output out of an assert message
+
 ## [11.0.0-rc.1] - 2026-12-05
 
 ### 🚀 Features
@@ -20,6 +26,10 @@ All notable changes to this project will be documented in this file.
 ### 🚜 Refactor
 
 - *(http-tools)* Share the compact JWS segment reader
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.0.0-rc.1
 
 ## [10.0.0] - 2026-11-30
 
