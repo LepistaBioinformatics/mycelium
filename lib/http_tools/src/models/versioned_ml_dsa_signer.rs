@@ -313,6 +313,6 @@ mod tests {
         let rendered = format!("{:?}", profile_signer());
 
         assert!(rendered.contains("<redacted>"));
-        assert!(rendered.len() < 128, "{rendered}");
+        assert!(rendered.len() < 128);
     }
 }
