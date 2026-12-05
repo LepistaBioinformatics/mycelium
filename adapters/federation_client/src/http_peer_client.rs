@@ -2,13 +2,15 @@ use crate::read_peer_response::read_peer_response;
 
 use async_trait::async_trait;
 use myc_core::domain::{
-    dtos::federation::InstanceSelfDescription, entities::PeerClient,
+    dtos::federation::{InstanceSelfDescription, PeerRequestSignatures},
+    entities::PeerClient,
 };
 use myc_http_tools::settings::{
     INSTANCE_SELF_DESCRIPTION_PATH, PEER_REQUEST_SIGNATURE_KEY,
+    PEER_REQUEST_SIGNATURE_PQ_KEY,
 };
 use mycelium_base::utils::errors::{execution_err, MappedErrors};
-use reqwest::{header::CONTENT_TYPE, Client};
+use reqwest::{header::CONTENT_TYPE, Client, RequestBuilder};
 use std::time::Duration;
 
 /// `PeerClient` over HTTP, with the timeouts of `[core.federation]`
@@ -56,19 +58,33 @@ impl PeerClient for HttpPeerClient {
         base_url: &str,
         path: &str,
         body: Vec<u8>,
-        signature: &str,
+        signatures: &PeerRequestSignatures,
     ) -> Result<Vec<u8>, MappedErrors> {
-        let response = self
+        let request = self
             .client
             .post(format!("{}{path}", trim(base_url)))
             .header(CONTENT_TYPE, "application/json")
-            .header(PEER_REQUEST_SIGNATURE_KEY, signature)
+            .header(PEER_REQUEST_SIGNATURE_KEY, &signatures.classical);
+        let response = with_post_quantum_signature(request, signatures)
             .body(body)
             .send()
             .await
             .map_err(|e| execution_err(format!("peer unreachable: {e}")))?;
 
         read_peer_response(response).await
+    }
+}
+
+/// The ML-DSA-65 signature travels in its own header, only when there is one
+fn with_post_quantum_signature(
+    request: RequestBuilder,
+    signatures: &PeerRequestSignatures,
+) -> RequestBuilder {
+    match &signatures.post_quantum {
+        Some(post_quantum) => {
+            request.header(PEER_REQUEST_SIGNATURE_PQ_KEY, post_quantum)
+        }
+        None => request,
     }
 }
 
@@ -97,9 +113,7 @@ mod tests {
 
         let handle = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.unwrap();
-            let mut buffer = vec![0u8; 8192];
-            let read = socket.read(&mut buffer).await.unwrap();
-            let request = String::from_utf8_lossy(&buffer[..read]).to_string();
+            let request = read_request_head(&mut socket).await;
 
             match response {
                 Some(response) => {
@@ -112,6 +126,26 @@ mod tests {
         });
 
         (base_url, handle)
+    }
+
+    /// Everything received until the header block ends; a request carrying
+    /// an ML-DSA-65 signature does not fit one small read
+    async fn read_request_head(socket: &mut tokio::net::TcpStream) -> String {
+        let mut received = Vec::new();
+        let mut buffer = vec![0u8; 8192];
+        while !received.windows(4).any(|window| window == b"\r\n\r\n") {
+            let read = socket.read(&mut buffer).await.unwrap();
+            if read == 0 {
+                break;
+            }
+            received.extend_from_slice(&buffer[..read]);
+        }
+
+        String::from_utf8_lossy(&received).to_string()
+    }
+
+    fn classical(signature: &str) -> PeerRequestSignatures {
+        PeerRequestSignatures::classical_only(signature)
     }
 
     fn http(status: &str, body: &str) -> String {
@@ -162,7 +196,7 @@ mod tests {
                 &base_url,
                 "/federation/handshake",
                 b"{}".to_vec(),
-                "a.b.c",
+                &classical("a.b.c"),
             )
             .await
             .unwrap();
@@ -173,6 +207,60 @@ mod tests {
         assert!(
             request.contains(&format!("{PEER_REQUEST_SIGNATURE_KEY}: a.b.c"))
         );
+        assert!(!request.contains(PEER_REQUEST_SIGNATURE_PQ_KEY));
+    }
+
+    /// An ML-DSA-65 JWS is about 4.6 KB; it travels whole in its own header
+    #[tokio::test]
+    async fn a_dual_signed_request_carries_both_signature_headers() {
+        let (base_url, server) =
+            serve_once(Some(http("200 OK", r#"{"ok":true}"#))).await;
+        let client = HttpPeerClient::new(2_000).unwrap();
+        let post_quantum = format!("h.p.{}", "s".repeat(4412));
+        let signatures = PeerRequestSignatures {
+            classical: "a.b.c".to_string(),
+            post_quantum: Some(post_quantum.clone()),
+        };
+
+        client
+            .post_signed(&base_url, "/federation/resolve", vec![], &signatures)
+            .await
+            .unwrap();
+        let request = server.await.unwrap();
+
+        assert!(
+            request.contains(&format!("{PEER_REQUEST_SIGNATURE_KEY}: a.b.c"))
+        );
+        assert!(request.contains(&format!(
+            "{PEER_REQUEST_SIGNATURE_PQ_KEY}: {post_quantum}"
+        )));
+    }
+
+    #[tokio::test]
+    async fn reads_a_dual_description_and_skips_what_it_cannot_read() {
+        let document = serde_json::json!({
+            "instanceId": Uuid::nil(),
+            "baseUrl": "https://myc-02.example.com",
+            "version": "11.0.0",
+            "assertionKinds": [],
+            "keys": [
+                {"kty": "OKP", "crv": "Ed25519", "x": "x", "kid": "1",
+                 "use": "sig", "alg": "EdDSA"},
+                {"kty": "AKP", "alg": "ML-DSA-65", "pub": "p".repeat(2603),
+                 "kid": "1", "use": "sig"},
+                {"kty": "FUTURE", "kid": "1"},
+            ],
+        })
+        .to_string();
+        let (base_url, _server) =
+            serve_once(Some(http("200 OK", &document))).await;
+        let client = HttpPeerClient::new(2_000).unwrap();
+
+        let fetched = client.fetch_self_description(&base_url).await.unwrap();
+
+        assert_eq!(fetched.keys.len(), 2);
+        assert_eq!(fetched.keys[1].alg, "ML-DSA-65");
+        assert_eq!(fetched.keys[1].public_key.as_ref().unwrap().len(), 2603);
     }
 
     #[tokio::test]
@@ -192,7 +280,12 @@ mod tests {
         let client = HttpPeerClient::new(2_000).unwrap();
 
         let error = client
-            .post_signed(&base_url, "/federation/handshake", vec![], "a.b.c")
+            .post_signed(
+                &base_url,
+                "/federation/handshake",
+                vec![],
+                &classical("a.b.c"),
+            )
             .await
             .unwrap_err()
             .to_string();

@@ -10,7 +10,9 @@ use uuid::Uuid;
 
 /// Build the self-description this instance publishes (FED-03)
 ///
-/// `keys` are the public halves of every valid federation key (FED-04).
+/// `keys` are the public halves of every valid federation key (FED-04):
+/// one Ed25519 key per version and, while this instance signs in `dual`
+/// mode, the ML-DSA-65 key of the same version under the same `kid`.
 /// Issues `profile.v1` assertions (F3). `role_catalog_url` is set while the
 /// role catalog is published (D-10).
 ///
@@ -50,8 +52,9 @@ mod tests {
     fn key(kid: &str) -> FederationPublicJwk {
         FederationPublicJwk {
             kty: "OKP".to_string(),
-            crv: "Ed25519".to_string(),
-            x: "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo".to_string(),
+            crv: Some("Ed25519".to_string()),
+            x: Some("11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo".to_string()),
+            public_key: None,
             kid: kid.to_string(),
             key_use: "sig".to_string(),
             alg: "EdDSA".to_string(),

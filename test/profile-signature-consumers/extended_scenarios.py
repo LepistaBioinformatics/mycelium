@@ -72,11 +72,12 @@ expected_hash = base64.urlsafe_b64encode(hashlib.sha256(pair["profile"].encode()
 assert payload["ph"] == expected_hash and payload["aud"] == "py-svc"
 record("real gateway JWS verifies with exact profile hash and service audience", 200, 200)
 for path in ("public", "authenticated"):
-    headers = {"x-mycelium-profile": "forged", "x-mycelium-profile-signature": "forged"}
+    headers = {"x-mycelium-profile": "forged", "x-mycelium-profile-signature": "forged",
+               "x-mycelium-profile-signature-pq": "forged"}
     if path == "authenticated":
         headers |= bearer
     status, value = request(api, "/py-svc/" + path, headers)
-    assert value == {"profilePresent": False, "signaturePresent": False}
+    assert value == {"profilePresent": False, "signaturePresent": False, "signaturePqPresent": False}
     record(path + " strips inbound identity and sends no profile/signature", status, 200)
 status, _ = request(api, "/py-svc/authenticated")
 record("authenticated route requires identity", status, 401)

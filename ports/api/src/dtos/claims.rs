@@ -1,7 +1,9 @@
-use jwt::claims::SecondsSinceEpoch;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
+
+/// A NumericDate (RFC 7519 §2): seconds since the Unix epoch
+pub(crate) type SecondsSinceEpoch = u64;
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]

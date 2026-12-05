@@ -70,6 +70,7 @@ mod tests {
                 secret: secret("test-hmac"),
             }]),
             staff_bootstrap_secret: None,
+            post_quantum_signatures: Default::default(),
         }
     }
 

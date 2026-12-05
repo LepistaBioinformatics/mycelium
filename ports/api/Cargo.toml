@@ -71,14 +71,13 @@ hex.workspace = true
 http.workspace = true
 ipnet.workspace = true
 jsonwebtoken.workspace = true
-jwt.workspace = true
 lazy_static.workspace = true
 oauth2.workspace = true
 openssl.workspace = true
 opentelemetry.workspace = true
 opentelemetry_sdk.workspace = true
 opentelemetry-otlp.workspace = true
-tonic.workspace = true
+rustls.workspace = true
 rand.workspace = true
 reqwest.workspace = true
 serde.workspace = true
@@ -131,6 +130,15 @@ mycelium-diesel-sqlite = { workspace = true, optional = true }
 mycelium-key-value = { workspace = true, optional = true }
 mycelium-moka-cache = { workspace = true, optional = true }
 mycelium-postgres-kv = { workspace = true, optional = true }
+
+# ------------------------------------------------------------------------------
+# Dev dependencies
+# ------------------------------------------------------------------------------
+
+[dev-dependencies]
+# Signs ML-DSA test tokens; the runtime path verifies through
+# `mycelium-http-tools`.
+aws-lc-rs.workspace = true
 
 # ? ----------------------------------------------------------------------------
 # ? BINARIES

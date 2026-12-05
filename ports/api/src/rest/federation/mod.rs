@@ -10,6 +10,8 @@ pub(crate) mod verify_with_peer_keys;
 mod vocabulary_endpoints;
 
 #[cfg(test)]
+mod dual_signed_request_over_http_tests;
+#[cfg(test)]
 pub(crate) mod peer_request_test_doubles;
 
 pub(crate) use configure_federation_endpoints::*;

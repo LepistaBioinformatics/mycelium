@@ -1,12 +1,11 @@
 use crate::domain::{
-    dtos::federation::{
-        FederationPeer, FederationPublicJwk, InstanceSelfDescription,
-        NewPeerKey, PeerStatus,
-    },
+    dtos::federation::{FederationPeer, InstanceSelfDescription, PeerStatus},
     entities::{FederationPeerWrite, PeerClient},
 };
 
-use super::{next_peer_status, ContactOutcome};
+use super::{
+    next_peer_status, usable_peer_keys::usable_peer_keys, ContactOutcome,
+};
 
 use mycelium_base::{
     entities::UpdatingResponseKind, utils::errors::MappedErrors,
@@ -17,7 +16,7 @@ use mycelium_base::{
 /// Fetches the peer's self-description and checks it announces the
 /// `instanceId` the operator declared: a different one marks the peer
 /// untrusted and stores nothing, never re-pinning it. On a match the peer's
-/// Ed25519 keys are stored, the assertion kinds both sides support are
+/// Ed25519 and ML-DSA-65 keys are stored, the assertion kinds both sides support are
 /// recorded and the peer becomes active. An unreachable peer counts a
 /// failure and moves through the circuit breaker: degraded, then unreachable
 /// once `max_failures_before_open` is reached (FED-21). Returns the status
@@ -65,7 +64,7 @@ async fn trust(
         .collect();
 
     peer_write_repo
-        .record_keys(peer.id, usable_keys(&description.keys))
+        .record_keys(peer.id, usable_peer_keys(&description.keys))
         .await?;
     peer_write_repo
         .set_negotiated_kinds(peer.id, negotiated)
@@ -87,28 +86,18 @@ async fn settle(
     }
 }
 
-/// The peer's Ed25519 signing keys; anything else is ignored
-fn usable_keys(keys: &[FederationPublicJwk]) -> Vec<NewPeerKey> {
-    keys.iter()
-        .filter(|key| {
-            key.kty == "OKP" && key.crv == "Ed25519" && key.alg == "EdDSA"
-        })
-        .map(|key| NewPeerKey {
-            kid: key.kid.clone(),
-            alg: key.alg.clone(),
-            public_key: key.x.clone(),
-            expires_at: None,
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::dtos::{
-        federation::{FederationPolicy, NewFederationPeer},
+        federation::{
+            FederationPolicy, FederationPublicJwk, NewFederationPeer,
+            NewPeerKey, PeerRequestSignatures,
+        },
         written_by::WrittenBy,
     };
+
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 
     use async_trait::async_trait;
     use chrono::Local;
@@ -139,7 +128,7 @@ mod tests {
             _: &str,
             _: &str,
             _: Vec<u8>,
-            _: &str,
+            _: &PeerRequestSignatures,
         ) -> Result<Vec<u8>, MappedErrors> {
             unreachable!()
         }
@@ -248,8 +237,9 @@ mod tests {
     fn jwk(kid: &str, kty: &str) -> FederationPublicJwk {
         FederationPublicJwk {
             kty: kty.to_string(),
-            crv: "Ed25519".to_string(),
-            x: format!("x-{kid}"),
+            crv: Some("Ed25519".to_string()),
+            x: Some(URL_SAFE_NO_PAD.encode([7u8; 32])),
+            public_key: None,
             kid: kid.to_string(),
             key_use: "sig".to_string(),
             alg: "EdDSA".to_string(),

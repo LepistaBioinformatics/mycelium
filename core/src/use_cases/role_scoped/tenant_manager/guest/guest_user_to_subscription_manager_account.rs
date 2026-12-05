@@ -225,6 +225,7 @@ mod tests {
                 secret: SecretResolver::Value("placeholder".to_string()),
             }]),
             staff_bootstrap_secret: None,
+            post_quantum_signatures: Default::default(),
         }
     }
 

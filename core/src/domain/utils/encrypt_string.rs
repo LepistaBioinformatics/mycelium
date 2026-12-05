@@ -3,12 +3,12 @@ use crate::{
     models::AccountLifeCycle,
 };
 
-use base64::{engine::general_purpose, Engine};
-use mycelium_base::utils::errors::{dto_err, MappedErrors};
-use ring::{
+use aws_lc_rs::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM},
     rand::{SecureRandom, SystemRandom},
 };
+use base64::{engine::general_purpose, Engine};
+use mycelium_base::utils::errors::{dto_err, MappedErrors};
 use tracing::error;
 use uuid::Uuid;
 
@@ -186,6 +186,7 @@ mod tests {
                 secret: SecretResolver::Value("test-hmac".to_string()),
             }]),
             staff_bootstrap_secret: None,
+            post_quantum_signatures: Default::default(),
         }
     }
 

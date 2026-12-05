@@ -33,12 +33,33 @@ pub const DEFAULT_PROFILE_KEY: &str = "x-mycelium-profile";
 ///
 pub const DEFAULT_PROFILE_SIGNATURE_KEY: &str = "x-mycelium-profile-signature";
 
+/// Default post-quantum profile signature key
+///
+/// Carries a second compact JWS (`alg: ML-DSA-65`) over the same claims as
+/// `DEFAULT_PROFILE_SIGNATURE_KEY`. Sent only when the gateway runs with
+/// `postQuantumSignatures = "dual"`, always together with the Ed25519 one.
+/// A separate header because each value stays a standard compact JWS.
+///
+pub const DEFAULT_PROFILE_SIGNATURE_PQ_KEY: &str =
+    "x-mycelium-profile-signature-pq";
+
 /// Signed federation peer request
 ///
 /// Carries the compact JWS (EdDSA, `typ: mycelium-peer-request+jwt`) a peer
 /// instance signs with its federation key over the request (D-9).
 ///
 pub const PEER_REQUEST_SIGNATURE_KEY: &str = "x-mycelium-peer-signature";
+
+/// Post-quantum signature of a federation peer request
+///
+/// Carries a second compact JWS (`alg: ML-DSA-65`, same `typ`, same `kid`)
+/// over the same claims as `PEER_REQUEST_SIGNATURE_KEY`. Sent only when the
+/// calling instance runs with `postQuantumSignatures = "dual"`, always
+/// together with the EdDSA one. A callee that stores an ML-DSA-65 key of the
+/// caller refuses a request without it. About 4.6 KB: any proxy in front of
+/// the callee must accept a header line of that size.
+///
+pub const PEER_REQUEST_SIGNATURE_PQ_KEY: &str = "x-mycelium-peer-signature-pq";
 
 /// Where an instance serves its federation self-description (FED-03)
 pub const INSTANCE_SELF_DESCRIPTION_PATH: &str =
@@ -79,7 +100,12 @@ pub const FEDERATION_RESOLVE_PATH: &str = "/federation/resolve";
 pub const FEDERATION_VOCABULARY_PATH: &str = "/federation/vocabulary";
 
 /// Upper bound of a peer response body read by the federation client
-pub const PEER_RESPONSE_MAX_BYTES: usize = 64 * 1024;
+///
+/// An answer of a peer signing in `dual` mode carries its assertion twice,
+/// once per signature, plus an ML-DSA-65 signature of 4412 characters: the
+/// bound leaves each assertion the 64 KiB a single one had.
+///
+pub const PEER_RESPONSE_MAX_BYTES: usize = 2 * 64 * 1024 + 8 * 1024;
 
 /// Where the gateway is; enables verification in `GatewayProfileData` (same
 /// variable as the SDKs). Either the gateway address, to which
@@ -140,6 +166,15 @@ pub const PROFILE_JWKS_MAX_STALE_SECONDS: u64 = 86_400;
 
 /// Largest accepted `x-mycelium-profile-signature` value, in bytes
 pub const MAX_PROFILE_SIGNATURE_BYTES: usize = 4096;
+
+/// Largest accepted `x-mycelium-profile-signature-pq` value, in bytes
+///
+/// An ML-DSA-65 signature alone is 4412 Base64URL characters.
+///
+pub const MAX_PROFILE_SIGNATURE_PQ_BYTES: usize = 8192;
+
+/// Which signatures a downstream requires: `classical` (default) or `dual`
+pub const PROFILE_SIGNATURE_POLICY_ENV: &str = "MYC_PROFILE_SIGNATURE_POLICY";
 
 /// Default email key
 ///

@@ -72,6 +72,15 @@ tokenSecret = "replaced-at-boot-by-standalone-secret-resolution"
 # `hmacSecrets` to contain a matching `version = 1` entry).
 # hmacPrimaryVersion = 1
 
+# Post-quantum signatures. "off" (default) signs with Ed25519 only, exactly
+# as before. "dual" also derives one ML-DSA-65 key from each `hmacSecrets`
+# entry, publishes it in the profile JWKS under the same `kid` and adds a
+# second signature header, `x-mycelium-profile-signature-pq` (about 4.6 KB
+# and 0.1 ms per forwarded request). Downstream SDKs older than the releases
+# that read the mixed JWKS refuse it: upgrade every downstream service
+# before switching to "dual". See the "Post-quantum signatures" book chapter.
+# postQuantumSignatures = "off"
+
 # At least one entry is required -- placeholder here too, same reason as
 # `tokenSecret` above.
 [[core.accountLifeCycle.hmacSecrets]]

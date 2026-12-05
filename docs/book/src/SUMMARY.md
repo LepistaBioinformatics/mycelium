@@ -16,6 +16,8 @@
     - [Postgres-Only Mode](./26-postgres-only-mode.md)
     - [Standalone Mode](./23-standalone-mode.md)
 - [Serving the Webapp](./30-serving-the-webapp.md)
+- [Post-Quantum Key Exchange in TLS](./32-post-quantum-tls.md)
+- [Post-Quantum Signatures](./33-post-quantum-signatures.md)
 
 # Core Concepts
 

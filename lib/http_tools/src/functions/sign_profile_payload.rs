@@ -1,4 +1,4 @@
-use crate::models::VersionedEd25519Signer;
+use crate::models::ClaimsSigner;
 
 use myc_core::domain::dtos::profile_signature::{
     ProfileHeaderHash, ProfileSignatureAudience, ProfileSignatureClaims,
@@ -12,12 +12,14 @@ use mycelium_base::utils::errors::MappedErrors;
 /// byte (the output of `compress_and_encode_profile_to_base64`). The JWS
 /// carries only `{iat, ph, aud}`: the profile is bound by its SHA-256 hash,
 /// never duplicated. The clock is an input so callers and tests control it.
+/// The signer decides the algorithm: the Ed25519 and the ML-DSA signatures
+/// of one request are issued over identical claims.
 ///
 #[tracing::instrument(name = "sign_profile_payload", skip_all)]
 pub fn sign_profile_payload(
     profile_header: &str,
     audience: ProfileSignatureAudience,
-    signer: &VersionedEd25519Signer,
+    signer: &impl ClaimsSigner,
     issued_at: UnixTimestampSeconds,
 ) -> Result<String, MappedErrors> {
     let claims = ProfileSignatureClaims {
@@ -26,12 +28,13 @@ pub fn sign_profile_payload(
         aud: audience,
     };
 
-    signer.sign_claims(&claims)
+    signer.sign_typed_claims(None, &claims)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::VersionedEd25519Signer;
     use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
     use myc_core::domain::dtos::profile_signature::SigningKeyVersion;
 

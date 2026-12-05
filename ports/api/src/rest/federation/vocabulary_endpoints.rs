@@ -70,5 +70,4 @@ fn sign(
         GUEST_ROLE_VOCABULARY_KIND,
         payload,
     )
-    .map(|jws| ResolutionAnswer::Assertion { jws })
 }

@@ -1,7 +1,10 @@
 use actix_web::{get, web, HttpRequest, HttpResponse, Responder};
 use myc_http_tools::{
     dtos::gateway_profile_data::GatewayProfileData,
-    settings::{DEFAULT_PROFILE_KEY, DEFAULT_PROFILE_SIGNATURE_KEY},
+    settings::{
+        DEFAULT_PROFILE_KEY, DEFAULT_PROFILE_SIGNATURE_KEY,
+        DEFAULT_PROFILE_SIGNATURE_PQ_KEY,
+    },
 };
 use serde_json::json;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -68,6 +71,7 @@ async fn capture(req: HttpRequest) -> impl Responder {
     HttpResponse::Ok().json(json!({
         "profile": header_text(&req, DEFAULT_PROFILE_KEY),
         "signature": header_text(&req, DEFAULT_PROFILE_SIGNATURE_KEY),
+        "signaturePq": header_text(&req, DEFAULT_PROFILE_SIGNATURE_PQ_KEY),
     }))
 }
 
@@ -103,6 +107,8 @@ fn inspect(req: &HttpRequest) -> HttpResponse {
     HttpResponse::Ok().json(json!({
         "profilePresent": headers.contains_key(DEFAULT_PROFILE_KEY),
         "signaturePresent": headers.contains_key(DEFAULT_PROFILE_SIGNATURE_KEY),
+        "signaturePqPresent": headers
+            .contains_key(DEFAULT_PROFILE_SIGNATURE_PQ_KEY),
     }))
 }
 

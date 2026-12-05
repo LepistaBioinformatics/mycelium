@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Mycelium API Gateway Documentation\n"
-"POT-Creation-Date: 2026-11-29T21:56:11-03:00\n"
+"POT-Creation-Date: 2026-12-04T18:17:36-03:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -67,108 +67,116 @@ msgstr "Códigos de erro padrão:"
 msgid "Serving the Webapp"
 msgstr "Servindo o Webapp"
 
-#: src/SUMMARY.md:20
+#: src/SUMMARY.md:19 src/32-post-quantum-tls.md:1
+msgid "Post-Quantum Key Exchange in TLS"
+msgstr "Troca de Chaves Pós-Quântica no TLS"
+
+#: src/SUMMARY.md:20 src/33-post-quantum-signatures.md:1
+msgid "Post-Quantum Signatures"
+msgstr "Assinaturas Pós-Quânticas"
+
+#: src/SUMMARY.md:22
 msgid "Core Concepts"
 msgstr "Conceitos Fundamentais"
 
-#: src/SUMMARY.md:22 src/01-authorization.md:1
+#: src/SUMMARY.md:24 src/01-authorization.md:1
 msgid "Authorization Model"
 msgstr "Modelo de Autorização"
 
-#: src/SUMMARY.md:23 src/11-authentication-flows.md:1
+#: src/SUMMARY.md:25 src/11-authentication-flows.md:1
 msgid "Authentication Flows"
 msgstr "Fluxos de Autenticação"
 
-#: src/SUMMARY.md:24 src/31-login-tracking.md:1
+#: src/SUMMARY.md:26 src/31-login-tracking.md:1
 msgid "Login Tracking and New-Device Alerts"
 msgstr "Rastreamento de Logins e Alertas de Novo Dispositivo"
 
-#: src/SUMMARY.md:25 src/15-account-types.md:1
+#: src/SUMMARY.md:27 src/15-account-types.md:1
 msgid "Account Types and Roles"
 msgstr "Tipos de Conta e Papéis"
 
-#: src/SUMMARY.md:26 src/06-downstream-apis.md:1
+#: src/SUMMARY.md:28 src/06-downstream-apis.md:1
 msgid "Downstream APIs"
 msgstr "APIs Downstream"
 
-#: src/SUMMARY.md:27 src/27-downstream-profile-signature.md:1
+#: src/SUMMARY.md:29 src/27-downstream-profile-signature.md:1
 msgid "Downstream Profile Signature"
 msgstr "Assinatura de Profile Downstream"
 
-#: src/SUMMARY.md:28 src/28-identity-linking.md:1
+#: src/SUMMARY.md:30 src/28-identity-linking.md:1
 #, fuzzy
 msgid "Identity Linking Across Instances"
 msgstr "Vinculação de identidade vs. autenticação"
 
-#: src/SUMMARY.md:29 src/29-federated-grants.md:1
+#: src/SUMMARY.md:31 src/29-federated-grants.md:1
 msgid "Federated Grants"
 msgstr ""
 
-#: src/SUMMARY.md:31
+#: src/SUMMARY.md:33
 msgid "Advanced Topics"
 msgstr "Tópicos Avançados"
 
-#: src/SUMMARY.md:33 src/10-alternative-idps.md:1
+#: src/SUMMARY.md:35 src/10-alternative-idps.md:1
 msgid "Alternative Identity Providers"
 msgstr "Provedores de Identidade Alternativos"
 
-#: src/SUMMARY.md:34 src/12-response-callbacks.md:1
+#: src/SUMMARY.md:36 src/12-response-callbacks.md:1
 msgid "Response Callbacks"
 msgstr "Callbacks de Resposta"
 
-#: src/SUMMARY.md:35 src/16-webhooks.md:1
+#: src/SUMMARY.md:37 src/16-webhooks.md:1
 msgid "Outbound Webhooks"
 msgstr "Webhooks de Saída"
 
-#: src/SUMMARY.md:36 src/17-error-codes.md:1
+#: src/SUMMARY.md:38 src/17-error-codes.md:1
 msgid "Error Codes"
 msgstr "Códigos de Erro"
 
-#: src/SUMMARY.md:37
+#: src/SUMMARY.md:39
 msgid "AI Agent Integration (MCP)"
 msgstr "Integração com Agentes de IA (MCP)"
 
-#: src/SUMMARY.md:38 src/14-json-rpc.md:1
+#: src/SUMMARY.md:40 src/14-json-rpc.md:1
 msgid "JSON-RPC Interface"
 msgstr "Interface JSON-RPC"
 
-#: src/SUMMARY.md:40
+#: src/SUMMARY.md:42
 msgid "Integrations"
 msgstr "Integrações"
 
-#: src/SUMMARY.md:42 src/19-sdk.md:1
+#: src/SUMMARY.md:44 src/19-sdk.md:1
 msgid "SDK Integration Guide"
 msgstr "Guia de Integração do SDK"
 
-#: src/SUMMARY.md:43 src/18-cli.md:1
+#: src/SUMMARY.md:45 src/18-cli.md:1
 msgid "CLI Reference"
 msgstr "Referência da CLI"
 
-#: src/SUMMARY.md:45
+#: src/SUMMARY.md:47
 msgid "Development"
 msgstr "Desenvolvimento"
 
-#: src/SUMMARY.md:47 src/20-encryption-inventory.md:1
+#: src/SUMMARY.md:49 src/20-encryption-inventory.md:1
 msgid "Encryption Inventory"
 msgstr ""
 
-#: src/SUMMARY.md:48 src/21-envelope-encryption-migration.md:1
+#: src/SUMMARY.md:50 src/21-envelope-encryption-migration.md:1
 msgid "Envelope Encryption Migration Guide"
 msgstr ""
 
-#: src/SUMMARY.md:49 src/22-hmac-key-rotation.md:1
+#: src/SUMMARY.md:51 src/22-hmac-key-rotation.md:1
 msgid "HMAC Key Rotation"
 msgstr ""
 
-#: src/SUMMARY.md:50 src/07-running-tests.md:1
+#: src/SUMMARY.md:52 src/07-running-tests.md:1
 msgid "Running Tests"
 msgstr "Executando Testes"
 
-#: src/SUMMARY.md:51 src/08-release-process.md:1
+#: src/SUMMARY.md:53 src/08-release-process.md:1
 msgid "Release Process"
 msgstr "Processo de Lançamento"
 
-#: src/SUMMARY.md:52 src/09-log-cache-tests.md:1
+#: src/SUMMARY.md:54 src/09-log-cache-tests.md:1
 msgid "Log Tests for Cache and Identity Flow"
 msgstr "Testes de Log para Cache e Fluxo de Identidade"
 
@@ -348,7 +356,7 @@ msgstr ""
 "detalhes."
 
 #: src/00-introduction.md:80 src/02-installation.md:104
-#: src/03-quick-start.md:150 src/04-configuration.md:354
+#: src/03-quick-start.md:150 src/04-configuration.md:355
 #: src/05-deploy-locally.md:123
 msgid "Next steps"
 msgstr "Próximos passos"
@@ -416,7 +424,7 @@ msgid "Purpose"
 msgstr "Finalidade"
 
 #: src/02-installation.md:14 src/24-deployment-modes.md:14
-#: src/25-full-mode.md:15
+#: src/25-full-mode.md:15 src/32-post-quantum-tls.md:65
 msgid "PostgreSQL"
 msgstr "PostgreSQL"
 
@@ -981,7 +989,7 @@ msgstr ""
 #: src/04-configuration.md:59 src/04-configuration.md:82
 #: src/04-configuration.md:105 src/04-configuration.md:130
 #: src/04-configuration.md:202 src/04-configuration.md:249
-#: src/04-configuration.md:276 src/06-downstream-apis.md:440
+#: src/04-configuration.md:277 src/06-downstream-apis.md:440
 #: src/06-downstream-apis.md:455 src/12-response-callbacks.md:165
 #: src/12-response-callbacks.md:187 src/20-encryption-inventory.md:16
 #: src/20-encryption-inventory.md:49
@@ -991,7 +999,7 @@ msgstr "Campo"
 #: src/04-configuration.md:59 src/04-configuration.md:82
 #: src/04-configuration.md:105 src/04-configuration.md:130
 #: src/04-configuration.md:202 src/04-configuration.md:249
-#: src/04-configuration.md:276 src/06-downstream-apis.md:187
+#: src/04-configuration.md:277 src/06-downstream-apis.md:187
 #: src/06-downstream-apis.md:440 src/06-downstream-apis.md:455
 #: src/12-response-callbacks.md:165 src/12-response-callbacks.md:187
 #: src/16-webhooks.md:98 src/17-error-codes.md:110 src/17-error-codes.md:124
@@ -1543,11 +1551,19 @@ msgstr ""
 msgid "Client ID or API identifier registered with the provider"
 msgstr "ID de cliente ou identificador de API registrado no provedor"
 
-#: src/04-configuration.md:258
+#: src/04-configuration.md:255
+msgid "`allowedAlgorithms`"
+msgstr "`allowedAlgorithms`"
+
+#: src/04-configuration.md:255
+msgid "Optional. Signature algorithms accepted on this provider's tokens (JOSE names, e.g. `[\"RS256\", \"ML-DSA-65\"]`). When omitted, the key the provider publishes decides, so a provider that changes algorithm keeps working. `none` and `HS*` are never valid. See [Post-Quantum Signatures](./33-post-quantum-signatures.md#identity-provider-tokens)"
+msgstr "Opcional. Algoritmos de assinatura aceitos nos tokens deste provedor (nomes JOSE, por exemplo `[\"RS256\", \"ML-DSA-65\"]`). Quando omitido, a chave publicada pelo provedor decide, de modo que um provedor que troca de algoritmo continua funcionando. `none` e `HS*` nunca são valores válidos. Veja [Assinaturas Pós-Quânticas](./33-post-quantum-signatures.md#tokens-de-provedores-de-identidade)"
+
+#: src/04-configuration.md:259
 msgid "`[api]` — Server and routing"
 msgstr "`[api]` — Servidor e roteamento"
 
-#: src/04-configuration.md:260
+#: src/04-configuration.md:261
 msgid ""
 "```toml\n"
 "[api]\n"
@@ -1566,60 +1582,60 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:278
+#: src/04-configuration.md:279
 msgid "`serviceIp`"
 msgstr ""
 
-#: src/04-configuration.md:278
+#: src/04-configuration.md:279
 msgid "Bind address. `0.0.0.0` listens on all interfaces"
 msgstr "Endereço de escuta. `0.0.0.0` ouve em todas as interfaces"
 
-#: src/04-configuration.md:279
+#: src/04-configuration.md:280
 msgid "`servicePort`"
 msgstr ""
 
-#: src/04-configuration.md:279
+#: src/04-configuration.md:280
 msgid "HTTP port"
 msgstr "Porta HTTP"
 
-#: src/04-configuration.md:280
+#: src/04-configuration.md:281
 msgid "`serviceWorkers`"
 msgstr ""
 
-#: src/04-configuration.md:280
+#: src/04-configuration.md:281
 msgid "Worker threads. Match to CPU count"
 msgstr "Threads de trabalho. Corresponda à contagem de CPUs"
 
-#: src/04-configuration.md:281
+#: src/04-configuration.md:282
 msgid "`gatewayTimeout`"
 msgstr ""
 
-#: src/04-configuration.md:281
+#: src/04-configuration.md:282
 msgid "Request timeout in seconds"
 msgstr "Tempo limite de requisição em segundos"
 
-#: src/04-configuration.md:282
+#: src/04-configuration.md:283
 msgid "`allowedOrigins`"
 msgstr ""
 
-#: src/04-configuration.md:282
+#: src/04-configuration.md:283
 msgid "CORS whitelist. Use `[\"*\"]` in dev only"
 msgstr ""
 
-#: src/04-configuration.md:283
+#: src/04-configuration.md:284
 msgid "`healthCheckInterval`"
 msgstr ""
 
-#: src/04-configuration.md:283
+#: src/04-configuration.md:284
 msgid "How often to probe downstream health endpoints (seconds)"
 msgstr ""
 "Com que frequência verificar os endpoints de saúde downstream (segundos)"
 
-#: src/04-configuration.md:284
+#: src/04-configuration.md:285
 msgid "`trustedProxies`"
 msgstr ""
 
-#: src/04-configuration.md:284
+#: src/04-configuration.md:285
 msgid ""
 "Reverse proxies whose forwarded header carries the client IP, as CIDRs or "
 "bare addresses (default `[]`: the TCP peer address is the client IP). An "
@@ -1629,11 +1645,11 @@ msgstr ""
 "como CIDRs ou endereços simples (padrão `[]`: o endereço do par TCP é o IP "
 "do cliente). Uma entrada inválida impede o gateway de iniciar"
 
-#: src/04-configuration.md:285
+#: src/04-configuration.md:286
 msgid "`trustedProxyHeader`"
 msgstr ""
 
-#: src/04-configuration.md:285
+#: src/04-configuration.md:286
 msgid ""
 "The only header read from a trusted proxy: `\"x-forwarded-for\"` (default) "
 "or `\"forwarded\"` (RFC 7239)"
@@ -1641,13 +1657,13 @@ msgstr ""
 "O único cabeçalho lido de um proxy confiável: `\"x-forwarded-for\"` (padrão) "
 "ou `\"forwarded\"` (RFC 7239)"
 
-#: src/04-configuration.md:287
+#: src/04-configuration.md:288
 msgid "Behind a Kubernetes ingress, trust the ingress controller pods only:"
 msgstr ""
 "Atrás de um ingress do Kubernetes, confie apenas nos pods do controlador de "
 "ingress:"
 
-#: src/04-configuration.md:289
+#: src/04-configuration.md:290
 msgid ""
 "```toml\n"
 "[api]\n"
@@ -1663,7 +1679,7 @@ msgstr ""
 "trustedProxyHeader = \"x-forwarded-for\"\n"
 "```"
 
-#: src/04-configuration.md:295
+#: src/04-configuration.md:296
 msgid ""
 "The client IP resolved this way is shown in login history and new-device "
 "emails. See [Login Tracking → Client IP behind a proxy](./31-login-"
@@ -1673,11 +1689,11 @@ msgstr ""
 "mails de novo dispositivo. Veja [Rastreamento de Logins → IP do cliente "
 "atrás de um proxy](./31-login-tracking.md#ip-do-cliente-atrás-de-um-proxy)."
 
-#: src/04-configuration.md:300
+#: src/04-configuration.md:301
 msgid "`[api.logging]` — Log output"
 msgstr "`[api.logging]` — Saída de log"
 
-#: src/04-configuration.md:302
+#: src/04-configuration.md:303
 msgid ""
 "```toml\n"
 "[api.logging]\n"
@@ -1687,22 +1703,22 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:309
+#: src/04-configuration.md:310
 msgid "File target:"
 msgstr "Destino em arquivo:"
 
-#: src/04-configuration.md:310
+#: src/04-configuration.md:311
 msgid ""
 "```toml\n"
 "target = { file = { path = \"logs/api.log\" } }\n"
 "```"
 msgstr ""
 
-#: src/04-configuration.md:314
+#: src/04-configuration.md:315
 msgid "OpenTelemetry collector:"
 msgstr "Coletor OpenTelemetry:"
 
-#: src/04-configuration.md:315
+#: src/04-configuration.md:316
 msgid ""
 "```toml\n"
 "target = { collector = { name = \"mycelium-api\", host = \"otel-collector\", "
@@ -1710,11 +1726,11 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:321
+#: src/04-configuration.md:322
 msgid "`[api.tls.define]` — TLS (optional)"
 msgstr "`[api.tls.define]` — TLS (opcional)"
 
-#: src/04-configuration.md:323
+#: src/04-configuration.md:324
 msgid ""
 "```toml\n"
 "[api.tls.define]\n"
@@ -1723,22 +1739,22 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/04-configuration.md:329
+#: src/04-configuration.md:330
 msgid "To disable TLS:"
 msgstr "Para desabilitar o TLS:"
 
-#: src/04-configuration.md:330
+#: src/04-configuration.md:331
 msgid ""
 "```toml\n"
 "tls = \"disabled\"\n"
 "```"
 msgstr ""
 
-#: src/04-configuration.md:336
+#: src/04-configuration.md:337
 msgid "`[api.services]` — Downstream services"
 msgstr "`[api.services]` — Serviços downstream"
 
-#: src/04-configuration.md:338
+#: src/04-configuration.md:339
 msgid ""
 "Route configuration lives here. See [Downstream APIs](./06-downstream-"
 "apis.md) for the full guide."
@@ -1746,11 +1762,11 @@ msgstr ""
 "A configuração de rotas fica aqui. Veja as [APIs Downstream](./06-downstream-"
 "apis.md) para o guia completo."
 
-#: src/04-configuration.md:342
+#: src/04-configuration.md:343
 msgid "`[api.webapp]` — Serve the webapp (optional)"
 msgstr "`[api.webapp]` — Servir o webapp (opcional)"
 
-#: src/04-configuration.md:344
+#: src/04-configuration.md:345
 msgid ""
 "Serves a webapp build under `/_app/`. Needs a gateway built with the "
 "`webapp` feature. See [Serving the Webapp](./30-serving-the-webapp.md)."
@@ -1758,7 +1774,7 @@ msgstr ""
 "Serve um build do webapp em `/_app/`. Exige um gateway compilado com a "
 "feature `webapp`. Veja [Servindo o Webapp](./30-serving-the-webapp.md)."
 
-#: src/04-configuration.md:346
+#: src/04-configuration.md:347
 msgid ""
 "```toml\n"
 "[api.webapp]\n"
@@ -1776,13 +1792,13 @@ msgstr ""
 "GET /app-config\n"
 "```"
 
-#: src/04-configuration.md:356
+#: src/04-configuration.md:357
 msgid ""
 "[Downstream APIs](./06-downstream-apis.md) — Configure routes and security"
 msgstr ""
 "[APIs Downstream](./06-downstream-apis.md) — Configure rotas e segurança"
 
-#: src/04-configuration.md:357
+#: src/04-configuration.md:358
 msgid ""
 "[Deploy Locally](./05-deploy-locally.md) — Full environment with Docker "
 "Compose"
@@ -2458,7 +2474,7 @@ msgid ""
 msgstr ""
 
 #: src/26-postgres-only-mode.md:87 src/26-postgres-only-mode.md:88
-#: src/18-cli.md:81
+#: src/18-cli.md:102
 msgid "\"$DATABASE_URL\""
 msgstr ""
 
@@ -3184,6 +3200,952 @@ msgid ""
 msgstr ""
 "Para atualizar o webapp, substitua o conteúdo do `distDir`. Não é preciso "
 "reiniciar: o próximo carregamento da página já pega o novo `index.html`."
+
+#: src/32-post-quantum-tls.md:3
+msgid ""
+"Traffic recorded today can be decrypted later by whoever holds a large "
+"enough quantum computer, if its TLS session keys were agreed with a "
+"classical key exchange (X25519, P-256). The defence is a **hybrid** key "
+"exchange, `X25519MLKEM768`: X25519 combined with ML-KEM-768 (FIPS 203), so "
+"the session stays secret unless both are broken."
+msgstr ""
+"O tráfego gravado hoje pode ser decifrado mais tarde por quem tiver um "
+"computador quântico grande o bastante, se as chaves de sessão TLS tiverem "
+"sido acordadas com uma troca de chaves clássica (X25519, P-256). A defesa é "
+"uma troca de chaves **híbrida**, `X25519MLKEM768`: X25519 combinado com ML-"
+"KEM-768 (FIPS 203), de modo que a sessão permanece secreta a menos que os "
+"dois sejam quebrados."
+
+#: src/32-post-quantum-tls.md:9
+msgid ""
+"The gateway negotiates the hybrid group wherever it is one end of the TLS "
+"connection, and falls back to a classical group when the other end does not "
+"offer it. What it cannot do is configure whatever sits in front of it. This "
+"chapter says what is automatic, what you have to check, and how to check it."
+msgstr ""
+"O gateway negocia o grupo híbrido sempre que é uma das pontas da conexão TLS "
+"e recua para um grupo clássico quando a outra ponta não o oferece. O que ele "
+"não consegue fazer é configurar o que estiver na frente dele. Este capítulo "
+"diz o que é automático, o que você precisa conferir e como conferir."
+
+#: src/32-post-quantum-tls.md:14
+msgid ""
+"**Scope.** This covers the key exchange only; for signatures see [Post-"
+"Quantum Signatures](./33-post-quantum-signatures.md). Server certificates "
+"stay RSA or ECDSA until public certificate authorities issue post-quantum "
+"ones."
+msgstr ""
+"**Escopo.** Isto cobre apenas a troca de chaves; para assinaturas, veja "
+"[Assinaturas Pós-Quânticas](./33-post-quantum-signatures.md). Os "
+"certificados de servidor continuam RSA ou ECDSA até que as autoridades "
+"certificadoras públicas emitam certificados pós-quânticos."
+
+#: src/32-post-quantum-tls.md:20
+msgid "What the gateway does by itself"
+msgstr "O que o gateway faz sozinho"
+
+#: src/32-post-quantum-tls.md:22
+msgid "Connection"
+msgstr "Conexão"
+
+#: src/32-post-quantum-tls.md:22 src/33-post-quantum-signatures.md:72
+msgid "Behaviour"
+msgstr "Comportamento"
+
+#: src/32-post-quantum-tls.md:24
+msgid "Listener (`[api.tls.define]`)"
+msgstr "Listener (`[api.tls.define]`)"
+
+#: src/32-post-quantum-tls.md:24
+msgid "TLS 1.2 and 1.3. Hybrid group preferred when the client offers it"
+msgstr "TLS 1.2 e 1.3. Grupo híbrido preferido quando o cliente o oferece"
+
+#: src/32-post-quantum-tls.md:25
+msgid ""
+"Outbound HTTPS (downstream services, identity providers, webhooks, "
+"federation peers)"
+msgstr ""
+"HTTPS de saída (serviços downstream, provedores de identidade, webhooks, "
+"pares de federação)"
+
+#: src/32-post-quantum-tls.md:25 src/32-post-quantum-tls.md:26
+msgid "Hybrid group offered first"
+msgstr "Grupo híbrido oferecido primeiro"
+
+#: src/32-post-quantum-tls.md:26
+msgid "Telemetry export over gRPC with TLS"
+msgstr "Exportação de telemetria por gRPC com TLS"
+
+#: src/32-post-quantum-tls.md:28
+msgid ""
+"All of it depends on one thing: the OpenSSL the binary is linked against "
+"must be **3.5.6 or newer**. The official images are built on Debian "
+"`trixie`, which satisfies this. A binary you build yourself links the "
+"OpenSSL of the build host; on Debian `bookworm` or Ubuntu 22.04 that is "
+"OpenSSL 3.0, which has no ML-KEM, and every connection silently stays "
+"classical."
+msgstr ""
+"Tudo isso depende de uma coisa: o OpenSSL ao qual o binário está ligado "
+"precisa ser **3.5.6 ou mais novo**. As imagens oficiais são construídas "
+"sobre o Debian `trixie`, que atende a isso. Um binário compilado por você "
+"liga o OpenSSL da máquina de build; no Debian `bookworm` ou no Ubuntu 22.04 "
+"esse é o OpenSSL 3.0, que não tem ML-KEM, e toda conexão permanece clássica "
+"silenciosamente."
+
+#: src/32-post-quantum-tls.md:34
+msgid "At start-up the gateway logs which library it runs with:"
+msgstr "Na inicialização o gateway registra com qual biblioteca está rodando:"
+
+#: src/32-post-quantum-tls.md:36
+msgid ""
+"```text\n"
+"event=\"tls.startup\" tls_library=\"OpenSSL 3.5.10 ...\" "
+"hybrid_key_exchange_available=true\n"
+"```"
+msgstr ""
+"```text\n"
+"event=\"tls.startup\" tls_library=\"OpenSSL 3.5.10 ...\" "
+"hybrid_key_exchange_available=true\n"
+"```"
+
+#: src/32-post-quantum-tls.md:40
+msgid ""
+"`hybrid_key_exchange_available=false` comes with a warning. Rebuild on a "
+"newer base before relying on anything else in this chapter."
+msgstr ""
+"`hybrid_key_exchange_available=false` vem acompanhado de um aviso. Recompile "
+"sobre uma base mais nova antes de contar com qualquer outra coisa deste "
+"capítulo."
+
+#: src/32-post-quantum-tls.md:45
+msgid "When something else terminates TLS"
+msgstr "Quando outro componente termina o TLS"
+
+#: src/32-post-quantum-tls.md:47
+msgid ""
+"If an ingress controller, a reverse proxy or a load balancer terminates TLS, "
+"the client's key exchange happens there and the gateway never sees it. The "
+"gateway does not try to enforce it: it cannot observe that handshake, and a "
+"header reporting it would be forgeable."
+msgstr ""
+"Se um ingress controller, um proxy reverso ou um balanceador de carga "
+"termina o TLS, a troca de chaves do cliente acontece ali e o gateway nunca a "
+"vê. O gateway não tenta impô-la: ele não consegue observar esse handshake, e "
+"um cabeçalho que o relatasse seria falsificável."
+
+#: src/32-post-quantum-tls.md:52
+msgid "In front of the gateway"
+msgstr "Na frente do gateway"
+
+#: src/32-post-quantum-tls.md:52
+msgid "What to check"
+msgstr "O que conferir"
+
+#: src/32-post-quantum-tls.md:54
+msgid "Traefik"
+msgstr "Traefik"
+
+#: src/32-post-quantum-tls.md:54
+msgid ""
+"Version 3.5 or newer. The hybrid group is on by default; a custom "
+"`curvePreferences` list replaces the defaults, so include `X25519MLKEM768` "
+"if you set one"
+msgstr ""
+"Versão 3.5 ou mais nova. O grupo híbrido vem ativado por padrão; uma lista "
+"`curvePreferences` personalizada substitui os padrões, então inclua "
+"`X25519MLKEM768` se você definir uma"
+
+#: src/32-post-quantum-tls.md:55
+msgid "NGINX (and NGINX-based ingress controllers)"
+msgstr "NGINX (e ingress controllers baseados em NGINX)"
+
+#: src/32-post-quantum-tls.md:55
+msgid ""
+"Built against OpenSSL 3.5 or newer, with `ssl_ecdh_curve` left at `auto` or "
+"listing `X25519MLKEM768` first"
+msgstr ""
+"Compilado com OpenSSL 3.5 ou mais novo, com `ssl_ecdh_curve` em `auto` ou "
+"listando `X25519MLKEM768` primeiro"
+
+#: src/32-post-quantum-tls.md:56
+msgid "Managed load balancers"
+msgstr "Balanceadores de carga gerenciados"
+
+#: src/32-post-quantum-tls.md:56
+msgid ""
+"Often opt-in per listener or per TLS policy. Check the provider's "
+"documentation, then verify with the command below"
+msgstr ""
+"Muitas vezes é opcional, por listener ou por política de TLS. Consulte a "
+"documentação do provedor e depois verifique com o comando abaixo"
+
+#: src/32-post-quantum-tls.md:57
+msgid "Anything else"
+msgstr "Qualquer outro"
+
+#: src/32-post-quantum-tls.md:57
+msgid "Verify with the command below"
+msgstr "Verifique com o comando abaixo"
+
+#: src/32-post-quantum-tls.md:59
+msgid ""
+"The hop between that component and the gateway is a separate connection. If "
+"it crosses a network you do not control, give the gateway its own "
+"certificate (`[api.tls.define]`) so that hop is TLS too."
+msgstr ""
+"O trecho entre esse componente e o gateway é uma conexão separada. Se ele "
+"atravessa uma rede que você não controla, dê ao gateway um certificado "
+"próprio (`[api.tls.define]`) para que esse trecho também seja TLS."
+
+#: src/32-post-quantum-tls.md:67
+msgid ""
+"The gateway's PostgreSQL client takes its groups from OpenSSL as well, but "
+"here the **server** decides, and its default is conservative."
+msgstr ""
+"O cliente PostgreSQL do gateway também obtém seus grupos do OpenSSL, mas "
+"aqui quem decide é o **servidor**, e o padrão dele é conservador."
+
+#: src/32-post-quantum-tls.md:70
+msgid ""
+"**PostgreSQL 18 or newer** — the default is `ssl_groups = "
+"'X25519:prime256v1'`. Set `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` "
+"in `postgresql.conf`. The server also needs OpenSSL 3.5 or newer."
+msgstr ""
+"**PostgreSQL 18 ou mais novo** — o padrão é `ssl_groups = "
+"'X25519:prime256v1'`. Defina `ssl_groups = "
+"'X25519MLKEM768:X25519:prime256v1'` no `postgresql.conf`. O servidor também "
+"precisa do OpenSSL 3.5 ou mais novo."
+
+#: src/32-post-quantum-tls.md:73
+msgid "**Earlier versions** use `ssl_ecdh_curve`, which takes a single curve."
+msgstr ""
+"**Versões anteriores** usam `ssl_ecdh_curve`, que aceita uma única curva."
+
+#: src/32-post-quantum-tls.md:77
+msgid "Verifying an endpoint"
+msgstr "Verificando um endpoint"
+
+#: src/32-post-quantum-tls.md:79
+msgid ""
+"`myc-cli` probes an endpoint from the outside and reports what it "
+"negotiates, whatever terminates TLS there:"
+msgstr ""
+"O `myc-cli` sonda um endpoint de fora e informa o que ele negocia, seja qual "
+"for o componente que termina o TLS ali:"
+
+#: src/32-post-quantum-tls.md:83 src/18-cli.md:92
+msgid ""
+"# myc-01.example.com:443: hybrid post-quantum key exchange (X25519MLKEM768) "
+"negotiated over TLSv1.3\n"
+msgstr ""
+"# myc-01.example.com:443: hybrid post-quantum key exchange (X25519MLKEM768) "
+"negotiated over TLSv1.3\n"
+
+#: src/32-post-quantum-tls.md:87
+msgid "Output"
+msgstr "Saída"
+
+#: src/32-post-quantum-tls.md:87 src/27-downstream-profile-signature.md:140
+#: src/28-identity-linking.md:92 src/29-federated-grants.md:42
+#: src/29-federated-grants.md:246 src/17-error-codes.md:41
+#: src/17-error-codes.md:50 src/14-json-rpc.md:383
+#: src/22-hmac-key-rotation.md:122
+msgid "Meaning"
+msgstr "Significado"
+
+#: src/32-post-quantum-tls.md:87
+msgid "Exit status"
+msgstr "Código de saída"
+
+#: src/32-post-quantum-tls.md:89
+msgid "`hybrid post-quantum key exchange ... negotiated`"
+msgstr "`hybrid post-quantum key exchange ... negotiated`"
+
+#: src/32-post-quantum-tls.md:89
+msgid "A client offering only the hybrid group completed the handshake"
+msgstr "Um cliente que oferece apenas o grupo híbrido concluiu o handshake"
+
+#: src/32-post-quantum-tls.md:89
+msgid "0"
+msgstr "0"
+
+#: src/32-post-quantum-tls.md:90
+msgid "`classical key exchange only`"
+msgstr "`classical key exchange only`"
+
+#: src/32-post-quantum-tls.md:90
+msgid "TLS works, but the hybrid group was refused"
+msgstr "O TLS funciona, mas o grupo híbrido foi recusado"
+
+#: src/32-post-quantum-tls.md:90 src/32-post-quantum-tls.md:91
+#: src/32-post-quantum-tls.md:92 src/32-post-quantum-tls.md:93
+msgid "1"
+msgstr "1"
+
+#: src/32-post-quantum-tls.md:91
+msgid "`TLS handshake failed`"
+msgstr "`TLS handshake failed`"
+
+#: src/32-post-quantum-tls.md:91
+msgid "No handshake completes, even with default settings"
+msgstr "Nenhum handshake se completa, nem com as configurações padrão"
+
+#: src/32-post-quantum-tls.md:92 src/29-federated-grants.md:49
+msgid "`unreachable`"
+msgstr "`unreachable`"
+
+#: src/32-post-quantum-tls.md:92
+msgid "No TCP connection"
+msgstr "Sem conexão TCP"
+
+#: src/32-post-quantum-tls.md:93
+msgid "`cannot probe`"
+msgstr "`cannot probe`"
+
+#: src/32-post-quantum-tls.md:93
+msgid "The OpenSSL linked into `myc-cli` predates 3.5"
+msgstr "O OpenSSL ligado ao `myc-cli` é anterior ao 3.5"
+
+#: src/32-post-quantum-tls.md:95
+msgid ""
+"The probe does not validate the certificate, so it also works against "
+"endpoints behind a private certificate authority. Run it from a network "
+"position that matches your clients: from inside the cluster it reaches the "
+"gateway, from outside it reaches the proxy."
+msgstr ""
+"A sonda não valida o certificado, então também funciona contra endpoints "
+"atrás de uma autoridade certificadora privada. Execute-a de uma posição de "
+"rede equivalente à dos seus clientes: de dentro do cluster ela alcança o "
+"gateway, de fora alcança o proxy."
+
+#: src/32-post-quantum-tls.md:100
+msgid "The same check with OpenSSL 3.5 or newer:"
+msgstr "A mesma verificação com o OpenSSL 3.5 ou mais novo:"
+
+#: src/32-post-quantum-tls.md:108 src/33-post-quantum-signatures.md:183
+msgid "References"
+msgstr "Referências"
+
+#: src/32-post-quantum-tls.md:110
+msgid ""
+"OpenSSL 3.5 release notes (default groups): <https://openssl-library.org/"
+"news/openssl-3.5-notes>"
+msgstr ""
+"Notas de lançamento do OpenSSL 3.5 (grupos padrão): <https://openssl-"
+"library.org/news/openssl-3.5-notes>"
+
+#: src/32-post-quantum-tls.md:111
+msgid ""
+"OpenSSL advisory CVE-2026-2673 (fixed in 3.5.6): <https://openssl-"
+"library.org/news/vulnerabilities/>"
+msgstr ""
+"Aviso de segurança do OpenSSL CVE-2026-2673 (corrigido na 3.5.6): <https://"
+"openssl-library.org/news/vulnerabilities/>"
+
+#: src/32-post-quantum-tls.md:112
+msgid ""
+"Traefik 3.5.0 release: <https://github.com/traefik/traefik/releases/tag/"
+"v3.5.0>"
+msgstr ""
+"Lançamento do Traefik 3.5.0: <https://github.com/traefik/traefik/releases/"
+"tag/v3.5.0>"
+
+#: src/32-post-quantum-tls.md:113
+msgid ""
+"NGINX `ssl_ecdh_curve`: <https://nginx.org/en/docs/http/"
+"ngx_http_ssl_module.html#ssl_ecdh_curve>"
+msgstr ""
+"`ssl_ecdh_curve` do NGINX: <https://nginx.org/en/docs/http/"
+"ngx_http_ssl_module.html#ssl_ecdh_curve>"
+
+#: src/32-post-quantum-tls.md:114
+msgid ""
+"PostgreSQL `ssl_groups`: <https://www.postgresql.org/docs/18/runtime-config-"
+"connection.html>"
+msgstr ""
+"`ssl_groups` do PostgreSQL: <https://www.postgresql.org/docs/18/runtime-"
+"config-connection.html>"
+
+#: src/33-post-quantum-signatures.md:3
+msgid ""
+"A signature made with Ed25519, RSA or ECDSA can be forged by whoever holds a "
+"large enough quantum computer. Unlike recorded traffic, a signature only has "
+"to hold at the moment it is checked, so this is not urgent today; it becomes "
+"urgent the day such a computer exists, and by then every verifier must "
+"already know the new keys."
+msgstr ""
+"Uma assinatura feita com Ed25519, RSA ou ECDSA pode ser forjada por quem "
+"tiver um computador quântico grande o bastante. Diferente do tráfego "
+"gravado, uma assinatura só precisa resistir no momento em que é verificada, "
+"então isso não é urgente hoje; passa a ser no dia em que tal computador "
+"existir, e até lá todo verificador já precisa conhecer as chaves novas."
+
+#: src/33-post-quantum-signatures.md:9
+msgid ""
+"The gateway therefore can sign with two algorithms at once: Ed25519, as "
+"before, and **ML-DSA-65** (FIPS 204). A verifier that requires both stays "
+"safe as long as either holds. This chapter covers the three places where the "
+"gateway deals with signatures:"
+msgstr ""
+"Por isso o gateway pode assinar com dois algoritmos ao mesmo tempo: Ed25519, "
+"como antes, e **ML-DSA-65** (FIPS 204). Um verificador que exige as duas "
+"assinaturas continua seguro enquanto qualquer um dos dois resistir. Este "
+"capítulo cobre os três pontos em que o gateway lida com assinaturas:"
+
+#: src/33-post-quantum-signatures.md:14
+msgid "Signature"
+msgstr "Assinatura"
+
+#: src/33-post-quantum-signatures.md:14
+msgid "Who signs"
+msgstr "Quem assina"
+
+#: src/33-post-quantum-signatures.md:14
+msgid "What changed"
+msgstr "O que mudou"
+
+#: src/33-post-quantum-signatures.md:16
+msgid "Tokens of external identity providers"
+msgstr "Tokens de provedores de identidade externos"
+
+#: src/33-post-quantum-signatures.md:16
+msgid "The provider"
+msgstr "O provedor"
+
+#: src/33-post-quantum-signatures.md:16
+msgid ""
+"The gateway accepts whatever algorithm the provider's keys allow, including "
+"ML-DSA"
+msgstr ""
+"O gateway aceita qualquer algoritmo que as chaves do provedor permitam, "
+"incluindo ML-DSA"
+
+#: src/33-post-quantum-signatures.md:17 src/33-post-quantum-signatures.md:51
+msgid "Downstream profile"
+msgstr "Profile downstream"
+
+#: src/33-post-quantum-signatures.md:17
+msgid "The gateway"
+msgstr "O gateway"
+
+#: src/33-post-quantum-signatures.md:17
+msgid "Optional second signature, `x-mycelium-profile-signature-pq`"
+msgstr "Segunda assinatura opcional, `x-mycelium-profile-signature-pq`"
+
+#: src/33-post-quantum-signatures.md:18 src/33-post-quantum-signatures.md:114
+msgid "Instance federation"
+msgstr "Federação de instâncias"
+
+#: src/33-post-quantum-signatures.md:18
+msgid "Each instance"
+msgstr "Cada instância"
+
+#: src/33-post-quantum-signatures.md:18
+msgid "Optional second signature on requests and assertions"
+msgstr "Segunda assinatura opcional em requisições e asserções"
+
+#: src/33-post-quantum-signatures.md:20
+msgid ""
+"For the encryption of traffic, see [Post-Quantum Key Exchange in TLS](./32-"
+"post-quantum-tls.md)."
+msgstr ""
+"Para a criptografia do tráfego, veja [Troca de Chaves Pós-Quântica no TLS](./"
+"32-post-quantum-tls.md)."
+
+#: src/33-post-quantum-signatures.md:25
+msgid "One switch"
+msgstr "Uma única chave de configuração"
+
+#: src/33-post-quantum-signatures.md:27
+msgid ""
+"```toml\n"
+"[core.accountLifeCycle]\n"
+"postQuantumSignatures = \"off\"   # or \"dual\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"[core.accountLifeCycle]\n"
+"postQuantumSignatures = \"off\"   # ou \"dual\"\n"
+"```"
+
+#: src/33-post-quantum-signatures.md:32
+msgid ""
+"`off` (default): Ed25519 only. Headers, published keys and federation "
+"messages are byte for byte what they were before this feature."
+msgstr ""
+"`off` (padrão): apenas Ed25519. Cabeçalhos, chaves publicadas e mensagens de "
+"federação são, byte a byte, o que eram antes desta funcionalidade."
+
+#: src/33-post-quantum-signatures.md:34
+msgid ""
+"`dual`: one ML-DSA-65 key is derived from each entry of `hmacSecrets` (HKDF-"
+"SHA256, a label per purpose), published under the same `kid` as the Ed25519 "
+"key of that version, and used for a second signature over the same claims."
+msgstr ""
+"`dual`: uma chave ML-DSA-65 é derivada de cada entrada de `hmacSecrets` "
+"(HKDF-SHA256, um rótulo por finalidade), publicada sob o mesmo `kid` da "
+"chave Ed25519 daquela versão e usada para uma segunda assinatura sobre as "
+"mesmas claims."
+
+#: src/33-post-quantum-signatures.md:39
+msgid ""
+"There is no key to provision and nothing new to rotate: the keys follow "
+"[HMAC key rotation](./22-hmac-key-rotation.md), and every replica holding "
+"the same secrets derives the same keys. A key that cannot be derived or "
+"fails its self-test refuses the boot."
+msgstr ""
+"Não há chave para provisionar nem nada novo para rotacionar: as chaves "
+"seguem a [rotação de chaves HMAC](./22-hmac-key-rotation.md), e toda réplica "
+"que tem os mesmos segredos deriva as mesmas chaves. Uma chave que não pode "
+"ser derivada ou que falha no autoteste impede a inicialização."
+
+#: src/33-post-quantum-signatures.md:44
+msgid ""
+"Cost of `dual`, measured on one core: about 0.1 ms and 4.6 KB of header per "
+"forwarded request (Ed25519 alone: about 0.015 ms and 246 bytes). Whatever "
+"sits between the gateway and a downstream service must accept a header line "
+"of that size."
+msgstr ""
+"Custo do `dual`, medido em um núcleo: cerca de 0,1 ms e 4,6 KB de cabeçalho "
+"por requisição encaminhada (Ed25519 sozinho: cerca de 0,015 ms e 246 bytes). "
+"O que estiver entre o gateway e um serviço downstream precisa aceitar uma "
+"linha de cabeçalho desse tamanho."
+
+#: src/33-post-quantum-signatures.md:53
+msgid ""
+"In `dual` the gateway sends, next to [`x-mycelium-profile-signature`](./27-"
+"downstream-profile-signature.md):"
+msgstr ""
+"Em `dual` o gateway envia, ao lado de [`x-mycelium-profile-signature`](./27-"
+"downstream-profile-signature.md):"
+
+#: src/33-post-quantum-signatures.md:60
+msgid "and the profile JWKS lists two keys per `kid`:"
+msgstr "e o JWKS de profile lista duas chaves por `kid`:"
+
+#: src/33-post-quantum-signatures.md:63
+#: src/27-downstream-profile-signature.md:112
+msgid "\"keys\""
+msgstr "\"keys\""
+
+#: src/33-post-quantum-signatures.md:64 src/33-post-quantum-signatures.md:65
+#: src/27-downstream-profile-signature.md:113
+msgid "\"kty\""
+msgstr "\"kty\""
+
+#: src/33-post-quantum-signatures.md:64
+#: src/27-downstream-profile-signature.md:113
+msgid "\"OKP\""
+msgstr "\"OKP\""
+
+#: src/33-post-quantum-signatures.md:64
+#: src/27-downstream-profile-signature.md:113
+msgid "\"crv\""
+msgstr "\"crv\""
+
+#: src/33-post-quantum-signatures.md:64
+#: src/27-downstream-profile-signature.md:113
+msgid "\"Ed25519\""
+msgstr "\"Ed25519\""
+
+#: src/33-post-quantum-signatures.md:64
+#: src/27-downstream-profile-signature.md:113
+msgid "\"x\""
+msgstr "\"x\""
+
+#: src/33-post-quantum-signatures.md:64 src/33-post-quantum-signatures.md:65
+msgid "\"...\""
+msgstr "\"...\""
+
+#: src/33-post-quantum-signatures.md:64 src/33-post-quantum-signatures.md:65
+#: src/27-downstream-profile-signature.md:114
+msgid "\"kid\""
+msgstr "\"kid\""
+
+#: src/33-post-quantum-signatures.md:64 src/33-post-quantum-signatures.md:65
+msgid "\"3\""
+msgstr "\"3\""
+
+#: src/33-post-quantum-signatures.md:64 src/33-post-quantum-signatures.md:65
+#: src/27-downstream-profile-signature.md:114
+msgid "\"use\""
+msgstr "\"use\""
+
+#: src/33-post-quantum-signatures.md:64 src/33-post-quantum-signatures.md:65
+#: src/27-downstream-profile-signature.md:114
+msgid "\"sig\""
+msgstr "\"sig\""
+
+#: src/33-post-quantum-signatures.md:64 src/33-post-quantum-signatures.md:65
+#: src/27-downstream-profile-signature.md:114
+msgid "\"alg\""
+msgstr "\"alg\""
+
+#: src/33-post-quantum-signatures.md:64
+#: src/27-downstream-profile-signature.md:114
+msgid "\"EdDSA\""
+msgstr "\"EdDSA\""
+
+#: src/33-post-quantum-signatures.md:65
+msgid "\"AKP\""
+msgstr "\"AKP\""
+
+#: src/33-post-quantum-signatures.md:65
+msgid "\"ML-DSA-65\""
+msgstr "\"ML-DSA-65\""
+
+#: src/33-post-quantum-signatures.md:65
+msgid "\"pub\""
+msgstr "\"pub\""
+
+#: src/33-post-quantum-signatures.md:69
+msgid ""
+"Each verifier (the Python, JavaScript and Go SDKs and the Rust "
+"`GatewayProfileData` extractor) decides what it requires:"
+msgstr ""
+"Cada verificador (os SDKs Python, JavaScript e Go e o extrator Rust "
+"`GatewayProfileData`) decide o que exige:"
+
+#: src/33-post-quantum-signatures.md:72
+#: src/27-downstream-profile-signature.md:146
+msgid "`MYC_PROFILE_SIGNATURE_POLICY`"
+msgstr "`MYC_PROFILE_SIGNATURE_POLICY`"
+
+#: src/33-post-quantum-signatures.md:74
+msgid "`classical` (default)"
+msgstr "`classical` (padrão)"
+
+#: src/33-post-quantum-signatures.md:74
+msgid "Ed25519 required. The `-pq` header is never read"
+msgstr "Ed25519 obrigatório. O cabeçalho `-pq` nunca é lido"
+
+#: src/33-post-quantum-signatures.md:75
+msgid "`dual`"
+msgstr "`dual`"
+
+#: src/33-post-quantum-signatures.md:75
+msgid ""
+"Both required, each valid on its own. A missing second signature is refused "
+"with reason `missing_post_quantum_signature`"
+msgstr ""
+"As duas obrigatórias, cada uma válida por si só. A ausência da segunda "
+"assinatura é recusada com o motivo `missing_post_quantum_signature`"
+
+#: src/33-post-quantum-signatures.md:77
+msgid ""
+"Any other value stops the service at start. `dual` on a runtime that cannot "
+"verify ML-DSA-65 is also a start-up error, never a silent fallback:"
+msgstr ""
+"Qualquer outro valor interrompe o serviço na inicialização. `dual` em um "
+"runtime que não consegue verificar ML-DSA-65 também é um erro de "
+"inicialização, nunca um recuo silencioso:"
+
+#: src/33-post-quantum-signatures.md:80
+#: src/27-downstream-profile-signature.md:186
+#: src/27-downstream-profile-signature.md:207
+msgid "SDK"
+msgstr "SDK"
+
+#: src/33-post-quantum-signatures.md:80 src/20-encryption-inventory.md:57
+msgid "Version"
+msgstr "Versão"
+
+#: src/33-post-quantum-signatures.md:80
+msgid "`dual` needs"
+msgstr "`dual` exige"
+
+#: src/33-post-quantum-signatures.md:82
+msgid "Python (`mycelium-http-tools`)"
+msgstr "Python (`mycelium-http-tools`)"
+
+#: src/33-post-quantum-signatures.md:82
+msgid "0.5.0"
+msgstr "0.5.0"
+
+#: src/33-post-quantum-signatures.md:82
+msgid "`cryptography >= 48.0.0` (pulled by the `signature` extra)"
+msgstr "`cryptography >= 48.0.0` (instalado pelo extra `signature`)"
+
+#: src/33-post-quantum-signatures.md:83
+msgid "JavaScript (`@lepistabioinformatics/mycelium-sdk`)"
+msgstr "JavaScript (`@lepistabioinformatics/mycelium-sdk`)"
+
+#: src/33-post-quantum-signatures.md:83
+msgid "3.0.0"
+msgstr "3.0.0"
+
+#: src/33-post-quantum-signatures.md:83
+msgid "Node >= 24.6 built on OpenSSL >= 3.5"
+msgstr "Node >= 24.6 compilado com OpenSSL >= 3.5"
+
+#: src/33-post-quantum-signatures.md:84
+msgid "Go (`mycelium-sdk-go`)"
+msgstr "Go (`mycelium-sdk-go`)"
+
+#: src/33-post-quantum-signatures.md:84
+msgid "v0.2.0"
+msgstr "v0.2.0"
+
+#: src/33-post-quantum-signatures.md:84
+msgid "Go >= 1.25 (required by the module itself)"
+msgstr "Go >= 1.25 (exigido pelo próprio módulo)"
+
+#: src/33-post-quantum-signatures.md:86
+msgid "Rollout order"
+msgstr "Ordem de rollout"
+
+#: src/33-post-quantum-signatures.md:88
+msgid ""
+"**Order is mandatory.** SDK releases older than the ones above refuse the "
+"whole JWKS of a gateway in `dual` mode, and with it every request."
+msgstr ""
+"**A ordem é obrigatória.** Versões de SDK anteriores às listadas acima "
+"recusam todo o JWKS de um gateway em modo `dual` e, com ele, toda requisição."
+
+#: src/33-post-quantum-signatures.md:91
+msgid ""
+"Upgrade every downstream service to an SDK release from the table. Leave the "
+"policy at its default. Nothing else changes."
+msgstr ""
+"Atualize cada serviço downstream para uma versão de SDK da tabela. Deixe a "
+"política no padrão. Nada mais muda."
+
+#: src/33-post-quantum-signatures.md:93
+msgid "Upgrade the gateway to this release. It still runs `off`."
+msgstr "Atualize o gateway para esta versão. Ele continua rodando em `off`."
+
+#: src/33-post-quantum-signatures.md:94
+msgid ""
+"Set `postQuantumSignatures = \"dual\"` on every gateway replica. Services "
+"keep verifying Ed25519 and ignore the new header."
+msgstr ""
+"Defina `postQuantumSignatures = \"dual\"` em todas as réplicas do gateway. "
+"Os serviços continuam verificando Ed25519 e ignoram o cabeçalho novo."
+
+#: src/33-post-quantum-signatures.md:96
+msgid ""
+"Set `MYC_PROFILE_SIGNATURE_POLICY=dual` in each service, at its own pace."
+msgstr ""
+"Defina `MYC_PROFILE_SIGNATURE_POLICY=dual` em cada serviço, no ritmo de cada "
+"um."
+
+#: src/33-post-quantum-signatures.md:98
+msgid ""
+"Rollback is the same list backwards: policies to `classical` first, then the "
+"gateway to `off`."
+msgstr ""
+"O rollback é a mesma lista de trás para frente: primeiro as políticas para "
+"`classical`, depois o gateway para `off`."
+
+#: src/33-post-quantum-signatures.md:101
+msgid "What changed for verifiers (breaking)"
+msgstr "O que mudou para os verificadores (quebra de compatibilidade)"
+
+#: src/33-post-quantum-signatures.md:103
+msgid ""
+"The JWKS is read **tolerantly**. An entry that is not exactly an Ed25519 or "
+"an ML-DSA-65 public key is skipped; a `kid` listed twice for the same "
+"algorithm is trusted for neither; the document is refused only when no "
+"usable key is left. Before, one unexpected entry refused the document."
+msgstr ""
+"O JWKS é lido de forma **tolerante**. Uma entrada que não seja exatamente "
+"uma chave pública Ed25519 ou ML-DSA-65 é ignorada; um `kid` listado duas "
+"vezes para o mesmo algoritmo não é confiável para nenhuma das duas; o "
+"documento só é recusado quando não sobra nenhuma chave utilizável. Antes, "
+"uma única entrada inesperada recusava o documento."
+
+#: src/33-post-quantum-signatures.md:107
+msgid ""
+"The verification functions of the three SDKs and of the Rust crate take the "
+"headers as one value (profile, signature, optional post-quantum signature) "
+"instead of two strings. Services that use the framework middleware are not "
+"affected."
+msgstr ""
+"As funções de verificação dos três SDKs e do crate Rust recebem os "
+"cabeçalhos como um único valor (profile, assinatura, assinatura pós-quântica "
+"opcional) em vez de duas strings. Serviços que usam o middleware do "
+"framework não são afetados."
+
+#: src/33-post-quantum-signatures.md:116
+msgid ""
+"In `dual` an instance lists its ML-DSA-65 keys in the `keys` array of "
+"`/.well-known/mycelium-instance`, signs every peer request a second time (`x-"
+"mycelium-peer-signature-pq`) and adds `assertionPq` beside each assertion."
+msgstr ""
+"Em `dual`, uma instância lista suas chaves ML-DSA-65 no array `keys` de "
+"`/.well-known/mycelium-instance`, assina cada requisição entre pares uma "
+"segunda vez (`x-mycelium-peer-signature-pq`) e acrescenta `assertionPq` ao "
+"lado de cada asserção."
+
+#: src/33-post-quantum-signatures.md:120
+msgid ""
+"**Downgrade protection.** Once an instance holds an ML-DSA-65 key for a "
+"peer, every request and assertion of that peer must carry a valid second "
+"signature whose claims equal the first. A peer with Ed25519 keys only is "
+"verified as before."
+msgstr ""
+"**Proteção contra downgrade.** Depois que uma instância tem uma chave ML-"
+"DSA-65 de um par, toda requisição e asserção desse par precisa trazer uma "
+"segunda assinatura válida cujas claims sejam iguais às da primeira. Um par "
+"que só tem chaves Ed25519 é verificado como antes."
+
+#: src/33-post-quantum-signatures.md:125
+msgid "Operator notes:"
+msgstr "Notas para operadores:"
+
+#: src/33-post-quantum-signatures.md:127
+msgid ""
+"**Apply the migration on every instance before deploying**, including the "
+"ones that stay `off`: `adapters/diesel_postgres/sql/migrations/"
+"20261204_01_federation_peer_key_post_quantum.sql`. An `off` instance stores "
+"the ML-DSA keys of a peer in `dual` mode; without the migration that peer's "
+"handshake fails. Fresh installs get it from `up.sql`."
+msgstr ""
+"**Aplique a migração em todas as instâncias antes do deploy**, inclusive nas "
+"que permanecem em `off`: `adapters/diesel_postgres/sql/migrations/"
+"20261204_01_federation_peer_key_post_quantum.sql`. Uma instância em `off` "
+"guarda as chaves ML-DSA de um par em modo `dual`; sem a migração, o "
+"handshake desse par falha. Instalações novas já a recebem pelo `up.sql`."
+
+#: src/33-post-quantum-signatures.md:133
+msgid ""
+"An instance of the previous major cannot read the self-description of an "
+"instance in `dual` mode. Keep `off` until every peer is upgraded; `off` ↔ "
+"previous major federation keeps working."
+msgstr ""
+"Uma instância da major anterior não consegue ler a autodescrição de uma "
+"instância em modo `dual`. Mantenha `off` até que todos os pares estejam "
+"atualizados; a federação entre `off` e a major anterior continua funcionando."
+
+#: src/33-post-quantum-signatures.md:136
+msgid ""
+"A peer that goes from `dual` back to `off` is refused until the next "
+"handshake replaces its stored keys."
+msgstr ""
+"Um par que volta de `dual` para `off` é recusado até que o próximo handshake "
+"substitua as chaves guardadas."
+
+#: src/33-post-quantum-signatures.md:138
+msgid ""
+"A link authorised on a replica of the previous release and completed on a "
+"new one fails during a rolling deploy; the user starts the link again."
+msgstr ""
+"Um vínculo autorizado em uma réplica da versão anterior e concluído em uma "
+"nova falha durante um deploy gradual; o usuário inicia o vínculo de novo."
+
+#: src/33-post-quantum-signatures.md:140
+msgid ""
+"The signed state of a link redirect stays Ed25519: it lives for minutes and "
+"would have to be forged within that window."
+msgstr ""
+"O estado assinado do redirecionamento de vínculo continua Ed25519: ele vive "
+"por minutos e teria de ser forjado dentro dessa janela."
+
+#: src/33-post-quantum-signatures.md:143
+msgid ""
+"`myc-cli federation peer list` shows each stored `kid` with its algorithm."
+msgstr ""
+"`myc-cli federation peer list` mostra cada `kid` guardado com seu algoritmo."
+
+#: src/33-post-quantum-signatures.md:147
+msgid "Identity provider tokens"
+msgstr "Tokens de provedores de identidade"
+
+#: src/33-post-quantum-signatures.md:149
+msgid ""
+"Google, Microsoft Entra, Auth0 and others will change their signing "
+"algorithms on their own schedule. The gateway does not need to be told:"
+msgstr ""
+"Google, Microsoft Entra, Auth0 e outros vão trocar seus algoritmos de "
+"assinatura em seus próprios cronogramas. O gateway não precisa ser avisado:"
+
+#: src/33-post-quantum-signatures.md:152
+msgid "The token only names a key (`kid`) and claims an algorithm."
+msgstr "O token apenas nomeia uma chave (`kid`) e declara um algoritmo."
+
+#: src/33-post-quantum-signatures.md:153
+msgid ""
+"The key **published by the provider** decides which algorithms may verify "
+"it: its type, its curve or parameter set, and its `alg` when declared."
+msgstr ""
+"A chave **publicada pelo provedor** decide quais algoritmos podem verificá-"
+"la: seu tipo, sua curva ou conjunto de parâmetros e seu `alg`, quando "
+"declarado."
+
+#: src/33-post-quantum-signatures.md:155
+msgid ""
+"The claimed algorithm must be on the gateway's fixed list (RSA PKCS#1 and "
+"PSS, ECDSA P-256/P-384, EdDSA, ML-DSA-44/65/87), fit that key, and be "
+"allowed for the provider."
+msgstr ""
+"O algoritmo declarado precisa estar na lista fixa do gateway (RSA PKCS#1 e "
+"PSS, ECDSA P-256/P-384, EdDSA, ML-DSA-44/65/87), ser compatível com essa "
+"chave e ser permitido para o provedor."
+
+#: src/33-post-quantum-signatures.md:159
+msgid ""
+"`none` and the symmetric `HS*` family are never accepted, and a token cannot "
+"make an RSA key verify an HMAC or an EC key verify an RSA signature. When a "
+"provider rotates its keys, a token naming an unknown `kid` makes the gateway "
+"fetch the key set again, at most once a minute per provider."
+msgstr ""
+"`none` e a família simétrica `HS*` nunca são aceitos, e um token não "
+"consegue fazer uma chave RSA verificar um HMAC nem uma chave EC verificar "
+"uma assinatura RSA. Quando um provedor rotaciona suas chaves, um token que "
+"nomeia um `kid` desconhecido faz o gateway buscar o conjunto de chaves de "
+"novo, no máximo uma vez por minuto por provedor."
+
+#: src/33-post-quantum-signatures.md:164
+msgid ""
+"To pin a provider to specific algorithms, for instance to require post-"
+"quantum signatures once it offers them:"
+msgstr ""
+"Para fixar um provedor em algoritmos específicos, por exemplo para exigir "
+"assinaturas pós-quânticas quando ele passar a oferecê-las:"
+
+#: src/33-post-quantum-signatures.md:167
+msgid ""
+"```toml\n"
+"[[auth.external.define]]\n"
+"issuer = \"https://accounts.google.com\"\n"
+"jwksUri = \"https://www.googleapis.com/oauth2/v3/certs\"\n"
+"userInfoUrl = \"https://www.googleapis.com/oauth2/v3/userinfo\"\n"
+"audience = \"your-google-client-id\"\n"
+"allowedAlgorithms = [\"ML-DSA-65\"]\n"
+"```"
+msgstr ""
+"```toml\n"
+"[[auth.external.define]]\n"
+"issuer = \"https://accounts.google.com\"\n"
+"jwksUri = \"https://www.googleapis.com/oauth2/v3/certs\"\n"
+"userInfoUrl = \"https://www.googleapis.com/oauth2/v3/userinfo\"\n"
+"audience = \"your-google-client-id\"\n"
+"allowedAlgorithms = [\"ML-DSA-65\"]\n"
+"```"
+
+#: src/33-post-quantum-signatures.md:176
+msgid ""
+"The algorithm that verified a token is recorded on the request span "
+"(`myc.router.token_alg`), and the first token of each algorithm per provider "
+"logs `identity.provider_algorithm_changed`, so a provider's migration is "
+"visible without watching its announcements."
+msgstr ""
+"O algoritmo que verificou um token é registrado no span da requisição "
+"(`myc.router.token_alg`), e o primeiro token de cada algoritmo por provedor "
+"registra `identity.provider_algorithm_changed`, de modo que a migração de um "
+"provedor fica visível sem acompanhar os anúncios dele."
+
+#: src/33-post-quantum-signatures.md:185
+msgid "FIPS 204, _Module-Lattice-Based Digital Signature Standard_ (ML-DSA)"
+msgstr "FIPS 204, _Module-Lattice-Based Digital Signature Standard_ (ML-DSA)"
+
+#: src/33-post-quantum-signatures.md:186
+msgid "RFC 9964, ML-DSA for JOSE and COSE (`kty: AKP`)"
+msgstr "RFC 9964, ML-DSA para JOSE e COSE (`kty: AKP`)"
+
+#: src/33-post-quantum-signatures.md:187
+msgid "NIST IR 8547, _Transition to Post-Quantum Cryptography Standards_"
+msgstr "NIST IR 8547, _Transition to Post-Quantum Cryptography Standards_"
 
 #: src/01-authorization.md:3
 msgid ""
@@ -6928,57 +7890,13 @@ msgstr ""
 "O gateway disponibiliza suas chaves públicas em uma rota pública e sem "
 "autenticação:"
 
-#: src/27-downstream-profile-signature.md:112
-msgid "\"keys\""
-msgstr "\"keys\""
-
-#: src/27-downstream-profile-signature.md:113
-msgid "\"kty\""
-msgstr "\"kty\""
-
-#: src/27-downstream-profile-signature.md:113
-msgid "\"OKP\""
-msgstr "\"OKP\""
-
-#: src/27-downstream-profile-signature.md:113
-msgid "\"crv\""
-msgstr "\"crv\""
-
-#: src/27-downstream-profile-signature.md:113
-msgid "\"Ed25519\""
-msgstr "\"Ed25519\""
-
-#: src/27-downstream-profile-signature.md:113
-msgid "\"x\""
-msgstr "\"x\""
-
 #: src/27-downstream-profile-signature.md:113
 msgid "\"<32-byte public key, base64url>\""
 msgstr "\"<chave pública de 32 bytes, base64url>\""
 
 #: src/27-downstream-profile-signature.md:114
-msgid "\"kid\""
-msgstr "\"kid\""
-
-#: src/27-downstream-profile-signature.md:114
 msgid "\"1\""
 msgstr "\"1\""
-
-#: src/27-downstream-profile-signature.md:114
-msgid "\"use\""
-msgstr "\"use\""
-
-#: src/27-downstream-profile-signature.md:114
-msgid "\"sig\""
-msgstr "\"sig\""
-
-#: src/27-downstream-profile-signature.md:114
-msgid "\"alg\""
-msgstr "\"alg\""
-
-#: src/27-downstream-profile-signature.md:114
-msgid "\"EdDSA\""
-msgstr "\"EdDSA\""
 
 #: src/27-downstream-profile-signature.md:119
 msgid ""
@@ -7034,13 +7952,6 @@ msgstr ""
 msgid "Variable"
 msgstr "Variável"
 
-#: src/27-downstream-profile-signature.md:140 src/28-identity-linking.md:92
-#: src/29-federated-grants.md:42 src/29-federated-grants.md:246
-#: src/17-error-codes.md:41 src/17-error-codes.md:50 src/14-json-rpc.md:383
-#: src/22-hmac-key-rotation.md:122
-msgid "Meaning"
-msgstr "Significado"
-
 #: src/27-downstream-profile-signature.md:142
 msgid "`MYCELIUM_JWKS_URL`"
 msgstr "`MYCELIUM_JWKS_URL`"
@@ -7090,7 +8001,19 @@ msgstr ""
 "aviso é registrado no log); qualquer valor diferente de `true`/`false` é um "
 "erro"
 
-#: src/27-downstream-profile-signature.md:147
+#: src/27-downstream-profile-signature.md:146
+msgid ""
+"Optional. `classical` (default) requires the Ed25519 signature; `dual` also "
+"requires the ML-DSA-65 one the gateway sends in `x-mycelium-profile-"
+"signature-pq` when it runs with `postQuantumSignatures = \"dual\"`. See "
+"[Post-Quantum Signatures](./33-post-quantum-signatures.md)"
+msgstr ""
+"Opcional. `classical` (padrão) exige a assinatura Ed25519; `dual` exige "
+"também a ML-DSA-65 que o gateway envia em `x-mycelium-profile-signature-pq` "
+"quando roda com `postQuantumSignatures = \"dual\"`. Veja [Assinaturas Pós-"
+"Quânticas](./33-post-quantum-signatures.md)"
+
+#: src/27-downstream-profile-signature.md:148
 msgid ""
 "The JWKS URL must use `https://` and must not carry credentials. It comes "
 "**only** from the service configuration: a verifier never follows a key or a "
@@ -7107,11 +8030,11 @@ msgstr ""
 "(veja a [issue #225](https://github.com/LepistaBioinformatics/mycelium/"
 "issues/225))."
 
-#: src/27-downstream-profile-signature.md:154
+#: src/27-downstream-profile-signature.md:155
 msgid "How the keys are kept:"
 msgstr "Como as chaves são mantidas:"
 
-#: src/27-downstream-profile-signature.md:156
+#: src/27-downstream-profile-signature.md:157
 msgid ""
 "**First use:** the set is downloaded on the first signed request, not at "
 "startup. Requests only reach the service through the gateway, so the gateway "
@@ -7126,7 +8049,7 @@ msgstr ""
 "baixado, as requisições falham fechadas (`403`) e o download é tentado de "
 "novo no máximo a cada 5 segundos."
 
-#: src/27-downstream-profile-signature.md:161
+#: src/27-downstream-profile-signature.md:162
 msgid ""
 "**Cache:** the set is reused for the `max-age` announced by the gateway, "
 "bounded to 1 minute..1 day (12 hours when absent), then refreshed."
@@ -7135,7 +8058,7 @@ msgstr ""
 "limitado entre 1 minuto e 1 dia (12 horas quando ausente), e depois "
 "atualizado."
 
-#: src/27-downstream-profile-signature.md:163
+#: src/27-downstream-profile-signature.md:164
 msgid ""
 "**Unknown `kid`:** a signature naming a key version the cached set does not "
 "have triggers one refetch, at most once every 30 seconds, shared by "
@@ -7147,7 +8070,7 @@ msgstr ""
 "segundos, compartilhada entre requisições simultâneas. Assim, uma chave nova "
 "é reconhecida sem reiniciar o serviço."
 
-#: src/27-downstream-profile-signature.md:167
+#: src/27-downstream-profile-signature.md:168
 msgid ""
 "**Gateway unreachable:** a failed refresh keeps the last valid set and is "
 "logged."
@@ -7155,7 +8078,7 @@ msgstr ""
 "**Gateway inacessível:** uma atualização que falha mantém o último conjunto "
 "válido e é registrada no log."
 
-#: src/27-downstream-profile-signature.md:169
+#: src/27-downstream-profile-signature.md:170
 msgid ""
 "**Strict set:** a set with private material, another key type or curve, a "
 "key that is not 32 bytes, or a non-canonical or repeated `kid` is refused as "
@@ -7165,14 +8088,14 @@ msgstr ""
 "ou curva, uma chave que não tem 32 bytes, ou um `kid` não canônico ou "
 "repetido é recusado por inteiro."
 
-#: src/27-downstream-profile-signature.md:172
+#: src/27-downstream-profile-signature.md:173
 msgid ""
 "**Bounded fetch:** 5-second timeout, 64 KiB body, redirects never followed."
 msgstr ""
 "**Busca limitada:** timeout de 5 segundos, corpo de até 64 KiB, "
 "redirecionamentos nunca seguidos."
 
-#: src/27-downstream-profile-signature.md:174
+#: src/27-downstream-profile-signature.md:175
 msgid ""
 "If a signed profile arrives while `MYCELIUM_JWKS_URL` is unset, the verifier "
 "logs one warning per process: the profile is still decoded as before, but "
@@ -7182,7 +8105,7 @@ msgstr ""
 "definida, o verificador registra um aviso por processo: o profile continua "
 "sendo decodificado como antes, mas nada é verificado."
 
-#: src/27-downstream-profile-signature.md:178
+#: src/27-downstream-profile-signature.md:179
 msgid ""
 "Any present but invalid value, including a missing audience, is a "
 "configuration error. Call the startup function of your SDK so a bad setting "
@@ -7199,38 +8122,33 @@ msgstr ""
 "serviço de subir, então use apenas quando o serviço não precisar subir antes "
 "do gateway:"
 
-#: src/27-downstream-profile-signature.md:185
-#: src/27-downstream-profile-signature.md:206
-msgid "SDK"
-msgstr "SDK"
-
-#: src/27-downstream-profile-signature.md:185
+#: src/27-downstream-profile-signature.md:186
 msgid "Startup call (validates the settings)"
 msgstr "Chamada na inicialização (valida as configurações)"
 
-#: src/27-downstream-profile-signature.md:185
+#: src/27-downstream-profile-signature.md:186
 msgid "Opt-in download at startup"
 msgstr "Download opcional na inicialização"
 
-#: src/27-downstream-profile-signature.md:187
+#: src/27-downstream-profile-signature.md:188
 msgid "Python"
 msgstr "Python"
 
-#: src/27-downstream-profile-signature.md:187
+#: src/27-downstream-profile-signature.md:188
 msgid "`configure_profile_signature()`"
 msgstr "`configure_profile_signature()`"
 
-#: src/27-downstream-profile-signature.md:187
+#: src/27-downstream-profile-signature.md:188
 msgid ""
 "`configure_profile_signature(prefetch=True)` (raises `ProfileJwksFetchError`)"
 msgstr ""
 "`configure_profile_signature(prefetch=True)` (lança `ProfileJwksFetchError`)"
 
-#: src/27-downstream-profile-signature.md:188
+#: src/27-downstream-profile-signature.md:189
 msgid "JavaScript"
 msgstr "JavaScript"
 
-#: src/27-downstream-profile-signature.md:188
+#: src/27-downstream-profile-signature.md:189
 msgid ""
 "Fastify: registering `fastifyProfilePlugin`. Express: the settings are read "
 "when the middleware is created"
@@ -7238,7 +8156,7 @@ msgstr ""
 "Fastify: registrar o `fastifyProfilePlugin`. Express: as configurações são "
 "lidas quando o middleware é criado"
 
-#: src/27-downstream-profile-signature.md:188
+#: src/27-downstream-profile-signature.md:189
 msgid ""
 "Pass `signatureVerifier: await prepareProfileSignatureVerifier()` to the "
 "Express middleware or the Fastify plugin"
@@ -7246,25 +8164,25 @@ msgstr ""
 "Passe `signatureVerifier: await prepareProfileSignatureVerifier()` para o "
 "middleware do Express ou para o plugin do Fastify"
 
-#: src/27-downstream-profile-signature.md:189
+#: src/27-downstream-profile-signature.md:190
 msgid "Go"
 msgstr "Go"
 
-#: src/27-downstream-profile-signature.md:189
+#: src/27-downstream-profile-signature.md:190
 msgid "`mycelium.ConfigureProfileSignature(ctx)` returns an error to abort on"
 msgstr ""
 "`mycelium.ConfigureProfileSignature(ctx)` retorna um erro para interromper a "
 "inicialização"
 
-#: src/27-downstream-profile-signature.md:189
+#: src/27-downstream-profile-signature.md:190
 msgid "`verifier.Prefetch(ctx)` on the returned verifier"
 msgstr "`verifier.Prefetch(ctx)` no verificador retornado"
 
-#: src/27-downstream-profile-signature.md:190
+#: src/27-downstream-profile-signature.md:191
 msgid "Rust"
 msgstr "Rust"
 
-#: src/27-downstream-profile-signature.md:190
+#: src/27-downstream-profile-signature.md:191
 msgid ""
 "Register `web::Data<ProfileSignatureVerification>` built with "
 "`ProfileSignatureVerification::from_environment()`"
@@ -7272,11 +8190,11 @@ msgstr ""
 "Registre `web::Data<ProfileSignatureVerification>` criado com "
 "`ProfileSignatureVerification::from_environment()`"
 
-#: src/27-downstream-profile-signature.md:190
+#: src/27-downstream-profile-signature.md:191
 msgid "`verification.prefetch().await`"
 msgstr "`verification.prefetch().await`"
 
-#: src/27-downstream-profile-signature.md:192
+#: src/27-downstream-profile-signature.md:193
 msgid ""
 "When the settings are invalid and no startup call was made, requests fail "
 "with 500 (Rust logs `MYC00043`). An invalid configuration never means "
@@ -7292,7 +8210,7 @@ msgstr ""
 "vão para o log padrão de cada plataforma (`logging` no Python, "
 "`console.warn` no JavaScript, `log/slog` no Go, `tracing` no Rust)."
 
-#: src/27-downstream-profile-signature.md:198
+#: src/27-downstream-profile-signature.md:199
 msgid ""
 "With verification enabled, every SDK entry point verifies **before** "
 "decoding the profile and answers `403 Unable to verify Mycelium profile` on "
@@ -7311,23 +8229,23 @@ msgstr ""
 "genérico sem executar o handler. Veja exemplos no [Guia de Integração do SDK]"
 "(./19-sdk.md) e nos READMEs dos SDKs."
 
-#: src/27-downstream-profile-signature.md:206
+#: src/27-downstream-profile-signature.md:207
 msgid "Install"
 msgstr "Instalação"
 
-#: src/27-downstream-profile-signature.md:206
+#: src/27-downstream-profile-signature.md:207
 msgid "Entry points covered"
 msgstr "Pontos de entrada cobertos"
 
-#: src/27-downstream-profile-signature.md:208
+#: src/27-downstream-profile-signature.md:209
 msgid "Python `mycelium-http-tools`"
 msgstr "Python `mycelium-http-tools`"
 
-#: src/27-downstream-profile-signature.md:208
+#: src/27-downstream-profile-signature.md:209
 msgid "`pip install 'mycelium-http-tools[fastapi,signature]'`"
 msgstr "`pip install 'mycelium-http-tools[fastapi,signature]'`"
 
-#: src/27-downstream-profile-signature.md:208
+#: src/27-downstream-profile-signature.md:209
 msgid ""
 "`get_profile_from_request`, `profile_middleware`, `get_profile_from_header`, "
 "`get_profile_from_header_required`"
@@ -7335,15 +8253,15 @@ msgstr ""
 "`get_profile_from_request`, `profile_middleware`, `get_profile_from_header`, "
 "`get_profile_from_header_required`"
 
-#: src/27-downstream-profile-signature.md:209
+#: src/27-downstream-profile-signature.md:210
 msgid "JavaScript `@lepistabioinformatics/mycelium-sdk`"
 msgstr "JavaScript `@lepistabioinformatics/mycelium-sdk`"
 
-#: src/27-downstream-profile-signature.md:209
+#: src/27-downstream-profile-signature.md:210
 msgid "`jose` is a dependency"
 msgstr "`jose` é uma dependência"
 
-#: src/27-downstream-profile-signature.md:209
+#: src/27-downstream-profile-signature.md:210
 msgid ""
 "Express `profileMiddleware`, `getProfileFromHeaderRequired`; "
 "`fastifyProfilePlugin`"
@@ -7351,31 +8269,31 @@ msgstr ""
 "Express `profileMiddleware`, `getProfileFromHeaderRequired`; "
 "`fastifyProfilePlugin`"
 
-#: src/27-downstream-profile-signature.md:210
+#: src/27-downstream-profile-signature.md:211
 msgid "Go `mycelium-sdk-go`"
 msgstr "Go `mycelium-sdk-go`"
 
-#: src/27-downstream-profile-signature.md:210
+#: src/27-downstream-profile-signature.md:211
 msgid "Standard library only"
 msgstr "Somente a biblioteca padrão"
 
-#: src/27-downstream-profile-signature.md:210
+#: src/27-downstream-profile-signature.md:211
 msgid "`adapters/nethttp`, `adapters/gin`, `adapters/echo` `Middleware`"
 msgstr "`Middleware` de `adapters/nethttp`, `adapters/gin` e `adapters/echo`"
 
-#: src/27-downstream-profile-signature.md:211
+#: src/27-downstream-profile-signature.md:212
 msgid "Rust `mycelium-http-tools`"
 msgstr "Rust `mycelium-http-tools`"
 
-#: src/27-downstream-profile-signature.md:211
+#: src/27-downstream-profile-signature.md:212
 msgid "Part of the crate"
 msgstr "Faz parte do crate"
 
-#: src/27-downstream-profile-signature.md:211
+#: src/27-downstream-profile-signature.md:212
 msgid "`GatewayProfileData` extractor (actix-web)"
 msgstr "Extrator `GatewayProfileData` (actix-web)"
 
-#: src/27-downstream-profile-signature.md:213
+#: src/27-downstream-profile-signature.md:214
 msgid ""
 "The Rust extractor keeps its bearer-token fallback (the profile is fetched "
 "from the gateway) only for requests that carry neither profile header; as "
@@ -7386,32 +8304,32 @@ msgstr ""
 "profile; assim que qualquer um deles estiver presente, o profile assinado "
 "precisa ser verificado."
 
-#: src/27-downstream-profile-signature.md:217
+#: src/27-downstream-profile-signature.md:218
 msgid "Rejections are logged with a stable reason:"
 msgstr "As rejeições são registradas com uma razão estável:"
 
-#: src/27-downstream-profile-signature.md:219
+#: src/27-downstream-profile-signature.md:220
 msgid "Reason"
 msgstr "Razão"
 
-#: src/27-downstream-profile-signature.md:219 src/22-hmac-key-rotation.md:122
+#: src/27-downstream-profile-signature.md:220 src/22-hmac-key-rotation.md:122
 msgid "Typical cause"
 msgstr "Causa típica"
 
-#: src/27-downstream-profile-signature.md:221
+#: src/27-downstream-profile-signature.md:222
 msgid "`missing_signature`"
 msgstr "`missing_signature`"
 
-#: src/27-downstream-profile-signature.md:221
+#: src/27-downstream-profile-signature.md:222
 msgid "Gateway not signing yet (rollout order), or header stripped by a proxy"
 msgstr ""
 "Gateway ainda não assina (ordem de rollout) ou header removido por um proxy"
 
-#: src/27-downstream-profile-signature.md:222
+#: src/27-downstream-profile-signature.md:223
 msgid "`unknown_key`"
 msgstr "`unknown_key`"
 
-#: src/27-downstream-profile-signature.md:222
+#: src/27-downstream-profile-signature.md:223
 msgid ""
 "Version not published by the gateway even after a refetch (the refetch "
 "cooldown was active, or the gateway is unreachable), or a forged `kid`"
@@ -7420,39 +8338,39 @@ msgstr ""
 "mínimo entre buscas estava ativo, ou o gateway está inacessível), ou um "
 "`kid` forjado"
 
-#: src/27-downstream-profile-signature.md:223
+#: src/27-downstream-profile-signature.md:224
 msgid "`invalid_signature`"
 msgstr "`invalid_signature`"
 
-#: src/27-downstream-profile-signature.md:223
+#: src/27-downstream-profile-signature.md:224
 msgid "Forged or corrupted token"
 msgstr "Token forjado ou corrompido"
 
-#: src/27-downstream-profile-signature.md:224
+#: src/27-downstream-profile-signature.md:225
 msgid "`profile_hash_mismatch`"
 msgstr "`profile_hash_mismatch`"
 
-#: src/27-downstream-profile-signature.md:224
+#: src/27-downstream-profile-signature.md:225
 msgid "Profile altered after signing"
 msgstr "Profile alterado depois da assinatura"
 
-#: src/27-downstream-profile-signature.md:225
+#: src/27-downstream-profile-signature.md:226
 msgid "`timestamp_out_of_tolerance`"
 msgstr "`timestamp_out_of_tolerance`"
 
-#: src/27-downstream-profile-signature.md:225
+#: src/27-downstream-profile-signature.md:226
 msgid "Clock skew between hosts, or an old captured pair"
 msgstr "Diferença de relógio entre hosts ou par antigo capturado"
 
-#: src/27-downstream-profile-signature.md:226
+#: src/27-downstream-profile-signature.md:227
 msgid "`audience_mismatch`"
 msgstr "`audience_mismatch`"
 
-#: src/27-downstream-profile-signature.md:226
+#: src/27-downstream-profile-signature.md:227
 msgid "Pair signed for another service"
 msgstr "Par assinado para outro serviço"
 
-#: src/27-downstream-profile-signature.md:227
+#: src/27-downstream-profile-signature.md:228
 msgid ""
 "`unsupported_algorithm`, `malformed_signature`, `invalid_claims`, "
 "`duplicate_header`"
@@ -7460,15 +8378,15 @@ msgstr ""
 "`unsupported_algorithm`, `malformed_signature`, `invalid_claims`, "
 "`duplicate_header`"
 
-#: src/27-downstream-profile-signature.md:227
+#: src/27-downstream-profile-signature.md:228
 msgid "Hostile or broken input"
 msgstr "Entrada hostil ou corrompida"
 
-#: src/27-downstream-profile-signature.md:228
+#: src/27-downstream-profile-signature.md:229
 msgid "`invalid_profile`"
 msgstr "`invalid_profile`"
 
-#: src/27-downstream-profile-signature.md:228
+#: src/27-downstream-profile-signature.md:229
 msgid ""
 "Signature valid but the profile does not decode (SDK/gateway version "
 "mismatch)"
@@ -7476,11 +8394,11 @@ msgstr ""
 "Assinatura válida, mas o profile não decodifica (versões de SDK e gateway "
 "incompatíveis)"
 
-#: src/27-downstream-profile-signature.md:232
+#: src/27-downstream-profile-signature.md:233
 msgid "Rollout and rollback"
 msgstr "Rollout e rollback"
 
-#: src/27-downstream-profile-signature.md:234
+#: src/27-downstream-profile-signature.md:235
 msgid ""
 "**Order is mandatory.** A downstream that verifies behind a gateway that is "
 "not signing yet rejects **every** authenticated request."
@@ -7488,11 +8406,11 @@ msgstr ""
 "**A ordem é obrigatória.** Um downstream que verifica atrás de um gateway "
 "que ainda não assina rejeita **todas** as requisições autenticadas."
 
-#: src/27-downstream-profile-signature.md:237
+#: src/27-downstream-profile-signature.md:238
 msgid "Rollout:"
 msgstr "Rollout:"
 
-#: src/27-downstream-profile-signature.md:239
+#: src/27-downstream-profile-signature.md:240
 msgid ""
 "Upgrade every gateway replica to a version that signs. Downstreams keep "
 "working (they ignore the new header)."
@@ -7500,7 +8418,7 @@ msgstr ""
 "Atualize todas as réplicas do gateway para uma versão que assina. Os "
 "downstreams continuam funcionando (ignoram o header novo)."
 
-#: src/27-downstream-profile-signature.md:241
+#: src/27-downstream-profile-signature.md:242
 msgid ""
 "Confirm signature presence and successful verification using a controlled "
 "synthetic request. Log only status/reason/key version, never the header "
@@ -7510,7 +8428,7 @@ msgstr ""
 "requisição sintética controlada. Registre somente status/motivo/versão da "
 "chave, nunca o valor do header."
 
-#: src/27-downstream-profile-signature.md:243
+#: src/27-downstream-profile-signature.md:244
 msgid ""
 "Upgrade the downstream SDK, set `MYCELIUM_JWKS_URL` and "
 "`MYC_PROFILE_SIGNATURE_AUDIENCE`, and restart. Repeat per service, at its "
@@ -7520,7 +8438,7 @@ msgstr ""
 "`MYC_PROFILE_SIGNATURE_AUDIENCE` e reinicie. Repita para cada serviço, no "
 "ritmo de cada um."
 
-#: src/27-downstream-profile-signature.md:247
+#: src/27-downstream-profile-signature.md:248
 msgid ""
 "Rollback: unset `MYCELIUM_JWKS_URL` in the downstreams (this removes their "
 "protection, a conscious operator decision). The gateway keeps signing; the "
@@ -7530,11 +8448,11 @@ msgstr ""
 "deles, uma decisão consciente do operador). O gateway continua assinando; o "
 "header é ignorado."
 
-#: src/27-downstream-profile-signature.md:253
+#: src/27-downstream-profile-signature.md:254
 msgid "Key rotation"
 msgstr "Rotação de chaves"
 
-#: src/27-downstream-profile-signature.md:255
+#: src/27-downstream-profile-signature.md:256
 msgid ""
 "The profile signing keys rotate **together with the connection-string HMAC "
 "secrets**: follow the HMAC key rotation procedure ([chapter 22](./22-hmac-"
@@ -7545,7 +8463,7 @@ msgstr ""
 "([capítulo 22](./22-hmac-key-rotation.md)). Nenhum serviço downstream muda "
 "em nenhuma etapa:"
 
-#: src/27-downstream-profile-signature.md:260
+#: src/27-downstream-profile-signature.md:261
 msgid ""
 "Add secret v2 to `hmacSecrets` **keeping `hmacPrimaryVersion = 1`**; rolling-"
 "restart the gateway. The JWKS now publishes v1 and v2."
@@ -7554,7 +8472,7 @@ msgstr ""
 "1`**; reinicie o gateway de forma escalonada. O JWKS passa a publicar v1 e "
 "v2."
 
-#: src/27-downstream-profile-signature.md:262
+#: src/27-downstream-profile-signature.md:263
 msgid ""
 "Set `hmacPrimaryVersion = 2` and rolling-restart the gateway. During the "
 "restart old replicas still emit `kid: \"1\"` and new ones `kid: \"2\"`; "
@@ -7567,7 +8485,7 @@ msgstr ""
 "recebem dispara uma nova busca se o conjunto em cache for anterior à etapa "
 "1)."
 
-#: src/27-downstream-profile-signature.md:266
+#: src/27-downstream-profile-signature.md:267
 msgid ""
 "Once v1 is retired from `hmacSecrets` (see chapter 22 for when that is safe "
 "for connection strings), the JWKS stops publishing v1; downstreams drop it "
@@ -7577,7 +8495,7 @@ msgstr ""
 "seguro para as connection strings), o JWKS deixa de publicar a v1; os "
 "downstreams a descartam na próxima atualização."
 
-#: src/27-downstream-profile-signature.md:270
+#: src/27-downstream-profile-signature.md:271
 msgid ""
 "Never replace the secret of an existing version in place: replicas would "
 "sign with different keys under the same `kid` during the rolling restart and "
@@ -7587,7 +8505,7 @@ msgstr ""
 "escalonado as réplicas assinariam com chaves diferentes sob o mesmo `kid` e "
 "os downstreams rejeitariam parte do tráfego. Sempre adicione uma versão nova."
 
-#: src/27-downstream-profile-signature.md:274
+#: src/27-downstream-profile-signature.md:275
 msgid ""
 "**Compromised secret:** an HMAC secret leak compromises both connection "
 "strings and profile signatures of that version. Rotate to a new primary "
@@ -7610,7 +8528,7 @@ msgstr ""
 "janela de timestamp não protege contra quem tem o segredo e consegue assinar "
 "tokens novos."
 
-#: src/27-downstream-profile-signature.md:284
+#: src/27-downstream-profile-signature.md:285
 msgid ""
 "The gateway derives its keys once per process; changing them requires a "
 "gateway restart (no hot reload)."
@@ -7618,7 +8536,7 @@ msgstr ""
 "O gateway deriva suas chaves uma vez por processo; trocá-las exige reiniciar "
 "o gateway (não há recarga a quente)."
 
-#: src/27-downstream-profile-signature.md:287
+#: src/27-downstream-profile-signature.md:288
 msgid ""
 "**Standalone mode** keeps a single HMAC secret (the one it resolves or "
 "generates and persists at first boot) as version `1`, whatever `hmacSecrets` "
@@ -7633,11 +8551,11 @@ msgstr ""
 "esse segredo troca a chave sob o mesmo `kid`, então reinicie os serviços "
 "downstream depois de fazê-lo."
 
-#: src/27-downstream-profile-signature.md:295
+#: src/27-downstream-profile-signature.md:296
 msgid "Security limits"
 msgstr "Limites de segurança"
 
-#: src/27-downstream-profile-signature.md:297
+#: src/27-downstream-profile-signature.md:298
 msgid ""
 "**Replay inside the window.** A captured `(profile, signature)` pair is "
 "accepted again until `iat + tolerance`. There is no nonce or replay cache. "
@@ -7649,7 +8567,7 @@ msgstr ""
 "`MYC_PROFILE_SIGNATURE_AUDIENCE` obrigatória impede reenviar um par para "
 "outro serviço."
 
-#: src/27-downstream-profile-signature.md:301
+#: src/27-downstream-profile-signature.md:302
 msgid ""
 "**The JWKS is the trust anchor.** Serve it over TLS and point "
 "`MYCELIUM_JWKS_URL` at the gateway itself, never at a location an untrusted "
@@ -7659,7 +8577,7 @@ msgstr ""
 "`MYCELIUM_JWKS_URL` para o próprio gateway, nunca para um endereço "
 "controlado por terceiros não confiáveis."
 
-#: src/27-downstream-profile-signature.md:304
+#: src/27-downstream-profile-signature.md:305
 msgid ""
 "**Only the profile is signed.** `x-mycelium-email`, `x-mycelium-role`, `x-"
 "mycelium-scope` and other headers are not covered; derive identity and "
@@ -7669,7 +8587,7 @@ msgstr ""
 "mycelium-scope` e os demais headers não são cobertos; derive identidade e "
 "autorização do profile verificado."
 
-#: src/27-downstream-profile-signature.md:307
+#: src/27-downstream-profile-signature.md:308
 msgid ""
 "**No method, path or body binding.** The signature proves who the caller is, "
 "not which request they sent."
@@ -7677,7 +8595,7 @@ msgstr ""
 "**Sem vínculo com método, caminho ou corpo.** A assinatura prova quem está "
 "chamando, não qual requisição foi enviada."
 
-#: src/27-downstream-profile-signature.md:309
+#: src/27-downstream-profile-signature.md:310
 msgid ""
 "**Not encryption.** The profile remains readable by anyone who sees the "
 "request; use TLS between gateway and services."
@@ -7685,11 +8603,11 @@ msgstr ""
 "**Não é criptografia.** O profile continua legível para quem vê a "
 "requisição; use TLS entre o gateway e os serviços."
 
-#: src/27-downstream-profile-signature.md:313
+#: src/27-downstream-profile-signature.md:314
 msgid "Reproducing the integration checks"
 msgstr "Reproduzindo as verificações integradas"
 
-#: src/27-downstream-profile-signature.md:315
+#: src/27-downstream-profile-signature.md:316
 msgid ""
 "From a prepared monorepo checkout, use the local SDKs and a binary built "
 "with exactly one mode. The driver installs nothing and uses loopback-only "
@@ -7703,33 +8621,34 @@ msgstr ""
 "infraestrutura Compose isolada com versões fixadas de Postgres 18, Redis 8 "
 "(somente full) e Mailpit com STARTTLS verificado."
 
-#: src/27-downstream-profile-signature.md:323
+#: src/27-downstream-profile-signature.md:324
 msgid "# Repeat the rust/e2e commands with postgres-only and full.\n"
 msgstr "# Repita os comandos rust/e2e com postgres-only e full.\n"
 
-#: src/27-downstream-profile-signature.md:327
+#: src/27-downstream-profile-signature.md:328
 msgid ""
 "Set `PYTHON`, `NODE`, `CARGO_TARGET_DIR`, `PSIG_API_BIN` and "
 "`PSIG_EVIDENCE_DIR` for non-default tool/binary paths. Run the driver from "
 "the monorepo root, not the gateway-only repository. The e2e stage also "
 "builds the Go and Rust consumers (`test/profile-signature-consumers/go_app` "
-"and `rust_app`), so Go 1.23 or newer is required. The gateway runner also "
+"and `rust_app`), so Go 1.25 or newer is required. The gateway runner also "
 "accepts explicit `--api-bin`, `--python`, `--node`, `--sdk-js-dir`, `--go-"
 "bin`, `--rust-bin`, `--mode` and `--evidence-dir` arguments. The optional "
 "WSL root Docker adapter is test-only: `PSIG_DOCKER_WSL_ROOT=1`; ordinary "
 "Linux/CI uses the current Docker account."
 msgstr ""
 "Defina `PYTHON`, `NODE`, `CARGO_TARGET_DIR`, `PSIG_API_BIN` e "
-"`PSIG_EVIDENCE_DIR` para caminhos personalizados de ferramentas/binário. "
-"Execute o driver na raiz do monorepo, não no repositório isolado do gateway. "
-"O estágio e2e também compila os consumidores Go e Rust (`test/profile-"
-"signature-consumers/go_app` e `rust_app`), por isso é necessário Go 1.23 ou "
-"mais recente. O runner também aceita `--api-bin`, `--python`, `--node`, `--"
-"sdk-js-dir`, `--go-bin`, `--rust-bin`, `--mode` e `--evidence-dir`. O "
-"adaptador opcional de Docker root no WSL é exclusivo de teste: "
-"`PSIG_DOCKER_WSL_ROOT=1`; Linux/CI comum usa a conta Docker atual."
+"`PSIG_EVIDENCE_DIR` para caminhos de ferramentas ou binários fora do padrão. "
+"Execute o driver a partir da raiz do monorepo, não do repositório que contém "
+"apenas o gateway. O estágio e2e também compila os consumidores Go e Rust "
+"(`test/profile-signature-consumers/go_app` e `rust_app`), então é necessário "
+"Go 1.25 ou mais novo. O executor do gateway também aceita os argumentos "
+"explícitos `--api-bin`, `--python`, `--node`, `--sdk-js-dir`, `--go-bin`, `--"
+"rust-bin`, `--mode` e `--evidence-dir`. O adaptador opcional de Docker root "
+"no WSL é apenas para testes: `PSIG_DOCKER_WSL_ROOT=1`; Linux comum e CI usam "
+"a conta Docker atual."
 
-#: src/27-downstream-profile-signature.md:336
+#: src/27-downstream-profile-signature.md:337
 msgid ""
 "The public artifacts contain individual assertions and the actual exit "
 "status. Captured profiles, JWS values, login codes, credentials and raw "
@@ -7744,7 +8663,21 @@ msgstr ""
 "anteriores tenham passado. Estes resultados não implicam que o workflow "
 "remoto do GitHub tenha rodado."
 
-#: src/27-downstream-profile-signature.md:342
+#: src/27-downstream-profile-signature.md:343
+msgid ""
+"`scripts/profile-signature-e2e.sh` also takes `--post-quantum off|dual` (the "
+"gateway's `postQuantumSignatures`) and `--signature-policy classical|dual` "
+"(the consumers' `MYC_PROFILE_SIGNATURE_POLICY`), and the federation e2e "
+"scripts take `--post-quantum off|dual`; see [Post-Quantum Signatures](./33-"
+"post-quantum-signatures.md)."
+msgstr ""
+"O `scripts/profile-signature-e2e.sh` também aceita `--post-quantum off|dual` "
+"(o `postQuantumSignatures` do gateway) e `--signature-policy classical|dual` "
+"(o `MYC_PROFILE_SIGNATURE_POLICY` dos consumidores), e os scripts e2e de "
+"federação aceitam `--post-quantum off|dual`; veja [Assinaturas Pós-Quânticas]"
+"(./33-post-quantum-signatures.md)."
+
+#: src/27-downstream-profile-signature.md:349
 msgid ""
 "Use `--benchmark` only after correctness checks and release builds. It runs "
 "A (signing/verification off), B (signing on, verification off), and C (both "
@@ -8088,10 +9021,6 @@ msgstr ""
 
 #: src/29-federated-grants.md:48
 msgid "The peer was not asked (the reason says why)"
-msgstr ""
-
-#: src/29-federated-grants.md:49
-msgid "`unreachable`"
 msgstr ""
 
 #: src/29-federated-grants.md:49
@@ -12899,7 +13828,7 @@ msgstr ""
 "atualizar para uma nova versão do Mycelium que introduz novos códigos de "
 "erro."
 
-#: src/18-cli.md:68
+#: src/18-cli.md:68 src/18-cli.md:89
 msgid "**Example:**"
 msgstr "**Exemplo:**"
 
@@ -12909,20 +13838,28 @@ msgid "# INFO: 42 native error codes registered\n"
 msgstr "Códigos de erro nativos"
 
 #: src/18-cli.md:77
+msgid "`tls check-key-exchange`"
+msgstr "`tls check-key-exchange`"
+
+#: src/18-cli.md:79
+msgid "Reports whether a TLS endpoint negotiates the hybrid post-quantum key exchange (`X25519MLKEM768`). It needs no database and no configuration file. The certificate is not validated. Exits with status 0 only when the hybrid group is negotiated. See [Post-Quantum Key Exchange in TLS](./32-post-quantum-tls.md#verifying-an-endpoint)."
+msgstr "Informa se um endpoint TLS negocia a troca de chaves híbrida pós-quântica (`X25519MLKEM768`). Não precisa de banco de dados nem de arquivo de configuração. O certificado não é validado. Sai com código 0 somente quando o grupo híbrido é negociado. Veja [Troca de Chaves Pós-Quântica no TLS](./32-post-quantum-tls.md#verificando-um-endpoint)."
+
+#: src/18-cli.md:98
 msgid "Typical installation order"
 msgstr "Ordem típica de instalação"
 
-#: src/18-cli.md:80
+#: src/18-cli.md:101
 msgid ""
 "# 1. Apply the database schema (complete — no separate migrations to run)\n"
 msgstr ""
 
-#: src/18-cli.md:82
+#: src/18-cli.md:103
 #, fuzzy
 msgid "# 2. Seed native error codes\n"
 msgstr "Códigos de erro nativos"
 
-#: src/18-cli.md:85
+#: src/18-cli.md:106
 msgid ""
 "# 3. Start the API server (with core.accountLifeCycle.staffBootstrapSecret "
 "set)\n"
@@ -12930,7 +13867,7 @@ msgstr ""
 "# 3. Inicie o servidor da API (com "
 "core.accountLifeCycle.staffBootstrapSecret definido)\n"
 
-#: src/18-cli.md:90
+#: src/18-cli.md:111
 msgid ""
 "Then claim the first staff account at `/_adm/instance/bootstrap` with the "
 "bootstrap secret and the code emailed to the administrator, and sign in "
@@ -13148,11 +14085,6 @@ msgstr ""
 #, fuzzy
 msgid "Ciphertext format versions"
 msgstr "A versão resumida"
-
-#: src/20-encryption-inventory.md:57
-#, fuzzy
-msgid "Version"
-msgstr "Tipo de Versão"
 
 #: src/20-encryption-inventory.md:57 src/08-release-process.md:28
 msgid "Format"

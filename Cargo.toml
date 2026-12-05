@@ -66,8 +66,11 @@ sha2 = "0.10"
 secrecy = "0.8"
 subtle = "2"
 http = "1.3"
+# Post-quantum signatures (ML-DSA, FIPS 204), stable from 1.18. Already in
+# the lockfile as the `jsonwebtoken` crypto backend, so this adds no new
+# crate: it only makes the version explicit and the API directly usable.
+aws-lc-rs = "1.18"
 jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
-jwt = "0.16.0"
 lazy_static = "1.4"
 # RUSTSEC-2026-0141: force lettre >= 0.11.22 (critical -- TLS hostname
 # verification disabled when using the Boring TLS backend).
@@ -77,18 +80,25 @@ oauth2 = { version = "4.4", default-features = false, features = ["reqwest", "na
 openssl = ">=0.10.70"
 opentelemetry = { version = "0.33", features = ["trace", "metrics", "logs"] }
 opentelemetry_sdk = { version = "0.33", features = ["rt-tokio"] }
+# `tls-aws-lc`: rustls needs the aws-lc-rs provider to negotiate the hybrid
+# post-quantum key exchange (X25519MLKEM768); the ring provider has none.
+# Exactly one rustls provider may be enabled in the workspace, otherwise
+# rustls cannot pick a default and panics on the first TLS connection.
 opentelemetry-otlp = { version = "0.33", features = [
     "reqwest-client",
     "http-proto",
-    "tls-ring",
+    "tls-aws-lc",
     "grpc-tonic",
     "trace",
     "metrics",
     "logs",
 ] }
-tonic = { version = "0", features = ["tls", "tls-roots"] }
 rand = "0.8"
-redis = { version = "0.27", features = ["tokio-comp"] }
+# `tokio-native-tls-comp` is what makes `protocol = "rediss"` usable: without
+# a TLS feature the client refuses every `rediss://` URL. native-tls (OpenSSL)
+# rather than the crate's rustls feature, which would enable a second rustls
+# crypto provider (`ring`) next to aws-lc-rs and panic at runtime.
+redis = { version = "0.27", features = ["tokio-comp", "tokio-native-tls-comp"] }
 regex = "1"
 # Use native-tls only to avoid unmaintained rustls-pemfile (RUSTSEC-2025-0134).
 reqwest = { version = "0.11", default-features = false, features = [
@@ -161,7 +171,7 @@ bytes = "1.11.1"
 #
 # RUSTSEC-2026-0009: force time >= 0.3.47 (Denial of Service via Stack
 # Exhaustion). Transitive via zip, tracing-appender, simple_asn1, cookie,
-# actix-web, pasetors.
+# actix-web.
 #
 time = "0.3.47"
 #
@@ -186,7 +196,15 @@ rustls-webpki = "0.103.16"
 # downgrade, buffered data sent after ECH rejection, 1 GiB certificate
 # decompression). Transitive via tokio-rustls → tonic → opentelemetry-otlp.
 #
-rustls = "0.23.46"
+#
+# `prefer-post-quantum` puts the hybrid X25519MLKEM768 first in the client's
+# key shares (without it the group is only supported at low priority). It is
+# a default feature that tokio-rustls turns off, so `ports/api` depends on
+# rustls directly to turn it back on for the OTLP exporter.
+rustls = { version = "0.23.46", default-features = false, features = [
+    "aws_lc_rs",
+    "prefer-post-quantum",
+] }
 #
 # RUSTSEC-2026-0204: force crossbeam-epoch >= 0.9.20 (invalid pointer
 # dereference in the `fmt::Pointer` impl for `Atomic`/`Shared`). Transitive
@@ -210,11 +228,6 @@ actix-http = "3.21.3"
 #
 zstd-safe = "7.4.0"
 zstd-sys = "2.1.2"
-#
-# RUSTSEC-2026-0426, -0428: force orion >= 0.17.16 (timing-vulnerable
-# ML-KEM/ML-DSA code generation, wrong BLAKE2b tag after `reset()`).
-#
-orion = "0.17.16"
 
 [workspace.metadata.release]
 

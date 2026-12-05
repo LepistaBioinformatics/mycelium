@@ -74,6 +74,27 @@ DATABASE_URL="postgres://user:pass@localhost:5432/mycelium" myc-cli native-error
 
 ---
 
+### `tls check-key-exchange`
+
+Reports whether a TLS endpoint negotiates the hybrid post-quantum key exchange
+(`X25519MLKEM768`). It needs no database and no configuration file. The
+certificate is not validated. Exits with status 0 only when the hybrid group
+is negotiated. See
+[Post-Quantum Key Exchange in TLS](./32-post-quantum-tls.md#verifying-an-endpoint).
+
+```bash
+myc-cli tls check-key-exchange <https://host[:port] | host[:port]>
+```
+
+**Example:**
+
+```bash
+myc-cli tls check-key-exchange https://myc-01.example.com
+# myc-01.example.com:443: hybrid post-quantum key exchange (X25519MLKEM768) negotiated over TLSv1.3
+```
+
+---
+
 ## Typical installation order
 
 ```bash

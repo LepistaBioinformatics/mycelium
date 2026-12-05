@@ -1,7 +1,7 @@
 use super::{
     assertion_claims::AssertionKindOnly, read_jws_segments::decode_claims,
-    verify_typed_jws::verify_typed_jws, AssertionClaims, ExpectedAssertion,
-    PeerRequestRejection, ASSERTION_TYP,
+    verify_dual_typed_jws::verify_dual_typed_jws, AssertionClaims,
+    ExpectedAssertion, PeerRequestRejection, ASSERTION_TYP,
 };
 
 use myc_core::domain::dtos::federation::PeerKey;
@@ -9,18 +9,23 @@ use serde::de::DeserializeOwned;
 
 /// Verify a peer's assertion against its stored keys (FED-14)
 ///
-/// Algorithm pinned to EdDSA, `typ` to `ASSERTION_TYP`; the issuer, the
-/// audience, the subject and the lifetime must be the expected ones. The
+/// `jws` is pinned to EdDSA, `typ` to `ASSERTION_TYP`; the issuer, the
+/// audience, the subject and the lifetime must be the expected ones. When
+/// the stored keys include an ML-DSA-65 key, `post_quantum_jws` (the
+/// answer's `assertionPq`) is required over the same claims; otherwise it is
+/// not read. The
 /// envelope knows nothing of the payload (FED-38): the expected kind is read
 /// first, and another kind is `UnknownKind`, for the caller to ignore
 /// (FED-41).
 ///
 pub fn verify_assertion<P: DeserializeOwned>(
     jws: &str,
+    post_quantum_jws: Option<&str>,
     keys: &[PeerKey],
     expected: &ExpectedAssertion,
 ) -> Result<AssertionClaims<P>, PeerRequestRejection> {
-    let (_, payload) = verify_typed_jws(jws, keys, ASSERTION_TYP)?;
+    let (_, payload) =
+        verify_dual_typed_jws(jws, post_quantum_jws, keys, ASSERTION_TYP)?;
     let found: AssertionKindOnly = decode_claims(payload)?;
     if found.kind != expected.kind {
         return Err(PeerRequestRejection::UnknownKind(found.kind));
@@ -67,6 +72,9 @@ fn check_lifetime<P>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::federation::peer_signing_test_keys::{
+        classical_keys, classical_signer, dual_keys, post_quantum_signer,
+    };
     use crate::federation::{sign_assertion, sign_link_state, LinkStateClaims};
     use crate::models::{KeyDerivationPurpose, VersionedEd25519Signer};
 
@@ -135,6 +143,7 @@ mod tests {
         let jws = sign_assertion(&signer, claims).unwrap();
         verify_assertion::<ProfileAssertion>(
             &jws,
+            None,
             &keys_of(&signer),
             &expected(now),
         )
@@ -147,7 +156,8 @@ mod tests {
         let jws = sign_assertion(&signer, &claims()).unwrap();
 
         let verified: AssertionClaims =
-            verify_assertion(&jws, &keys_of(&signer), &expected(NOW)).unwrap();
+            verify_assertion(&jws, None, &keys_of(&signer), &expected(NOW))
+                .unwrap();
 
         assert_eq!(verified, claims());
     }
@@ -203,6 +213,7 @@ mod tests {
         assert_eq!(
             verify_assertion::<ProfileAssertion>(
                 &state_jws,
+                None,
                 &keys_of(&signer),
                 &expected(NOW)
             ),
@@ -211,6 +222,7 @@ mod tests {
         assert_eq!(
             verify_assertion::<ProfileAssertion>(
                 &jws,
+                None,
                 &stranger,
                 &expected(NOW)
             ),
@@ -236,12 +248,80 @@ mod tests {
         assert_eq!(
             verify_assertion::<ProfileAssertion>(
                 &jws,
+                None,
                 &keys_of(&signer),
                 &expected(NOW)
             ),
             Err(PeerRequestRejection::UnknownKind(
                 "tenant-directory.v1".to_string()
             ))
+        );
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? Dual-signed assertions
+    // ? -----------------------------------------------------------------------
+
+    fn dual_signed(claims: &AssertionClaims) -> (String, String) {
+        (
+            sign_assertion(&classical_signer(), claims).unwrap(),
+            sign_assertion(&post_quantum_signer(), claims).unwrap(),
+        )
+    }
+
+    fn verify_dual(
+        jws: &str,
+        post_quantum_jws: Option<&str>,
+        keys: &[PeerKey],
+    ) -> Result<AssertionClaims, PeerRequestRejection> {
+        verify_assertion(jws, post_quantum_jws, keys, &expected(NOW))
+    }
+
+    #[test]
+    fn a_dual_signed_assertion_verifies_for_an_issuer_with_ml_dsa_keys() {
+        let (jws, post_quantum_jws) = dual_signed(&claims());
+
+        assert_eq!(
+            verify_dual(&jws, Some(&post_quantum_jws), &dual_keys()),
+            Ok(claims())
+        );
+    }
+
+    #[test]
+    fn an_issuer_with_ml_dsa_keys_must_send_the_second_signature() {
+        let (jws, _) = dual_signed(&claims());
+
+        assert_eq!(
+            verify_dual(&jws, None, &dual_keys()),
+            Err(PeerRequestRejection::MissingPostQuantumSignature)
+        );
+        assert_eq!(
+            verify_dual(&jws, Some(&jws), &dual_keys()),
+            Err(PeerRequestRejection::InvalidPostQuantumSignature)
+        );
+    }
+
+    #[test]
+    fn a_second_signature_over_another_payload_is_refused() {
+        let (jws, _) = dual_signed(&claims());
+        let mut other = claims();
+        other.jti = Uuid::from_u128(8);
+        let (_, other_post_quantum_jws) = dual_signed(&other);
+
+        assert_eq!(
+            verify_dual(&jws, Some(&other_post_quantum_jws), &dual_keys()),
+            Err(PeerRequestRejection::PostQuantumClaimsMismatch)
+        );
+    }
+
+    #[test]
+    fn the_old_shape_verifies_for_an_issuer_with_ed25519_keys_only() {
+        let (jws, post_quantum_jws) = dual_signed(&claims());
+
+        assert_eq!(verify_dual(&jws, None, &classical_keys()), Ok(claims()));
+        assert_eq!(
+            verify_dual(&jws, Some(&post_quantum_jws), &classical_keys()),
+            Ok(claims())
         );
     }
 }

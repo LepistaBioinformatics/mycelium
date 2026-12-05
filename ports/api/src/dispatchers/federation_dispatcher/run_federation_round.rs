@@ -103,7 +103,7 @@ mod tests {
         dtos::{
             federation::{
                 FederationPolicy, InstanceSelfDescription, NewFederationPeer,
-                NewPeerKey, PeerKey, PeerStatus,
+                NewPeerKey, PeerKey, PeerRequestSignatures, PeerStatus,
             },
             instance_settings::InstanceSetting,
             written_by::WrittenBy,
@@ -292,7 +292,7 @@ mod tests {
             _: &str,
             _: &str,
             _: Vec<u8>,
-            _: &str,
+            _: &PeerRequestSignatures,
         ) -> Result<Vec<u8>, MappedErrors> {
             unreachable!()
         }

@@ -1,10 +1,12 @@
 //! Cross-language contract for the profile JWKS
 //!
-//! Produces `jwks-vectors.json`: the document the gateway really publishes
-//! for the TEST ONLY keys 1 and 2 (`PublishedProfileKeys` built from
-//! `VersionedEd25519Signer`), JWKS documents every verifier must accept or
-//! refuse as a whole, and the `Cache-Control` lifetimes they must derive.
-//! The Rust verifier runs the same corpus below; the SDKs copy the file.
+//! Produces `jwks-vectors.json`: the documents the gateway really publishes
+//! for the TEST ONLY keys 1 and 2 (`PublishedProfileKeys`, Ed25519 only and
+//! mixed with ML-DSA-65), JWKS documents with the keys every verifier must
+//! trust from each, and the `Cache-Control` lifetimes they must derive.
+//! A verifier skips the entries it cannot trust and refuses only a document
+//! that leaves it with no key. The Rust verifier runs the same corpus below;
+//! the SDKs copy the file.
 //!
 //! Regenerate (then copy to the SDKs, see the fixture README):
 //!
@@ -19,14 +21,16 @@ use myc_core::domain::dtos::profile_signature::{
 use myc_http_tools::{
     functions::read_jwks_cache_max_age,
     models::{
-        ProfileJwksUrl, PublishedProfileKeys, TrustedProfileKeys,
-        VersionedEd25519Signer,
+        KeyDerivationPurpose, MlDsaPublicJwk, ProfileJwksUrl,
+        PublishedProfileKeys, TrustedProfileKeys, VersionedEd25519Signer,
+        VersionedMlDsaSigner,
     },
     settings::{
         PROFILE_JWKS_DEFAULT_MAX_AGE_SECONDS, PROFILE_JWKS_EMPTY_RETRY_SECONDS,
         PROFILE_JWKS_FETCH_TIMEOUT_SECONDS, PROFILE_JWKS_MAX_BYTES,
         PROFILE_JWKS_MAX_MAX_AGE_SECONDS, PROFILE_JWKS_MIN_MAX_AGE_SECONDS,
         PROFILE_JWKS_PATH, PROFILE_JWKS_REFETCH_COOLDOWN_SECONDS,
+        PROFILE_SIGNATURE_POLICY_ENV,
     },
 };
 use serde::Serialize;
@@ -53,6 +57,7 @@ struct JwksVector {
     document: String,
     expected: &'static str,
     expected_kids: Vec<&'static str>,
+    expected_post_quantum_kids: Vec<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -74,17 +79,58 @@ fn signer(version: u32, pem: &str) -> VersionedEd25519Signer {
     .unwrap()
 }
 
-/// The exact body the gateway serves for keys 1 and 2
-fn published_document() -> String {
+/// TEST ONLY secret the ML-DSA-65 keys 1 and 2 are derived from
+const POST_QUANTUM_SECRET: &[u8] = b"TEST ONLY profile signing secret";
+
+fn post_quantum_key(version: u32) -> MlDsaPublicJwk {
+    let secret = [POST_QUANTUM_SECRET, &version.to_be_bytes()[..]].concat();
+
+    VersionedMlDsaSigner::derive_from_secret(
+        SigningKeyVersion::try_from(version).unwrap(),
+        &secret,
+        KeyDerivationPurpose::ProfileSigning,
+    )
+    .unwrap()
+    .public_jwk()
+    .clone()
+}
+
+fn publish(post_quantum_keys: &[MlDsaPublicJwk]) -> String {
     let keys = [
         signer(2, PRIVATE_PEM_V2).public_jwk().clone(),
         signer(1, PRIVATE_PEM_V1).public_jwk().clone(),
     ];
+    let published = PublishedProfileKeys::new(
+        &keys,
+        post_quantum_keys,
+        JwksMaxAgeSeconds::default(),
+    );
 
-    match PublishedProfileKeys::new(&keys, JwksMaxAgeSeconds::default()) {
+    match published {
         PublishedProfileKeys::Enabled { body, .. } => body.to_string(),
         PublishedProfileKeys::Disabled => unreachable!(),
     }
+}
+
+/// The exact body the gateway serves for keys 1 and 2
+fn published_document() -> String {
+    publish(&[])
+}
+
+/// The exact body a gateway in `dual` mode serves for keys 1 and 2
+fn published_dual_document() -> String {
+    publish(&[post_quantum_key(2), post_quantum_key(1)])
+}
+
+/// ML-DSA-65 key 1 with one member replaced (`Value::Null` removes it)
+fn post_quantum_key1_with(member: &str, value: Value) -> Value {
+    let mut jwk = post_quantum_key(1).to_json();
+    let members = jwk.as_object_mut().unwrap();
+    match value {
+        Value::Null => members.remove(member),
+        value => members.insert(member.to_string(), value),
+    };
+    jwk
 }
 
 fn published_keys() -> Vec<Value> {
@@ -131,6 +177,21 @@ fn valid(
         document,
         expected: "valid",
         expected_kids,
+        expected_post_quantum_kids: vec![],
+    }
+}
+
+/// A valid document that also yields ML-DSA-65 keys
+fn valid_dual(
+    name: &'static str,
+    description: &'static str,
+    document: String,
+    expected_kids: Vec<&'static str>,
+    expected_post_quantum_kids: Vec<&'static str>,
+) -> JwksVector {
+    JwksVector {
+        expected_post_quantum_kids,
+        ..valid(name, description, document, expected_kids)
     }
 }
 
@@ -145,6 +206,7 @@ fn refused(
         document,
         expected: "invalid_jwks",
         expected_kids: vec![],
+        expected_post_quantum_kids: vec![],
     }
 }
 
@@ -206,15 +268,27 @@ fn catalog() -> Vec<JwksVector> {
             json!({"keys": key1.clone()}).to_string(),
         ),
         refused("invalid_empty_keys", "keys is empty", set(vec![])),
-        refused(
-            "invalid_entry_not_object",
-            "An entry is not an object",
+        valid(
+            "skipped_entry_not_object",
+            "An entry that is not an object is skipped",
             set(vec![key1.clone(), json!("x")]),
+            vec!["1"],
+        ),
+        refused(
+            "invalid_only_entry_not_object",
+            "Nothing usable is left",
+            set(vec![json!("x")]),
         ),
         refused(
             "invalid_private_member_d",
-            "An entry carries private key material",
+            "The only entry carries private key material",
             set(vec![key1_with("d", json!(x1.clone()))]),
+        ),
+        valid(
+            "skipped_private_member_d",
+            "An entry carrying private key material is never trusted",
+            set(vec![key1_with("d", json!(x1.clone())), key2.clone()]),
+            vec!["2"],
         ),
         refused(
             "invalid_kty_rsa",
@@ -278,8 +352,18 @@ fn catalog() -> Vec<JwksVector> {
         ),
         refused(
             "invalid_duplicate_kid",
-            "Two entries share a kid",
+            "Two entries share a kid and an algorithm: neither is trusted",
             set(vec![key1.clone(), key1_with("x", key2["x"].clone())]),
+        ),
+        valid(
+            "skipped_duplicate_kid",
+            "An ambiguous kid is dropped; the other keys stay trusted",
+            set(vec![
+                key1.clone(),
+                key1_with("x", key2["x"].clone()),
+                key2.clone(),
+            ]),
+            vec!["2"],
         ),
         refused(
             "invalid_use_enc",
@@ -291,10 +375,91 @@ fn catalog() -> Vec<JwksVector> {
             "alg must be EdDSA",
             set(vec![key1_with("alg", json!("RS256"))]),
         ),
+        valid(
+            "skipped_foreign_entry_among_good",
+            "A key type the verifier does not read is skipped",
+            set(vec![key1.clone(), key2.clone(), rsa.clone()]),
+            vec!["1", "2"],
+        ),
+        valid(
+            "skipped_every_unusable_entry_among_good",
+            "Each unusable form of key 1 is skipped; key 2 stays trusted",
+            set(vec![
+                key1_with("kty", json!("RSA")),
+                key1_with("crv", json!("X25519")),
+                key1_with("x", json!("AAAA")),
+                key1_with("kid", json!("01")),
+                key1_with("use", json!("enc")),
+                key1_with("alg", json!("RS256")),
+                key2.clone(),
+            ]),
+            vec!["2"],
+        ),
+        valid_dual(
+            "valid_published_dual",
+            "Exact document published in dual mode: two keys per kid",
+            published_dual_document(),
+            vec!["1", "2"],
+            vec!["1", "2"],
+        ),
+        valid_dual(
+            "valid_post_quantum_for_one_kid",
+            "A kid may have a key of one algorithm only",
+            set(vec![
+                key1.clone(),
+                post_quantum_key(1).to_json(),
+                key2.clone(),
+            ]),
+            vec!["1", "2"],
+            vec!["1"],
+        ),
+        valid_dual(
+            "valid_only_post_quantum_keys",
+            "A document may list ML-DSA-65 keys only",
+            set(vec![post_quantum_key(1).to_json()]),
+            vec![],
+            vec!["1"],
+        ),
+        valid_dual(
+            "valid_post_quantum_without_use",
+            "use is optional on an AKP key; alg is not",
+            set(vec![post_quantum_key1_with("use", Value::Null)]),
+            vec![],
+            vec!["1"],
+        ),
+        valid(
+            "skipped_every_unusable_post_quantum_entry",
+            "Each unusable form of ML-DSA-65 key 1 is skipped",
+            set(vec![
+                key1.clone(),
+                post_quantum_key1_with("priv", json!("AAAA")),
+                post_quantum_key1_with("alg", Value::Null),
+                post_quantum_key1_with("alg", json!("ML-DSA-44")),
+                post_quantum_key1_with("alg", json!("ML-DSA-87")),
+                post_quantum_key1_with("alg", json!("EdDSA")),
+                post_quantum_key1_with("kty", json!("OKP")),
+                post_quantum_key1_with("pub", json!("AAAA")),
+                post_quantum_key1_with("pub", Value::Null),
+                post_quantum_key1_with("kid", json!("01")),
+                post_quantum_key1_with("kid", json!("0")),
+                post_quantum_key1_with("use", json!("enc")),
+            ]),
+            vec!["1"],
+        ),
+        valid(
+            "skipped_duplicate_post_quantum_kid",
+            "An ambiguous ML-DSA-65 kid is dropped; its Ed25519 key stays",
+            set(vec![
+                key1,
+                post_quantum_key(1).to_json(),
+                post_quantum_key(1).to_json(),
+            ]),
+            vec!["1"],
+        ),
         refused(
-            "invalid_one_bad_entry_among_good",
-            "One foreign entry refuses the whole set",
-            set(vec![key1, key2, rsa]),
+            "invalid_only_unusable_post_quantum",
+            "Nothing usable is left",
+            set(vec![post_quantum_key1_with("priv", json!("AAAA")), rsa]),
         ),
     ]
 }
@@ -363,12 +528,13 @@ fn url_catalog() -> Vec<Value> {
 
 fn render_fixture() -> String {
     let fixture = json!({
-        "description": "Profile JWKS contract vectors. Generated by the gateway (mycelium-http-tools tests/profile_jwks_contract.rs) from the real publisher. A document is accepted or refused as a whole. TEST ONLY keys (RFC 8032 section 7.1 vectors 1 and 2), the same keys as vectors.json. Do not edit by hand.",
+        "description": "Profile JWKS contract vectors. Generated by the gateway (mycelium-http-tools tests/profile_jwks_contract.rs) from the real publisher. One kid names up to two keys, told apart by alg (EdDSA, ML-DSA-65). A verifier skips every entry that is not exactly one of the two key forms, drops a kid listed twice for the same algorithm, and refuses a document that leaves it with no key. expectedKids are the trusted Ed25519 kids, expectedPostQuantumKids the trusted ML-DSA-65 kids. TEST ONLY keys (RFC 8032 section 7.1 vectors 1 and 2, the same keys as vectors.json; ML-DSA-65 keys derived from a TEST ONLY secret). Do not edit by hand.",
         "contract": {
             "path": PROFILE_JWKS_PATH,
             "urlVariable": "MYCELIUM_JWKS_URL",
             "insecureHttpVariable": "MYCELIUM_JWKS_ALLOW_INSECURE_HTTP",
             "audienceVariable": "MYC_PROFILE_SIGNATURE_AUDIENCE",
+            "policyVariable": PROFILE_SIGNATURE_POLICY_ENV,
             "fetchTimeoutSeconds": PROFILE_JWKS_FETCH_TIMEOUT_SECONDS,
             "maxBytes": PROFILE_JWKS_MAX_BYTES,
             "refetchCooldownSeconds": PROFILE_JWKS_REFETCH_COOLDOWN_SECONDS,
@@ -378,6 +544,7 @@ fn render_fixture() -> String {
             "maxMaxAgeSeconds": PROFILE_JWKS_MAX_MAX_AGE_SECONDS,
         },
         "published": published_document(),
+        "publishedDual": published_dual_document(),
         "vectors": catalog(),
         "cacheControl": cache_catalog(),
         "urls": url_catalog(),
@@ -392,28 +559,48 @@ fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(FIXTURE_FILE)
 }
 
-fn outcome(document: &str) -> (&'static str, Vec<String>) {
+fn trusted_kids(is_trusted: impl Fn(&str) -> bool) -> Vec<String> {
+    ["1", "2", "3"]
+        .into_iter()
+        .filter(|kid| is_trusted(kid))
+        .map(str::to_string)
+        .collect()
+}
+
+fn outcome(document: &str) -> (&'static str, Vec<String>, Vec<String>) {
     match TrustedProfileKeys::from_jwks_document(document.as_bytes()) {
-        Err(_) => ("invalid_jwks", vec![]),
-        Ok(keys) => {
-            let kids = ["1", "2", "3"]
-                .into_iter()
-                .filter(|kid| keys.key_for(kid).is_some())
-                .map(str::to_string)
-                .collect();
-            ("valid", kids)
-        }
+        Err(_) => ("invalid_jwks", vec![], vec![]),
+        Ok(keys) => (
+            "valid",
+            trusted_kids(|kid| keys.key_for(kid).is_some()),
+            trusted_kids(|kid| keys.post_quantum_key_for(kid).is_some()),
+        ),
     }
 }
 
 #[test]
 fn rust_verifier_matches_every_jwks_vector() {
     for vector in catalog() {
-        let (expected, kids) = outcome(&vector.document);
+        let (expected, kids, post_quantum_kids) = outcome(&vector.document);
 
         assert_eq!(expected, vector.expected, "{}", vector.name);
         assert_eq!(kids, vector.expected_kids, "{}", vector.name);
+        assert_eq!(
+            post_quantum_kids, vector.expected_post_quantum_kids,
+            "{}",
+            vector.name
+        );
     }
+}
+
+/// A gateway that does not sign with ML-DSA publishes what it always did
+#[test]
+fn the_classical_document_did_not_move() {
+    let committed: Value =
+        serde_json::from_str(&std::fs::read_to_string(fixture_path()).unwrap())
+            .unwrap();
+
+    assert_eq!(committed["published"], published_document());
 }
 
 #[test]

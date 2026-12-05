@@ -95,11 +95,11 @@ expect_consumers_start_without_keys() {
         || fail "the gateway key set is still available (status $actual, expected $expected)"
     start_consumers jwks
     pass "verifying consumers start while the gateway publishes no keys"
-    expect_direct "$PY_PORT" 403 "FastAPI fails closed without the key set" "$PAIR_PROFILE" "$PAIR_SIGNATURE"
-    expect_direct "$EXPRESS_PORT" 403 "Express fails closed without the key set" "$PAIR_PROFILE" "$PAIR_SIGNATURE"
-    expect_direct "$FASTIFY_PORT" 403 "Fastify fails closed without the key set" "$PAIR_PROFILE" "$PAIR_SIGNATURE"
-    expect_direct "$GO_PORT" 403 "Go fails closed without the key set" "$GO_PAIR_PROFILE" "$GO_PAIR_SIGNATURE"
-    expect_direct "$RUST_PORT" 403 "Rust fails closed without the key set" "$RUST_PAIR_PROFILE" "$RUST_PAIR_SIGNATURE"
+    expect_direct "$PY_PORT" 403 "FastAPI fails closed without the key set" "$PAIR_PROFILE" "$PAIR_SIGNATURE" "$PAIR_SIGNATURE_PQ"
+    expect_direct "$EXPRESS_PORT" 403 "Express fails closed without the key set" "$PAIR_PROFILE" "$PAIR_SIGNATURE" "$PAIR_SIGNATURE_PQ"
+    expect_direct "$FASTIFY_PORT" 403 "Fastify fails closed without the key set" "$PAIR_PROFILE" "$PAIR_SIGNATURE" "$PAIR_SIGNATURE_PQ"
+    expect_direct "$GO_PORT" 403 "Go fails closed without the key set" "$GO_PAIR_PROFILE" "$GO_PAIR_SIGNATURE" "$GO_PAIR_SIGNATURE_PQ"
+    expect_direct "$RUST_PORT" 403 "Rust fails closed without the key set" "$RUST_PAIR_PROFILE" "$RUST_PAIR_SIGNATURE" "$RUST_PAIR_SIGNATURE_PQ"
     remember_consumer_pids
 }
 
@@ -168,16 +168,17 @@ capture_pair() {
     [ -n "$signature" ] && [ "$signature" != "None" ] || fail "gateway did not sign for $service"
     printf -v "${prefix}_PAIR_PROFILE" '%s' "$profile"
     printf -v "${prefix}_PAIR_SIGNATURE" '%s' "$signature"
+    printf -v "${prefix}_PAIR_SIGNATURE_PQ" '%s' "$(pq_signature_of "$WORKDIR/pair-$service.json")"
     pass "gateway-issued pair captured (aud=$service), signature ${#signature} bytes"
 }
 
-# expect_compiled_direct <framework> <port> <own profile> <own signature>
+# expect_compiled_direct <framework> <port> <own profile> <own signature> <own post-quantum signature|->
 expect_compiled_direct() {
-    local name="$1" port="$2" profile="$3" signature="$4"
+    local name="$1" port="$2" profile="$3" signature="$4" pq="${5:--}"
     expect_direct "$port" 403 "$name: forged unsigned profile -> 403" "$profile" -
-    expect_direct "$port" 403 "$name: tampered profile with valid signature -> 403" "${profile}A" "$signature"
-    expect_direct "$port" 403 "$name: pair signed for py-svc rejected by audience -> 403" "$PAIR_PROFILE" "$PAIR_SIGNATURE"
-    expect_direct "$port" 200 "$name: replay of its own valid pair inside the window -> 200 (documented limit)" "$profile" "$signature"
+    expect_direct "$port" 403 "$name: tampered profile with valid signature -> 403" "${profile}A" "$signature" "$pq"
+    expect_direct "$port" 403 "$name: pair signed for py-svc rejected by audience -> 403" "$PAIR_PROFILE" "$PAIR_SIGNATURE" "$PAIR_SIGNATURE_PQ"
+    expect_direct "$port" 200 "$name: replay of its own valid pair inside the window -> 200 (documented limit)" "$profile" "$signature" "$pq"
 }
 
 append_infra_config() {

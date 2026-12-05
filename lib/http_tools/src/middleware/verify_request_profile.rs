@@ -2,9 +2,15 @@ use super::{
     resolve_profile_signature_verification, SIGNATURE_INTERNAL_DETAIL,
 };
 use crate::{
-    models::{JwksProfileSignatureVerifier, ProfileSignatureVerification},
+    models::{
+        JwksProfileSignatureVerifier, ProfileSignatureVerification,
+        SignedProfileHeaders,
+    },
     responses::GatewayError,
-    settings::{DEFAULT_PROFILE_KEY, DEFAULT_PROFILE_SIGNATURE_KEY},
+    settings::{
+        DEFAULT_PROFILE_KEY, DEFAULT_PROFILE_SIGNATURE_KEY,
+        DEFAULT_PROFILE_SIGNATURE_PQ_KEY,
+    },
 };
 
 use actix_web::HttpRequest;
@@ -100,9 +106,41 @@ async fn verified_profile(
         ProfileSignatureRejection::MalformedSignature,
     )?;
 
-    verifier
-        .verify_and_decode(profile_header, signature_header, now)
-        .await
+    let headers = SignedProfileHeaders {
+        profile: profile_header,
+        signature: signature_header,
+        post_quantum_signature: post_quantum_signature(req, verifier)?,
+    };
+
+    verifier.verify_and_decode(&headers, now).await
+}
+
+/// The post-quantum signature header, read only when the policy needs it
+///
+/// Under the `classical` policy the header is not read at all, so nothing
+/// it carries can refuse a request the policy accepts. An absent or empty
+/// header is left to the verifier, which reports it only after the Ed25519
+/// signature passed: the Ed25519 reason comes first, as in every SDK.
+///
+fn post_quantum_signature<'a>(
+    req: &'a HttpRequest,
+    verifier: &JwksProfileSignatureVerifier,
+) -> Result<Option<&'a str>, ProfileSignatureRejection> {
+    if !verifier.requires_post_quantum_signature() {
+        return Ok(None);
+    }
+
+    let value = single_value(
+        req,
+        DEFAULT_PROFILE_SIGNATURE_PQ_KEY,
+        ProfileSignatureRejection::MissingPostQuantumSignature,
+        ProfileSignatureRejection::MalformedSignature,
+    );
+
+    match value {
+        Err(ProfileSignatureRejection::MissingPostQuantumSignature) => Ok(None),
+        other => other.map(Some),
+    }
 }
 
 fn carries_profile_headers(req: &HttpRequest) -> bool {
@@ -171,7 +209,7 @@ mod tests {
         },
         models::{
             FetchedProfileJwks, ProfileJwksFetcher, TrustedProfileKeys,
-            VersionedEd25519Signer,
+            VersionedEd25519Signer, VersionedMlDsaSigner,
         },
     };
     use actix_web::{dev::Payload, test::TestRequest, web, FromRequest};
@@ -196,8 +234,19 @@ MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g
         .unwrap()
     }
 
+    fn post_quantum_signer() -> VersionedMlDsaSigner {
+        VersionedMlDsaSigner::from_seed(
+            SigningKeyVersion::try_from(1).unwrap(),
+            &[7u8; 32],
+        )
+        .unwrap()
+    }
+
     fn fetcher() -> ProfileJwksFetcher {
-        let document = json!({"keys": [signer().public_jwk().to_json()]});
+        let document = json!({"keys": [
+            signer().public_jwk().to_json(),
+            post_quantum_signer().public_jwk().to_json(),
+        ]});
         let keys = TrustedProfileKeys::from_jwks_document(
             document.to_string().as_bytes(),
         )
@@ -215,7 +264,124 @@ MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g
     }
 
     fn verifier() -> Arc<JwksProfileSignatureVerifier> {
-        let variables = BTreeMap::from([
+        verifier_with_policy(None)
+    }
+
+    fn dual_verifier() -> Arc<JwksProfileSignatureVerifier> {
+        verifier_with_policy(Some("dual"))
+    }
+
+    fn post_quantum_signature_of(header: &str) -> String {
+        sign_profile_payload(
+            header,
+            ProfileSignatureAudience::try_from("svc".to_string()).unwrap(),
+            &post_quantum_signer(),
+            current_time().unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn dual_request(pairs: &[(&str, &str)]) -> HttpRequest {
+        pairs
+            .iter()
+            .fold(TestRequest::default(), |request, (name, value)| {
+                request.append_header((*name, *value))
+            })
+            .to_http_request()
+    }
+
+    async fn dual_outcome(
+        pairs: &[(&str, &str)],
+    ) -> Result<Profile, ProfileSignatureRejection> {
+        let req = dual_request(pairs);
+
+        verified_profile(&req, &dual_verifier(), current_time().unwrap()).await
+    }
+
+    #[actix_web::test]
+    async fn dual_policy_requires_both_signatures() {
+        let (header, signature) = signed_headers();
+        let post_quantum = post_quantum_signature_of(&header);
+        let classical = [
+            (DEFAULT_PROFILE_KEY, &*header),
+            (DEFAULT_PROFILE_SIGNATURE_KEY, &*signature),
+        ];
+        let with = |value| {
+            [&classical[..], &[(DEFAULT_PROFILE_SIGNATURE_PQ_KEY, value)]]
+                .concat()
+        };
+
+        assert!(dual_outcome(&with(&post_quantum)).await.is_ok());
+        assert_eq!(
+            dual_outcome(&classical).await.unwrap_err(),
+            ProfileSignatureRejection::MissingPostQuantumSignature
+        );
+        assert_eq!(
+            dual_outcome(&with(&signature)).await.unwrap_err(),
+            ProfileSignatureRejection::UnsupportedAlgorithm
+        );
+        assert_eq!(
+            dual_outcome(
+                &[&with(&post_quantum)[..], &with(&post_quantum)[2..]].concat()
+            )
+            .await
+            .unwrap_err(),
+            ProfileSignatureRejection::DuplicateHeader
+        );
+    }
+
+    #[actix_web::test]
+    async fn the_ed25519_reason_precedes_a_missing_post_quantum_header() {
+        let (header, signature) = signed_headers();
+        let corrupted = format!("{signature}A");
+
+        let reason = dual_outcome(&[
+            (DEFAULT_PROFILE_KEY, &header),
+            (DEFAULT_PROFILE_SIGNATURE_KEY, &corrupted),
+        ])
+        .await
+        .unwrap_err();
+
+        assert_ne!(
+            reason,
+            ProfileSignatureRejection::MissingPostQuantumSignature
+        );
+    }
+
+    #[actix_web::test]
+    async fn classical_policy_never_reads_the_post_quantum_header() {
+        let (header, signature) = signed_headers();
+        let req = dual_request(&[
+            (DEFAULT_PROFILE_KEY, &header),
+            (DEFAULT_PROFILE_SIGNATURE_KEY, &signature),
+            (DEFAULT_PROFILE_SIGNATURE_PQ_KEY, "garbage"),
+            (DEFAULT_PROFILE_SIGNATURE_PQ_KEY, "again"),
+        ]);
+
+        let profile =
+            verified_profile(&req, &verifier(), current_time().unwrap()).await;
+
+        assert!(profile.is_ok());
+    }
+
+    #[test]
+    fn an_unknown_policy_stops_the_configuration() {
+        let variables = BTreeMap::from([(
+            "MYC_PROFILE_SIGNATURE_POLICY".to_string(),
+            "post-quantum".to_string(),
+        )]);
+
+        let error =
+            JwksProfileSignatureVerifier::from_variables(&variables, fetcher())
+                .unwrap_err();
+
+        assert!(error.has_str_code("MYC00043"));
+    }
+
+    fn verifier_with_policy(
+        policy: Option<&str>,
+    ) -> Arc<JwksProfileSignatureVerifier> {
+        let mut variables = BTreeMap::from([
             (
                 "MYCELIUM_JWKS_URL".to_string(),
                 "https://gateway.test/jwks.json".to_string(),
@@ -225,6 +391,12 @@ MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g
                 "svc".to_string(),
             ),
         ]);
+        if let Some(policy) = policy {
+            variables.insert(
+                "MYC_PROFILE_SIGNATURE_POLICY".to_string(),
+                policy.to_string(),
+            );
+        }
 
         Arc::new(
             JwksProfileSignatureVerifier::from_variables(&variables, fetcher())

@@ -143,6 +143,7 @@ Every verifier (the Python, JavaScript and Go SDKs and the Rust
 | `MYC_PROFILE_SIGNATURE_AUDIENCE` | **Required** when `MYCELIUM_JWKS_URL` is set. The `aud` claim must equal it (use the service `name` registered in the gateway) |
 | `MYC_PROFILE_SIGNATURE_TOLERANCE_SECONDS` | Optional. Accepted clock difference, `1` to `300`, default `60` |
 | `MYCELIUM_JWKS_ALLOW_INSECURE_HTTP` | Development only. `true` accepts an `http://` JWKS URL (a warning is logged); any other value than `true`/`false` is an error |
+| `MYC_PROFILE_SIGNATURE_POLICY` | Optional. `classical` (default) requires the Ed25519 signature; `dual` also requires the ML-DSA-65 one the gateway sends in `x-mycelium-profile-signature-pq` when it runs with `postQuantumSignatures = "dual"`. See [Post-Quantum Signatures](./33-post-quantum-signatures.md) |
 
 The JWKS URL must use `https://` and must not carry credentials. It comes
 **only** from the service configuration: a verifier never follows a key or a
@@ -328,7 +329,7 @@ Set `PYTHON`, `NODE`, `CARGO_TARGET_DIR`, `PSIG_API_BIN` and
 `PSIG_EVIDENCE_DIR` for non-default tool/binary paths. Run the driver from the
 monorepo root, not the gateway-only repository. The e2e stage also builds the Go
 and Rust consumers (`test/profile-signature-consumers/go_app` and `rust_app`),
-so Go 1.23 or newer is required. The gateway runner also accepts explicit
+so Go 1.25 or newer is required. The gateway runner also accepts explicit
 `--api-bin`, `--python`, `--node`, `--sdk-js-dir`, `--go-bin`, `--rust-bin`,
 `--mode` and `--evidence-dir` arguments. The optional WSL root Docker adapter is test-only:
 `PSIG_DOCKER_WSL_ROOT=1`; ordinary Linux/CI uses the current Docker account.
@@ -338,6 +339,12 @@ Captured profiles, JWS values, login codes, credentials and raw service logs
 remain in a private temporary directory and are deleted at cleanup. A failed
 run stays failed even when earlier assertions passed. These results do not
 imply that the remote GitHub workflow has run.
+
+`scripts/profile-signature-e2e.sh` also takes `--post-quantum off|dual` (the
+gateway's `postQuantumSignatures`) and `--signature-policy classical|dual`
+(the consumers' `MYC_PROFILE_SIGNATURE_POLICY`), and the federation e2e scripts
+take `--post-quantum off|dual`; see
+[Post-Quantum Signatures](./33-post-quantum-signatures.md).
 
 Use `--benchmark` only after correctness checks and release builds. It runs
 A (signing/verification off), B (signing on, verification off), and C (both on)

@@ -8,7 +8,7 @@ use myc_core::domain::dtos::profile_signature::{
     ProfileHeaderHash, ProfileSignatureClaims, SigningKeyVersion,
 };
 use myc_http_tools::{
-    models::{ProfileSigningState, VersionedEd25519Signer},
+    models::{ProfileSigners, ProfileSigningState, VersionedEd25519Signer},
     settings::{DEFAULT_PROFILE_KEY, DEFAULT_PROFILE_SIGNATURE_KEY},
 };
 use std::{cell::Cell, rc::Rc, sync::Arc};
@@ -83,7 +83,7 @@ fn setup(
     .unwrap();
     let req = TestRequest::default()
         .app_data(web::Data::new(ProfileSigningState::Enabled(Arc::new(
-            signer,
+            ProfileSigners::classical_only(signer),
         ))))
         .to_http_request();
     let mut service: Service = serde_json::from_value(serde_json::json!({"name":"body-svc","host":"localhost:1","routes":[],"healthCheckPath":"/health"})).unwrap();
