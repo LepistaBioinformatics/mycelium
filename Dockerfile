@@ -2,7 +2,9 @@
 # ? Build stage/
 # ? ----------------------------------------------------------------------------
 
-FROM rust:latest AS builder
+# Debian `trixie` in both stages: it ships OpenSSL 3.5, the first line that
+# negotiates the hybrid post-quantum key exchange (X25519MLKEM768).
+FROM rust:1-trixie AS builder
 
 WORKDIR /rust
 
@@ -42,7 +44,7 @@ RUN if [ "${VERSION}" = "latest" ]; then \
 # ? Production stage
 # ? ----------------------------------------------------------------------------
 
-FROM rust:latest
+FROM rust:1-trixie
 
 COPY --from=builder /usr/local/cargo/bin/myc-api /usr/local/bin/myc-api
 

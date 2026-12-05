@@ -1,4 +1,6 @@
-use super::{ProfileSignatureTolerance, TrustedProfileKeys};
+use super::{
+    ProfileSignaturePolicy, ProfileSignatureTolerance, TrustedProfileKeys,
+};
 
 use myc_core::domain::dtos::profile_signature::ProfileSignatureAudience;
 use std::sync::Arc;
@@ -15,6 +17,7 @@ pub struct ProfileSignatureVerifier {
     keys: Arc<TrustedProfileKeys>,
     tolerance: ProfileSignatureTolerance,
     expected_audience: Option<ProfileSignatureAudience>,
+    policy: ProfileSignaturePolicy,
 }
 
 impl ProfileSignatureVerifier {
@@ -27,7 +30,18 @@ impl ProfileSignatureVerifier {
             keys,
             tolerance,
             expected_audience,
+            policy: ProfileSignaturePolicy::default(),
         }
+    }
+
+    /// The same verifier under another signature policy
+    pub fn with_policy(mut self, policy: ProfileSignaturePolicy) -> Self {
+        self.policy = policy;
+        self
+    }
+
+    pub fn policy(&self) -> ProfileSignaturePolicy {
+        self.policy
     }
 
     pub fn keys(&self) -> &TrustedProfileKeys {

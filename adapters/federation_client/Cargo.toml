@@ -2,7 +2,7 @@
 name = "mycelium-federation-client"
 description = "HTTP client the mycelium gateway uses to call peer instances (federation)."
 
-version = "10.0.0"
+version = "11.0.0-rc.1"
 
 edition.workspace = true
 authors.workspace = true

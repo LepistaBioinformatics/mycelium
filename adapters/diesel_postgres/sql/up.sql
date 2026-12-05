@@ -679,6 +679,9 @@ CREATE INDEX IF NOT EXISTS notification_dispatch_tag_created_idx
 -- keys, and the jti of accepted signed peer requests (replay guard shared by
 -- every pod). Status is validated by the application. See migration
 -- 20261121_01.
+-- federation_peer_key holds one row per key and algorithm: the Ed25519 key of
+-- a kid and, for a peer signing in dual mode, its ML-DSA-65 key (2603
+-- characters). See migration 20261204_01.
 CREATE TABLE IF NOT EXISTS federation_peer (
     id               UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
     instance_id      UUID          NOT NULL UNIQUE,
@@ -701,10 +704,10 @@ CREATE TABLE IF NOT EXISTS federation_peer_key (
     peer_id    UUID         NOT NULL REFERENCES federation_peer (id) ON DELETE CASCADE,
     kid        VARCHAR(16)  NOT NULL,
     alg        VARCHAR(16)  NOT NULL,
-    public_key VARCHAR(64)  NOT NULL,
+    public_key VARCHAR(2603) NOT NULL,
     fetched_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
     expires_at TIMESTAMPTZ,
-    PRIMARY KEY (peer_id, kid)
+    PRIMARY KEY (peer_id, kid, alg)
 );
 
 CREATE TABLE IF NOT EXISTS federation_request_nonce (

@@ -30,6 +30,13 @@
 # Usage:
 #   scripts/federation-trust-e2e.sh [--api-bin <myc-api postgres-only+federation>]
 #       [--cli-bin <myc-cli>] [--signer-bin <sign_peer_request example>]
+#       [--post-quantum <off|dual>]
+#
+# --post-quantum dual: both instances sign with Ed25519 and ML-DSA-65. The
+# dispatcher handshake (signed twice by the gateways) must still bring both
+# peers to active and store both keys; the test signer signs with Ed25519
+# only, so its request must then be refused (downgrade protection) and the
+# checks that need it accepted (3 to 7) are skipped, with a logged reason.
 #
 # Missing binaries are built with cargo.
 
@@ -45,6 +52,7 @@ while [ $# -gt 0 ]; do
         --api-bin) API_BIN="$2"; shift 2 ;;
         --cli-bin) CLI_BIN="$2"; shift 2 ;;
         --signer-bin) SIGNER_BIN="$2"; shift 2 ;;
+        --post-quantum) POST_QUANTUM="$2"; shift 2 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -98,6 +106,26 @@ expect "A declaring B again is a conflict" 1 \
 
 wait_active fed_a "$ID_B" "the dispatcher of A brings B to active"
 wait_active fed_b "$ID_A" "the dispatcher of B brings A to active"
+expect_peer_keys fed_a "$ID_B" "$BASE_B" "B on A"
+expect_peer_keys fed_b "$ID_A" "$BASE_A" "A on B"
+
+if [ "$POST_QUANTUM" = dual ]; then
+    expect "an Ed25519-only request of A, whose ML-DSA-65 key B holds, is refused" 401 \
+        "$(signed_post "$PORT_B1" /federation/handshake \
+            "$(sign HMAC_A "$ID_A" "$ID_B" POST /federation/handshake)")"
+    expect "an Ed25519-only request of B, whose ML-DSA-65 key A holds, is refused" 401 \
+        "$(signed_post "$PORT_A" /federation/handshake \
+            "$(sign HMAC_B "$ID_B" "$ID_A" POST /federation/handshake)")"
+    expect "A is still active on B" active "$(peer_status fed_b "$ID_A")"
+    expect "B is still active on A" active "$(peer_status fed_a "$ID_B")"
+    log "SKIPPED in dual (sign_peer_request signs with Ed25519 only, so no request of the test signer is accepted): the signed handshakes of 2, and 3 to 7"
+    if grep -q -e "$HMAC_A" -e "$HMAC_B" -e "$HMAC_THIRD" "$WORKDIR"/*.log; then
+        fail "a secret appears in the logs"
+    fi
+    pass "no secret appears in any log"
+    printf '\nAll %s federation trust checks passed (dual).\n' "$PASSED"
+    exit 0
+fi
 
 expect "A asks B for a handshake" 200 \
     "$(signed_post "$PORT_B1" /federation/handshake \

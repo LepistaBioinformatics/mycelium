@@ -2,7 +2,7 @@
 name = "mycelium-config"
 description = "Provide config manager features of the Mycelium project as and use-cases."
 
-version = "10.0.0"
+version = "11.0.0-rc.1"
 
 edition.workspace = true
 authors.workspace = true
@@ -22,7 +22,7 @@ readme.workspace = true
 # Autogen + persisted secrets for standalone mode (SM-R9, DEC-2): OS keyring
 # preferred, encrypted local file as fallback. Full mode is unaffected --
 # `SecretResolver::Env`/`Value` cover the explicit-secret path already.
-standalone-secrets = ["dep:keyring", "dep:ring", "dep:uuid"]
+standalone-secrets = ["dep:keyring", "dep:aws-lc-rs", "dep:uuid"]
 
 [dependencies]
 
@@ -34,7 +34,7 @@ toml.workspace = true
 utoipa.workspace = true
 
 keyring = { version = "3", features = ["sync-secret-service", "vendored"], optional = true }
-ring = { version = "0.17", optional = true }
+aws-lc-rs = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 
 # ------------------------------------------------------------------------------

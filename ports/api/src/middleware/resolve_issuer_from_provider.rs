@@ -43,6 +43,7 @@ mod tests {
             audience: SecretResolver::Value("audience".to_string()),
             discovery_url: None,
             user_info_url: None,
+            allowed_algorithms: None,
         }
     }
 

@@ -1,17 +1,19 @@
 use super::{PeerRequest, PeerRequestClaims, PEER_REQUEST_TYP};
-use crate::models::VersionedEd25519Signer;
+use crate::models::ClaimsSigner;
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use mycelium_base::utils::errors::MappedErrors;
 use sha2::{Digest, Sha256};
 
-/// Sign a peer request as a compact EdDSA JWS with the caller's federation
-/// key
+/// Sign a peer request as a compact JWS with one of the caller's federation
+/// keys
 ///
-/// Pure: the caller supplies the clock and the single-use `jti`.
+/// Pure: the caller supplies the clock and the single-use `jti`, so signing
+/// the same request with the Ed25519 and the ML-DSA-65 key yields two JWS
+/// over the same claims.
 ///
-pub fn sign_peer_request(
-    signer: &VersionedEd25519Signer,
+pub fn sign_peer_request<S: ClaimsSigner>(
+    signer: &S,
     request: &PeerRequest,
 ) -> Result<String, MappedErrors> {
     let claims = PeerRequestClaims {

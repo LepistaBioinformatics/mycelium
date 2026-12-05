@@ -44,6 +44,7 @@ mod set_federation_enabled;
 mod start_link;
 mod translate_federated_grants;
 mod translation_ports;
+mod usable_peer_keys;
 
 #[cfg(test)]
 pub(crate) mod link_test_doubles;

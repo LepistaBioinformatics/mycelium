@@ -8,7 +8,9 @@ use bytes::Bytes;
 use chrono::{Local, TimeZone, Utc};
 use myc_core::{
     domain::{
-        dtos::federation::{FederationPeer, PeerAdmission},
+        dtos::federation::{
+            FederationPeer, PeerAdmission, PeerRequestSignatures,
+        },
         entities::{
             FederationPeerRead, InstanceSettingsFetching,
             RequestNonceRegistration,
@@ -21,7 +23,7 @@ use myc_http_tools::{
         peek_peer_request_issuer, ExpectedPeerRequest, VerifiedPeerRequest,
     },
     responses::GatewayError,
-    settings::PEER_REQUEST_SIGNATURE_KEY,
+    settings::{PEER_REQUEST_SIGNATURE_KEY, PEER_REQUEST_SIGNATURE_PQ_KEY},
 };
 use std::{future::Future, pin::Pin};
 use uuid::Uuid;
@@ -31,7 +33,9 @@ use uuid::Uuid;
 /// Extracting it authenticates the caller: the signature header names a
 /// declared, non-quarantined peer, the signature verifies with that peer's
 /// stored keys over this method, path and body, and its `jti` was never seen
-/// by any pod. The handler reads the body from here.
+/// by any pod. A peer with a stored ML-DSA-65 key must also send the
+/// post-quantum signature header, over the same claims; the `jti` is still
+/// claimed once. The handler reads the body from here.
 ///
 pub(crate) struct SignedPeerRequest {
     pub(crate) peer: FederationPeer,
@@ -57,8 +61,8 @@ async fn authenticate(
     mut payload: Payload,
 ) -> Result<SignedPeerRequest, Error> {
     let (audience, tolerance_secs) = federation_context(&req).await?;
-    let jws = signature_header(&req)?;
-    let peer = admitted_peer(&req, &jws).await?;
+    let signatures = signature_headers(&req)?;
+    let peer = admitted_peer(&req, &signatures.classical).await?;
     let body = Bytes::from_request(&req, &mut payload).await?;
     let expected = ExpectedPeerRequest {
         audience,
@@ -68,7 +72,7 @@ async fn authenticate(
         now: Utc::now().timestamp().max(0) as u64,
         tolerance_secs,
     };
-    let verified = verify(&req, &jws, &peer, &expected).await?;
+    let verified = verify(&req, &signatures, &peer, &expected).await?;
     claim_once(&req, &peer, &verified, tolerance_secs).await?;
 
     Ok(SignedPeerRequest { peer, body })
@@ -107,12 +111,22 @@ async fn federation_context(req: &HttpRequest) -> Result<(Uuid, u64), Error> {
     }
 }
 
-fn signature_header(req: &HttpRequest) -> Result<String, Error> {
-    req.headers()
-        .get(PEER_REQUEST_SIGNATURE_KEY)
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_string)
-        .ok_or_else(|| unauthorized("missing peer request signature"))
+/// The EdDSA signature, mandatory, and the ML-DSA-65 one when it was sent
+fn signature_headers(
+    req: &HttpRequest,
+) -> Result<PeerRequestSignatures, Error> {
+    let header = |name: &str| {
+        req.headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string)
+    };
+
+    Ok(PeerRequestSignatures {
+        classical: header(PEER_REQUEST_SIGNATURE_KEY)
+            .ok_or_else(|| unauthorized("missing peer request signature"))?,
+        post_quantum: header(PEER_REQUEST_SIGNATURE_PQ_KEY),
+    })
 }
 
 /// The declared peer the request claims to come from, before any key lookup
@@ -164,7 +178,7 @@ async fn claim_once(
 mod tests {
     use super::*;
     use crate::rest::federation::peer_request_test_doubles::{
-        federation_world, FederationWorld,
+        dual_federation_world, federation_world, FederationWorld,
     };
 
     use actix_web::{http::StatusCode, test, App, HttpResponse};
@@ -186,6 +200,16 @@ mod tests {
         jws: &str,
         body: &'static [u8],
     ) -> (StatusCode, String) {
+        let signatures = PeerRequestSignatures::classical_only(jws);
+
+        call_signed(world, &signatures, body).await
+    }
+
+    async fn call_signed(
+        world: &FederationWorld,
+        signatures: &PeerRequestSignatures,
+        body: &'static [u8],
+    ) -> (StatusCode, String) {
         let app = test::init_service(
             App::new()
                 .configure(|config| world.configure(config))
@@ -194,10 +218,19 @@ mod tests {
         .await;
         let request = test::TestRequest::post()
             .uri(PATH)
-            .insert_header((PEER_REQUEST_SIGNATURE_KEY, jws))
-            .set_payload(body)
-            .to_request();
-        let response = test::call_service(&app, request).await;
+            .insert_header((
+                PEER_REQUEST_SIGNATURE_KEY,
+                signatures.classical.as_str(),
+            ))
+            .set_payload(body);
+        let request = match &signatures.post_quantum {
+            Some(post_quantum) => request.insert_header((
+                PEER_REQUEST_SIGNATURE_PQ_KEY,
+                post_quantum.as_str(),
+            )),
+            None => request,
+        };
+        let response = test::call_service(&app, request.to_request()).await;
         let status = response.status();
         let body = test::read_body(response).await;
 
@@ -323,5 +356,124 @@ mod tests {
 
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         assert_eq!(world.remote.calls(), 0);
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? Dual-signed requests
+    // ? -----------------------------------------------------------------------
+
+    fn with_second(
+        signatures: &PeerRequestSignatures,
+        second: Option<&str>,
+    ) -> PeerRequestSignatures {
+        PeerRequestSignatures {
+            classical: signatures.classical.clone(),
+            post_quantum: second.map(str::to_string),
+        }
+    }
+
+    #[actix_web::test]
+    async fn a_dual_signed_request_of_a_dual_peer_is_served_and_claimed_once() {
+        let world = dual_federation_world(PeerStatus::Active);
+        let issuer = world.peers.peer.instance_id;
+        let signatures = world.sign_with_every_key(PATH, "jti-dual", b"{}");
+
+        assert!(signatures.post_quantum.as_ref().unwrap().len() > 4412);
+        let (status, body) = call_signed(&world, &signatures, b"{}").await;
+
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, format!("{issuer} {{}}"));
+        assert_eq!(world.nonces.claimed(), 1);
+        assert_eq!(
+            call_signed(&world, &signatures, b"{}").await.0,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+
+    #[actix_web::test]
+    async fn a_dual_peer_without_the_post_quantum_header_is_refused() {
+        let world = dual_federation_world(PeerStatus::Active);
+        let signatures =
+            world.sign_with_every_key(PATH, "jti-downgrade", b"{}");
+
+        let (status, _) =
+            call_signed(&world, &with_second(&signatures, None), b"{}").await;
+
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(world.nonces.claimed(), 0);
+        assert_eq!(world.remote.calls(), 0);
+    }
+
+    #[actix_web::test]
+    async fn a_dual_peer_with_an_unfit_post_quantum_header_is_refused() {
+        let world = dual_federation_world(PeerStatus::Active);
+        let signatures = world.sign_with_every_key(PATH, "jti-unfit", b"{}");
+        let other = world.sign_with_every_key(PATH, "jti-other", b"{}");
+
+        for second in [
+            signatures.classical.as_str(),
+            other.post_quantum.as_deref().unwrap(),
+            "garbage",
+        ] {
+            let unfit = with_second(&signatures, Some(second));
+
+            assert_eq!(
+                call_signed(&world, &unfit, b"{}").await.0,
+                StatusCode::UNAUTHORIZED
+            );
+        }
+        assert_eq!(world.nonces.claimed(), 0);
+    }
+
+    /// The peer already signs in `dual` mode; this instance has not stored
+    /// its ML-DSA-65 key yet and keeps verifying as before
+    #[actix_web::test]
+    async fn a_peer_with_ed25519_keys_only_is_served_whatever_the_second_header(
+    ) {
+        let world = dual_federation_world(PeerStatus::Active);
+        world
+            .peers
+            .keys
+            .lock()
+            .unwrap()
+            .retain(|key| key.alg == "EdDSA");
+
+        for (jti, second) in [("jti-a", None), ("jti-b", Some("garbage"))] {
+            let signatures = world.sign_with_every_key(PATH, jti, b"{}");
+            let sent = with_second(&signatures, second);
+
+            assert_eq!(
+                call_signed(&world, &sent, b"{}").await.0,
+                StatusCode::OK
+            );
+        }
+        let signatures = world.sign_with_every_key(PATH, "jti-c", b"{}");
+        assert_eq!(
+            call_signed(&world, &signatures, b"{}").await.0,
+            StatusCode::OK
+        );
+    }
+
+    #[actix_web::test]
+    async fn a_dual_peer_seen_for_the_first_time_is_fetched_then_held_to_both()
+    {
+        let world = dual_federation_world(PeerStatus::Declared);
+        world.peers.keys.lock().unwrap().clear();
+        let downgraded = with_second(
+            &world.sign_with_every_key(PATH, "jti-first-downgraded", b"{}"),
+            None,
+        );
+        let signatures = world.sign_with_every_key(PATH, "jti-first", b"{}");
+
+        assert_eq!(
+            call_signed(&world, &downgraded, b"{}").await.0,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(world.remote.calls(), 1);
+        assert_eq!(world.peers.keys.lock().unwrap().len(), 2);
+        assert_eq!(
+            call_signed(&world, &signatures, b"{}").await.0,
+            StatusCode::OK
+        );
     }
 }

@@ -116,7 +116,7 @@ impl FederationPeerRead for FederationPeerReadSqlDbRepository {
 
         let rows = key_model::table
             .filter(key_model::peer_id.eq(peer_id))
-            .order(key_model::kid.asc())
+            .order((key_model::kid.asc(), key_model::alg.asc()))
             .select(FederationPeerKeyRow::as_select())
             .load::<FederationPeerKeyRow>(conn)
             .map_err(|e| {

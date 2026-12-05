@@ -1,6 +1,7 @@
 mod attach_federated_grants;
 mod build_peer_client;
 mod describe_this_instance;
+mod federation_signing;
 mod issue_profile_assertion;
 mod link_login_client;
 mod prepare_federation;
@@ -17,6 +18,7 @@ mod verify_peer_assertion;
 pub(crate) use attach_federated_grants::*;
 pub(crate) use build_peer_client::*;
 pub(crate) use describe_this_instance::*;
+pub(crate) use federation_signing::*;
 pub(crate) use issue_profile_assertion::*;
 pub(crate) use link_login_client::*;
 pub(crate) use prepare_federation::*;

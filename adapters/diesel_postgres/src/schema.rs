@@ -180,13 +180,13 @@ diesel::table! {
 }
 
 diesel::table! {
-    federation_peer_key (peer_id, kid) {
+    federation_peer_key (peer_id, kid, alg) {
         peer_id -> Uuid,
         #[max_length = 16]
         kid -> Varchar,
         #[max_length = 16]
         alg -> Varchar,
-        #[max_length = 64]
+        #[max_length = 2603]
         public_key -> Varchar,
         fetched_at -> Timestamptz,
         expires_at -> Nullable<Timestamptz>,

@@ -13,15 +13,17 @@
 # trip the mutual-exclusion `compile_error!` guard in ports/api/src/main.rs.
 #
 # `libsqlite3-sys`'s `bundled` feature compiles SQLite into the binary, so
-# the builder needs a C toolchain (present in `rust:latest`) but the
+# the builder needs a C toolchain (present in the `rust` image) but the
 # **runtime** image needs no system libsqlite.
 # ? ----------------------------------------------------------------------------
 
-# Pinned to `bookworm` to match the runtime stage's `debian:bookworm-slim`
-# glibc version -- `rust:latest` tracks a newer Debian release over time and
-# produces a binary linked against a glibc the slim runtime doesn't have
-# (observed: `GLIBC_2.38'/`GLIBC_2.39' not found).
-FROM rust:bookworm AS builder
+# Pinned to `trixie` in both stages. Builder and runtime must share one
+# Debian release: a binary built on a newer one links against a glibc the
+# slim runtime doesn't have (observed: `GLIBC_2.38'/`GLIBC_2.39' not found).
+# `trixie` is required, not just convenient: it ships OpenSSL 3.5, the first
+# line that negotiates the hybrid post-quantum key exchange (X25519MLKEM768).
+# `bookworm` ships OpenSSL 3.0, which cannot.
+FROM rust:1-trixie AS builder
 
 WORKDIR /rust
 
@@ -40,7 +42,7 @@ RUN cargo build \
 # binary, templates, and the OpenAPI/Redoc config.
 # ? ----------------------------------------------------------------------------
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \

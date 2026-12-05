@@ -2,7 +2,7 @@
 name = "mycelium-http-tools"
 description = "Provide HTTP related elements to the mycelium project."
 
-version = "10.0.0"
+version = "11.0.0-rc.1"
 
 edition.workspace = true
 authors.workspace = true
@@ -22,7 +22,6 @@ chrono.workspace = true
 derive_more.workspace = true
 futures.workspace = true
 jsonwebtoken.workspace = true
-jwt.workspace = true
 oauth2.workspace = true
 rand.workspace = true
 serde.workspace = true
@@ -39,10 +38,9 @@ sha2.workspace = true
 secrecy.workspace = true
 subtle.workspace = true
 
-# Already a direct dependency of `myc-core` (same 0.17 line). Used only to
-# derive the Ed25519 public key published in the profile JWKS from the
-# configured PKCS#8 private key: `jsonwebtoken` does not expose it.
-ring = "0.17"
+# Key derivation (HKDF), the Ed25519 public key published in the profile
+# JWKS (`jsonwebtoken` does not expose it) and ML-DSA signatures.
+aws-lc-rs.workspace = true
 
 # ------------------------------------------------------------------------------
 # Mycelium packages

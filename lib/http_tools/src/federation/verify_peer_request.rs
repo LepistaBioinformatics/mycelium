@@ -1,22 +1,28 @@
 use super::{
     body_hash, read_jws_segments::decode_claims,
-    verify_typed_jws::verify_typed_jws, ExpectedPeerRequest, PeerRequestClaims,
-    PeerRequestRejection, VerifiedPeerRequest, PEER_REQUEST_TYP,
+    verify_dual_typed_jws::verify_dual_typed_jws, ExpectedPeerRequest,
+    PeerRequestClaims, PeerRequestRejection, VerifiedPeerRequest,
+    PEER_REQUEST_TYP,
 };
 
 use myc_core::domain::dtos::federation::PeerKey;
 
 /// Verify a signed peer request against the caller's stored keys
 ///
-/// The algorithm is pinned to EdDSA and the `typ` to `PEER_REQUEST_TYP`. The
-/// `jti` is returned, not checked: single use is the caller's store (D-9).
+/// `jws` is pinned to EdDSA and the `typ` to `PEER_REQUEST_TYP`. When the
+/// stored keys include an ML-DSA-65 key, `post_quantum_jws` (pinned to
+/// ML-DSA-65, same `typ`) is required over the same claims; otherwise it is
+/// not read. The `jti` is returned once, not checked: single use is the
+/// caller's store (D-9).
 ///
 pub fn verify_peer_request(
     jws: &str,
+    post_quantum_jws: Option<&str>,
     keys: &[PeerKey],
     expected: &ExpectedPeerRequest,
 ) -> Result<VerifiedPeerRequest, PeerRequestRejection> {
-    let (kid, payload) = verify_typed_jws(jws, keys, PEER_REQUEST_TYP)?;
+    let (kid, payload) =
+        verify_dual_typed_jws(jws, post_quantum_jws, keys, PEER_REQUEST_TYP)?;
     let claims: PeerRequestClaims = decode_claims(payload)?;
 
     check_claims(&claims, expected)?;
@@ -61,9 +67,13 @@ fn check_request(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::federation::peer_signing_test_keys::{
+        classical_keys, classical_signer, dual_keys, post_quantum_signer,
+    };
     use crate::federation::{
         peek_peer_request_issuer, sign_peer_request, PeerRequest,
     };
+    use crate::functions::{decode_segment, split_jws};
     use crate::models::{KeyDerivationPurpose, VersionedEd25519Signer};
     use uuid::Uuid;
 
@@ -141,7 +151,7 @@ mod tests {
         keys: &[PeerKey],
         expected: ExpectedPeerRequest,
     ) -> Result<VerifiedPeerRequest, PeerRequestRejection> {
-        verify_peer_request(jws, keys, &expected)
+        verify_peer_request(jws, None, keys, &expected)
     }
 
     #[test]
@@ -322,6 +332,131 @@ mod tests {
         assert_eq!(
             peek_peer_request_issuer("not-a-jws"),
             Err(PeerRequestRejection::Malformed)
+        );
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? Dual-signed requests
+    // ? -----------------------------------------------------------------------
+
+    fn dual_signed() -> (String, String) {
+        (
+            sign_peer_request(&classical_signer(), &request()).unwrap(),
+            sign_peer_request(&post_quantum_signer(), &request()).unwrap(),
+        )
+    }
+
+    fn verify_dual(
+        jws: &str,
+        post_quantum_jws: Option<&str>,
+        keys: &[PeerKey],
+    ) -> Result<VerifiedPeerRequest, PeerRequestRejection> {
+        verify_peer_request(jws, post_quantum_jws, keys, &expected())
+    }
+
+    #[test]
+    fn both_signatures_of_one_request_carry_the_same_claims_and_kid() {
+        let (jws, post_quantum_jws) = dual_signed();
+        let claims = |token: &str| {
+            decode_segment(split_jws(token).unwrap().payload).unwrap()
+        };
+        let header = |token: &str| {
+            decode_segment(split_jws(token).unwrap().header).unwrap()
+        };
+
+        assert_eq!(claims(&jws), claims(&post_quantum_jws));
+        assert_eq!(header(&jws)["alg"], "EdDSA");
+        assert_eq!(header(&post_quantum_jws)["alg"], "ML-DSA-65");
+        assert_eq!(header(&jws)["kid"], header(&post_quantum_jws)["kid"]);
+        assert_eq!(header(&jws)["typ"], header(&post_quantum_jws)["typ"]);
+    }
+
+    #[test]
+    fn a_dual_signed_request_verifies_once_for_a_dual_peer() {
+        let (jws, post_quantum_jws) = dual_signed();
+
+        let verified =
+            verify_dual(&jws, Some(&post_quantum_jws), &dual_keys()).unwrap();
+
+        assert_eq!(verified.kid, "1");
+        assert_eq!(verified.claims.jti, request().jti);
+    }
+
+    #[test]
+    fn a_dual_peer_cannot_be_downgraded_to_ed25519_alone() {
+        let (jws, _) = dual_signed();
+
+        assert_eq!(
+            verify_dual(&jws, None, &dual_keys()),
+            Err(PeerRequestRejection::MissingPostQuantumSignature)
+        );
+        assert_eq!(
+            verify_dual(&jws, Some(""), &dual_keys()),
+            Err(PeerRequestRejection::InvalidPostQuantumSignature)
+        );
+    }
+
+    #[test]
+    fn each_header_accepts_its_own_algorithm_only() {
+        let (jws, post_quantum_jws) = dual_signed();
+
+        assert_eq!(
+            verify_dual(&jws, Some(&jws), &dual_keys()),
+            Err(PeerRequestRejection::InvalidPostQuantumSignature)
+        );
+        assert_eq!(
+            verify_dual(
+                &post_quantum_jws,
+                Some(&post_quantum_jws),
+                &dual_keys()
+            ),
+            Err(PeerRequestRejection::UnsupportedAlgorithm)
+        );
+    }
+
+    #[test]
+    fn a_second_signature_of_another_request_is_refused() {
+        let (jws, _) = dual_signed();
+        let other = PeerRequest {
+            jti: "00000000-0000-4000-8000-000000000002",
+            ..request()
+        };
+        let replayed =
+            sign_peer_request(&post_quantum_signer(), &other).unwrap();
+
+        assert_eq!(
+            verify_dual(&jws, Some(&replayed), &dual_keys()),
+            Err(PeerRequestRejection::PostQuantumClaimsMismatch)
+        );
+    }
+
+    #[test]
+    fn a_classical_peer_is_verified_as_before_whatever_the_second_header() {
+        let (jws, post_quantum_jws) = dual_signed();
+
+        for second in [None, Some("garbage"), Some(post_quantum_jws.as_str())] {
+            assert!(
+                verify_dual(&jws, second, &classical_keys()).is_ok(),
+                "{second:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_checks_of_the_request_still_apply_to_a_dual_signed_one() {
+        let (jws, post_quantum_jws) = dual_signed();
+
+        assert_eq!(
+            verify_peer_request(
+                &jws,
+                Some(&post_quantum_jws),
+                &dual_keys(),
+                &ExpectedPeerRequest {
+                    body: b"{}",
+                    ..expected()
+                }
+            ),
+            Err(PeerRequestRejection::RequestMismatch)
         );
     }
 }

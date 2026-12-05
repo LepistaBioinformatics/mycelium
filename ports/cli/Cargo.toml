@@ -2,7 +2,7 @@
 name = "mycelium-cli"
 description = "Provide CLI ports to the mycelium project."
 
-version = "10.0.0"
+version = "11.0.0-rc.1"
 
 edition.workspace = true
 authors.workspace = true
@@ -29,6 +29,11 @@ tracing.workspace = true
 clap = { version = "4", features = ["derive"] }
 uuid.workspace = true
 rpassword = "7.3.0"
+
+# TLS key-exchange probe (`myc-cli tls check-key-exchange`). Both are
+# already workspace dependencies of the gateway.
+openssl.workspace = true
+url.workspace = true
 
 # ------------------------------------------------------------------------------
 # Mycelium packages

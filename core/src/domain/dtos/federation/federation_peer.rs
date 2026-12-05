@@ -1,3 +1,4 @@
+use super::PeerKeyAlgorithm;
 use crate::domain::dtos::{guest_role::Permission, written_by::WrittenBy};
 
 use chrono::{DateTime, Local};
@@ -132,11 +133,20 @@ pub struct PeerKey {
     pub kid: String,
     pub alg: String,
 
-    /// The raw Ed25519 public key, Base64URL without padding (JWK `x`)
+    /// The raw public key, Base64URL without padding: the JWK `x` of an
+    /// Ed25519 key or the JWK `pub` of an ML-DSA-65 key, as `alg` says
     pub public_key: String,
 
     pub fetched_at: DateTime<Local>,
     pub expires_at: Option<DateTime<Local>>,
+}
+
+impl PeerKey {
+    /// The algorithm this key verifies; `None` for a stored name this
+    /// gateway does not know
+    pub fn algorithm(&self) -> Option<PeerKeyAlgorithm> {
+        PeerKeyAlgorithm::from_jose_name(&self.alg)
+    }
 }
 
 /// A peer public key to store, as read from its self-description

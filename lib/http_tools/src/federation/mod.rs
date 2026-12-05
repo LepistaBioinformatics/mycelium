@@ -1,19 +1,24 @@
 mod assertion_claims;
 mod derive_link_secret;
+mod link_secret_key;
 mod link_state_claims;
 mod peer_request_claims;
 mod peer_request_rejection;
+#[cfg(test)]
+mod peer_signing_test_keys;
 mod read_jws_segments;
 mod sign_assertion;
 mod sign_link_state;
 mod sign_peer_request;
 mod verify_assertion;
+mod verify_dual_typed_jws;
 mod verify_link_state;
 mod verify_peer_request;
 mod verify_typed_jws;
 
 pub use assertion_claims::*;
 pub use derive_link_secret::*;
+pub use link_secret_key::*;
 pub use link_state_claims::*;
 pub use peer_request_claims::*;
 pub use peer_request_rejection::*;

@@ -57,7 +57,7 @@ pub async fn get_instance_self_description(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::federation::FederationSigning;
+    use crate::federation::federation_signing_for_tests;
 
     use actix_web::{dev::ServiceResponse, http::StatusCode, test, App};
     use async_trait::async_trait;
@@ -65,12 +65,9 @@ mod tests {
     use myc_core::{
         domain::dtos::{
             instance_settings::InstanceSetting,
-            profile_signature::SigningKeyVersion,
+            profile_signature::PostQuantumSignatureMode,
         },
         models::FederationConfig,
-    };
-    use myc_http_tools::models::{
-        KeyDerivationPurpose, VersionedEd25519Signer,
     };
     use mycelium_base::{
         entities::FetchResponseKind, utils::errors::MappedErrors,
@@ -103,13 +100,12 @@ mod tests {
     }
 
     fn prepared() -> PreparedFederation {
-        let signer = VersionedEd25519Signer::derive_from_secret(
-            SigningKeyVersion::try_from(1).unwrap(),
-            b"test-only-secret",
-            KeyDerivationPurpose::Federation,
-        )
-        .unwrap();
+        prepared_signing_in(PostQuantumSignatureMode::Off)
+    }
 
+    fn prepared_signing_in(
+        mode: PostQuantumSignatureMode,
+    ) -> PreparedFederation {
         PreparedFederation {
             config: serde_json::from_value::<FederationConfig>(
                 serde_json::json!({
@@ -119,10 +115,7 @@ mod tests {
             )
             .unwrap(),
             instance_id: Uuid::new_v4(),
-            signing: FederationSigning {
-                public_keys: vec![signer.public_jwk().clone()],
-                primary: Arc::new(signer),
-            },
+            signing: federation_signing_for_tests(b"test-only-secret", mode),
         }
     }
 
@@ -162,6 +155,25 @@ mod tests {
             prepared.signing.public_keys[0].x()
         );
         assert!(document["keys"][0].get("d").is_none());
+        assert_eq!(document["keys"].as_array().unwrap().len(), 1);
+    }
+
+    #[actix_web::test]
+    async fn dual_serves_the_ml_dsa_key_beside_the_ed25519_one() {
+        let prepared = prepared_signing_in(PostQuantumSignatureMode::Dual);
+        let response = call(Some(prepared.clone()), Some(true)).await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let document: Value = test::read_body_json(response).await;
+        let keys = document["keys"].as_array().unwrap();
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0]["x"], prepared.signing.public_keys[0].x());
+        assert_eq!(keys[1]["kty"], "AKP");
+        assert_eq!(keys[1]["alg"], "ML-DSA-65");
+        assert_eq!(keys[1]["kid"], "1");
+        assert_eq!(keys[1]["pub"].as_str().unwrap().len(), 2603);
+        assert!(keys[1].get("priv").is_none());
     }
 
     #[actix_web::test]

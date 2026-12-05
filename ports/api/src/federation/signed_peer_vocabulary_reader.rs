@@ -32,7 +32,7 @@ impl PeerVocabularyReader for SignedPeerVocabularyReader {
             .post(peer, FEDERATION_VOCABULARY_PATH, &serde_json::json!({}))
             .await?;
 
-        let Ok(ResolutionAnswer::Assertion { jws }) =
+        let Ok(ResolutionAnswer::Assertion { jws, assertion_pq }) =
             serde_json::from_slice(&body)
         else {
             return Ok(PeerVocabularyAnswer::Unknown);
@@ -41,7 +41,13 @@ impl PeerVocabularyReader for SignedPeerVocabularyReader {
         let subject = peer.instance_id.to_string();
         let verified = self
             .verifier
-            .verify(peer, &jws, &subject, GUEST_ROLE_VOCABULARY_KIND)
+            .verify(
+                peer,
+                &jws,
+                assertion_pq.as_deref(),
+                &subject,
+                GUEST_ROLE_VOCABULARY_KIND,
+            )
             .await?;
 
         Ok(answer_of(peer, verified))
