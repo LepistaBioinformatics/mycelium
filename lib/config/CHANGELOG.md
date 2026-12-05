@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.0.0-rc.1] - 2026-12-05
+
+### 💼 Other
+
+- *(deps)* Move core and lib/config from ring to aws-lc-rs
+
+## [10.0.0] - 2026-11-30
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 10.0.0
+
 ## [10.0.0-rc.1] - 2026-11-30
 
 ### ⚙️ Miscellaneous Tasks

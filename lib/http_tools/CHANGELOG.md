@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.0.0-rc.1] - 2026-12-05
+
+### 🚀 Features
+
+- *(http-tools)* Add ML-DSA verification on aws-lc-rs
+- *(http-tools)* Add the closed list of accepted token signature algorithms
+- *(config)* Let a provider pin its accepted signature algorithms
+- *(api)* [**breaking**] Resolve the token algorithm from the provider's key set
+- [**breaking**] Sign downstream profiles with Ed25519 and ML-DSA-65
+- [**breaking**] Sign federation messages with Ed25519 and ML-DSA-65
+
+### 🐛 Bug Fixes
+
+- *(http-tools)* Report the Ed25519 reason before a missing -pq header
+
+### 🚜 Refactor
+
+- *(http-tools)* Share the compact JWS segment reader
+
+## [10.0.0] - 2026-11-30
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 10.0.0
+
 ## [10.0.0-rc.1] - 2026-11-30
 
 ### 🚀 Features

@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.0.0-rc.1] - 2026-12-05
+
+### 🚀 Features
+
+- *(config)* Let a provider pin its accepted signature algorithms
+- *(api)* Verify identity provider tokens by the provider's own keys
+- *(api)* [**breaking**] Resolve the token algorithm from the provider's key set
+- [**breaking**] Sign downstream profiles with Ed25519 and ML-DSA-65
+- [**breaking**] Sign federation messages with Ed25519 and ML-DSA-65
+
+### 🐛 Bug Fixes
+
+- *(api)* Accept TLS 1.3 on the gateway listener
+- *(api)* Bound the provider JWKS download while it is read
+- *(api)* Compile the Redoc configuration into the binary
+
+### 💼 Other
+
+- *(deps)* Run the OTLP exporter's TLS on aws-lc-rs, preferring the hybrid group
+
+## [10.0.0] - 2026-11-30
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 10.0.0
+
 ## [10.0.0-rc.1] - 2026-11-30
 
 ### 🚀 Features
