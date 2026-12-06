@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Mycelium API Gateway Documentation\n"
-"POT-Creation-Date: 2026-12-04T18:17:36-03:00\n"
+"POT-Creation-Date: 2026-12-05T22:48:16-03:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -881,7 +881,7 @@ msgstr "Campo"
 #: src/04-configuration.md:277 src/06-downstream-apis.md:187
 #: src/06-downstream-apis.md:440 src/06-downstream-apis.md:455
 #: src/12-response-callbacks.md:165 src/12-response-callbacks.md:187
-#: src/16-webhooks.md:98 src/17-error-codes.md:110 src/17-error-codes.md:124
+#: src/16-webhooks.md:98 src/17-error-codes.md:117 src/17-error-codes.md:131
 #: src/14-json-rpc.md:64 src/14-json-rpc.md:80 src/14-json-rpc.md:92
 #: src/14-json-rpc.md:106 src/14-json-rpc.md:115 src/14-json-rpc.md:121
 #: src/14-json-rpc.md:127 src/14-json-rpc.md:133 src/14-json-rpc.md:144
@@ -2083,7 +2083,7 @@ msgid "`full` and `postgres-only` share the same PostgreSQL schema. Postgres-onl
 msgstr "`full` e `postgres-only` compartilham o mesmo schema PostgreSQL. O postgres-only adiciona dois objetos; **aplique-os antes de rodar este build**, ou a inicialização/as queries falham por causa dos objetos ausentes. Instalações novas os recebem de `sql/up.sql`; bancos de dados existentes aplicam os arquivos incrementais (aplicados pelo operador via `psql`, como todas as migrações PostgreSQL aqui):"
 
 #: src/26-postgres-only-mode.md:87 src/26-postgres-only-mode.md:88
-#: src/18-cli.md:102
+#: src/15-account-types.md:252 src/18-cli.md:102
 msgid "\"$DATABASE_URL\""
 msgstr "\"$DATABASE_URL\""
 
@@ -2905,7 +2905,7 @@ msgstr "Saída"
 #: src/32-post-quantum-tls.md:87 src/27-downstream-profile-signature.md:140
 #: src/28-identity-linking.md:92 src/29-federated-grants.md:42
 #: src/29-federated-grants.md:246 src/17-error-codes.md:41
-#: src/17-error-codes.md:50 src/14-json-rpc.md:383
+#: src/17-error-codes.md:50 src/17-error-codes.md:57 src/14-json-rpc.md:385
 #: src/22-hmac-key-rotation.md:122
 msgid "Meaning"
 msgstr "Significado"
@@ -3211,6 +3211,8 @@ msgid "\"x\""
 msgstr "\"x\""
 
 #: src/33-post-quantum-signatures.md:64 src/33-post-quantum-signatures.md:65
+#: src/15-account-types.md:187 src/15-account-types.md:188
+#: src/15-account-types.md:189
 msgid "\"...\""
 msgstr "\"...\""
 
@@ -5375,7 +5377,7 @@ msgid "Delegated tenant administrator"
 msgstr "Administrador de tenant delegado"
 
 #: src/15-account-types.md:22 src/15-account-types.md:108
-#: src/15-account-types.md:192
+#: src/15-account-types.md:278
 msgid "`TenantManager`"
 msgstr "`TenantManager`"
 
@@ -5472,8 +5474,8 @@ msgid "\"subscription\""
 msgstr "\"subscription\""
 
 #: src/15-account-types.md:73 src/15-account-types.md:91
-#: src/15-account-types.md:111 src/29-federated-grants.md:79
-#: src/29-federated-grants.md:81
+#: src/15-account-types.md:111 src/15-account-types.md:187
+#: src/29-federated-grants.md:79 src/29-federated-grants.md:81
 msgid "\"tenantId\""
 msgstr "\"tenantId\""
 
@@ -5718,11 +5720,251 @@ msgstr ""
 "Usuários cujo papel de convidado carrega apenas permissão `Read` são "
 "rejeitados com `403` nas rotas de escrita."
 
+#: src/15-account-types.md:175
+msgid "Per-guest flags"
+msgstr "Flags por convidado"
+
 #: src/15-account-types.md:177
+msgid ""
+"Each guest of a subscription account can carry two lists of free-form flags: "
+"`permitFlags` and `denyFlags`. Two guests with the same role can get "
+"different features this way. A subscriptions manager sets them with "
+"`subscriptionsManager.guests.updateFlagsFromSubscriptionAccount` (REST: "
+"`PATCH /_adm/subscriptions-manager/guests/accounts/{account_id}/roles/"
+"{role_id}`):"
+msgstr ""
+"Cada convidado de uma conta de assinatura pode ter duas listas de flags "
+"livres: `permitFlags` e `denyFlags`. Assim, dois convidados com o mesmo "
+"papel podem receber funcionalidades diferentes. Um gerente de assinaturas as "
+"define com `subscriptionsManager.guests.updateFlagsFromSubscriptionAccount` "
+"(REST: `PATCH /_adm/subscriptions-manager/guests/accounts/{account_id}/roles/"
+"{role_id}`):"
+
+#: src/15-account-types.md:184 src/15-account-types.md:220
+#: src/16-webhooks.md:56 src/17-error-codes.md:83 src/17-error-codes.md:98
+#: src/14-json-rpc.md:24 src/14-json-rpc.md:35 src/14-json-rpc.md:36
+#: src/14-json-rpc.md:50 src/14-json-rpc.md:374
+msgid "\"jsonrpc\""
+msgstr "\"jsonrpc\""
+
+#: src/15-account-types.md:184 src/15-account-types.md:220
+#: src/16-webhooks.md:56 src/17-error-codes.md:83 src/17-error-codes.md:98
+#: src/14-json-rpc.md:24 src/14-json-rpc.md:35 src/14-json-rpc.md:36
+#: src/14-json-rpc.md:50 src/14-json-rpc.md:374
+msgid "\"2.0\""
+msgstr "\"2.0\""
+
+#: src/15-account-types.md:185 src/15-account-types.md:221
+#: src/16-webhooks.md:57 src/17-error-codes.md:84 src/17-error-codes.md:99
+#: src/14-json-rpc.md:25 src/14-json-rpc.md:35 src/14-json-rpc.md:36
+#: src/14-json-rpc.md:50
+msgid "\"method\""
+msgstr "\"method\""
+
+#: src/15-account-types.md:185
+msgid "\"subscriptionsManager.guests.updateFlagsFromSubscriptionAccount\""
+msgstr "\"subscriptionsManager.guests.updateFlagsFromSubscriptionAccount\""
+
+#: src/15-account-types.md:186 src/15-account-types.md:222
+#: src/16-webhooks.md:58 src/17-error-codes.md:85 src/17-error-codes.md:100
+#: src/14-json-rpc.md:26 src/14-json-rpc.md:35 src/14-json-rpc.md:36
+#: src/14-json-rpc.md:50
+msgid "\"params\""
+msgstr "\"params\""
+
+#: src/15-account-types.md:188 src/16-webhooks.md:119
+msgid "\"accountId\""
+msgstr "\"accountId\""
+
+#: src/15-account-types.md:189
+msgid "\"roleId\""
+msgstr "\"roleId\""
+
+#: src/15-account-types.md:190 src/16-webhooks.md:120
+msgid "\"email\""
+msgstr "\"email\""
+
+#: src/15-account-types.md:190
+msgid "\"guest-01@example.com\""
+msgstr "\"guest-01@example.com\""
+
+#: src/15-account-types.md:191
+msgid "\"permitFlags\""
+msgstr "\"permitFlags\""
+
+#: src/15-account-types.md:191
+msgid "\"feature-01\""
+msgstr "\"feature-01\""
+
+#: src/15-account-types.md:192
+msgid "\"denyFlags\""
+msgstr "\"denyFlags\""
+
+#: src/15-account-types.md:192
+msgid "\"feature-02\""
+msgstr "\"feature-02\""
+
+#: src/15-account-types.md:194 src/15-account-types.md:223
+#: src/16-webhooks.md:63 src/17-error-codes.md:90 src/17-error-codes.md:101
+#: src/14-json-rpc.md:27 src/14-json-rpc.md:35 src/14-json-rpc.md:36
+#: src/14-json-rpc.md:50 src/14-json-rpc.md:379
+msgid "\"id\""
+msgstr "\"id\""
+
+#: src/15-account-types.md:198
+msgid ""
+"`email` picks one guest of the role on the account. It may be omitted only "
+"when the role has a single guest there; with several guests the call is "
+"refused with `MYC00018`, asking for `email`. An unknown `email` is refused "
+"with `MYC00018` too."
+msgstr ""
+"`email` escolhe um convidado do papel na conta. Ele só pode ser omitido "
+"quando o papel tem um único convidado ali; com vários convidados a chamada é "
+"recusada com `MYC00018`, pedindo o `email`. Um `email` desconhecido também é "
+"recusado com `MYC00018`."
+
+#: src/15-account-types.md:201
+msgid "The call replaces both lists. An omitted list is stored as empty."
+msgstr "A chamada substitui as duas listas. Uma lista omitida é gravada vazia."
+
+#: src/15-account-types.md:202
+msgid ""
+"Every flag must match `^[a-z0-9][a-z0-9._:-]{0,63}$`. Otherwise the whole "
+"call is refused with `MYC00045` (HTTP `400` on REST) and nothing is stored."
+msgstr "Toda flag deve corresponder a `^[a-z0-9][a-z0-9._:-]{0,63}$`. Caso contrário, a chamada inteira é recusada com `MYC00045` (HTTP `400` no REST) e nada é gravado."
+
+#: src/15-account-types.md:204
+msgid ""
+"`subscriptionsManager.guests.listGuestOnSubscriptionAccount` returns each "
+"guest's `permitFlags` and `denyFlags` for that account (empty lists when "
+"none)."
+msgstr ""
+"`subscriptionsManager.guests.listGuestOnSubscriptionAccount` retorna as "
+"`permitFlags` e `denyFlags` de cada convidado nessa conta (listas vazias "
+"quando não há nenhuma)."
+
+#: src/15-account-types.md:207
+msgid ""
+"Flags reach downstream services in `x-mycelium-profile`, as the "
+"`permitFlags` and `denyFlags` of each license record in `licensedResources`. "
+"The SDKs filter on them with `has_permit_flags` / `has_not_deny_flags` "
+"(Python), `hasPermitFlags` / `hasNotDenyFlags` (JavaScript) and "
+"`HasPermitFlags` / `HasNotDenyFlags` (Go)."
+msgstr "As flags chegam aos serviços downstream em `x-mycelium-profile`, como as `permitFlags` e `denyFlags` de cada registro de licença em `licensedResources`. Os SDKs filtram por elas com `has_permit_flags` / `has_not_deny_flags` (Python), `hasPermitFlags` / `hasNotDenyFlags` (JavaScript) e `HasPermitFlags` / `HasNotDenyFlags` (Go)."
+
+#: src/15-account-types.md:212
+msgid "Pending invitations and license verification"
+msgstr "Convites pendentes e verificação de licença"
+
+#: src/15-account-types.md:214
+msgid ""
+"An invitation creates the guest's license right away, marked as not yet "
+"accepted. By default such a pending license already grants access, exactly "
+"like an accepted one. Staff can require accepted invitations instead:"
+msgstr ""
+"Um convite cria a licença do convidado na hora, marcada como ainda não "
+"aceita. Por padrão, essa licença pendente já concede acesso, exatamente como "
+"uma aceita. O staff pode passar a exigir convites aceitos:"
+
+#: src/15-account-types.md:221
+msgid "\"staff.instance.setLicenseVerification\""
+msgstr "\"staff.instance.setLicenseVerification\""
+
+#: src/15-account-types.md:222
+msgid "\"requireVerifiedLicenses\""
+msgstr "\"requireVerifiedLicenses\""
+
+#: src/15-account-types.md:227
+msgid "When the policy is on:"
+msgstr "Com a política ativada:"
+
+#: src/15-account-types.md:229
+msgid ""
+"a pending license grants nothing on REST, JSON-RPC, MCP, downstream routes "
+"or to federation peers; a user whose only licenses are pending gets `403` "
+"like a user with no license;"
+msgstr ""
+"uma licença pendente não concede nada em REST, JSON-RPC, MCP, rotas "
+"downstream nem para peers de federação; um usuário cujas licenças são todas "
+"pendentes recebe `403`, como um usuário sem licença;"
+
+#: src/15-account-types.md:231
+msgid ""
+"pending licenses are removed from `x-mycelium-profile`, so downstream "
+"services never see them;"
+msgstr ""
+"licenças pendentes são removidas de `x-mycelium-profile`, de modo que os "
+"serviços downstream nunca as veem;"
+
+#: src/15-account-types.md:232
+msgid ""
+"`beginners.profile.get` still lists pending invitations, and accepting an "
+"invitation still works."
+msgstr ""
+"`beginners.profile.get` continua listando os convites pendentes, e aceitar "
+"um convite continua funcionando."
+
+#: src/15-account-types.md:235
+msgid ""
+"`staff.instance.getLicenseVerification` returns `{ requireVerifiedLicenses, "
+"updated, updatedBy }` (`updated` and `updatedBy` are absent while nothing "
+"was ever stored). The value is stored in `instance_settings` (key "
+"`account.requireVerifiedLicenses`) and works in every build mode. The "
+"instance that received the call applies it at once; every other instance "
+"picks it up within 30 seconds, without a restart."
+msgstr ""
+"`staff.instance.getLicenseVerification` retorna `{ requireVerifiedLicenses, "
+"updated, updatedBy }` (`updated` e `updatedBy` ficam ausentes enquanto nada "
+"tiver sido gravado). O valor é gravado em `instance_settings` (chave "
+"`account.requireVerifiedLicenses`) e funciona em todos os modos de build. A "
+"instância que recebeu a chamada o aplica na hora; todas as outras instâncias "
+"o adotam em até 30 segundos, sem reinício."
+
+#: src/15-account-types.md:240
+msgid ""
+"The policy is **off** by default, and the gateway logs a deprecation warning "
+"at boot while it is off. The next major release turns it on by default; "
+"enable it now if your clients already expect invitations to be accepted."
+msgstr ""
+"A política vem **desativada** por padrão, e o gateway registra um aviso de "
+"descontinuação na inicialização enquanto ela estiver desativada. A próxima "
+"versão major a ativa por padrão; ative-a agora se seus clientes já esperam "
+"que os convites sejam aceitos."
+
+#: src/15-account-types.md:244
+msgid "Upgrading: guest flag columns"
+msgstr "Atualização: colunas de flags de convidado"
+
+#: src/15-account-types.md:246
+msgid ""
+"Before this release, writing guest flags on PostgreSQL failed: the "
+"`permit_flags` and `deny_flags` columns of `guest_user_on_account` were "
+"`JSONB[]`. Before deploying the new gateway, apply the migration as the "
+"table owner (the superuser that ran `up.sql`), with the same `db_role` used "
+"at install time (default `service-role-mycelium`):"
+msgstr ""
+"Antes desta versão, gravar flags de convidado no PostgreSQL falhava: as "
+"colunas `permit_flags` e `deny_flags` de `guest_user_on_account` eram "
+"`JSONB[]`. Antes de implantar o novo gateway, aplique a migração como dono "
+"da tabela (o superusuário que executou o `up.sql`), com o mesmo `db_role` "
+"usado na instalação (padrão `service-role-mycelium`):"
+
+#: src/15-account-types.md:257
+msgid ""
+"It converts both columns to `TEXT[]`, keeping existing values, and recreates "
+"the `licensed_resources` view with its grant. It is safe to run twice. Fresh "
+"installs get it from `up.sql`; SQLite (standalone mode) needs no action."
+msgstr ""
+"Ela converte as duas colunas para `TEXT[]`, preservando os valores "
+"existentes, e recria a view `licensed_resources` com seu grant. Pode ser "
+"executada duas vezes com segurança. Instalações novas a recebem do `up.sql`; "
+"o SQLite (modo standalone) não exige nenhuma ação."
+
+#: src/15-account-types.md:263
 msgid "Administrative roles (SystemActor)"
 msgstr "Papéis administrativos (SystemActor)"
 
-#: src/15-account-types.md:179
+#: src/15-account-types.md:265
 msgid ""
 "Every administrative route and JSON-RPC namespace is guarded by a role. In "
 "REST, the role appears as the path segment immediately after `/_adm/`."
@@ -5730,124 +5972,124 @@ msgstr ""
 "Cada rota administrativa e namespace JSON-RPC é protegido por um papel. No "
 "REST, o papel aparece como o segmento de caminho imediatamente após `/_adm/`."
 
-#: src/15-account-types.md:182
+#: src/15-account-types.md:268
 msgid "Role (`SystemActor`)"
 msgstr "Papel (`SystemActor`)"
 
-#: src/15-account-types.md:182
+#: src/15-account-types.md:268
 msgid "URL path"
 msgstr "Caminho URL"
 
-#: src/15-account-types.md:182
+#: src/15-account-types.md:268
 msgid "Typical scope"
 msgstr "Escopo típico"
 
-#: src/15-account-types.md:184
+#: src/15-account-types.md:270
 msgid "`Beginners`"
 msgstr "`Beginners`"
 
-#: src/15-account-types.md:184
+#: src/15-account-types.md:270
 msgid "`/_adm/beginners/`"
 msgstr "`/_adm/beginners/`"
 
-#: src/15-account-types.md:184
+#: src/15-account-types.md:270
 msgid "Any authenticated user — own profile, tokens, invitations"
 msgstr "Qualquer usuário autenticado — perfil próprio, tokens, convites"
 
-#: src/15-account-types.md:185
+#: src/15-account-types.md:271
 msgid "`SubscriptionsManager`"
 msgstr "`SubscriptionsManager`"
 
-#: src/15-account-types.md:185
+#: src/15-account-types.md:271
 msgid "`/_adm/subscriptions-manager/`"
 msgstr "`/_adm/subscriptions-manager/`"
 
-#: src/15-account-types.md:185
+#: src/15-account-types.md:271
 msgid "Invite guests, manage subscription accounts within a tenant"
 msgstr ""
 "Convidar convidados, gerenciar contas de assinatura dentro de um tenant"
 
-#: src/15-account-types.md:186
+#: src/15-account-types.md:272
 msgid "`UsersManager`"
 msgstr "`UsersManager`"
 
-#: src/15-account-types.md:186
+#: src/15-account-types.md:272
 msgid "`/_adm/users-manager/`"
 msgstr "`/_adm/users-manager/`"
 
-#: src/15-account-types.md:186
+#: src/15-account-types.md:272
 msgid "Approve, activate, archive, suspend user accounts (platform)"
 msgstr "Aprovar, ativar, arquivar, suspender contas de usuário (plataforma)"
 
-#: src/15-account-types.md:187
+#: src/15-account-types.md:273
 msgid "`AccountManager`"
 msgstr "`AccountManager`"
 
-#: src/15-account-types.md:187
+#: src/15-account-types.md:273
 msgid "`/_adm/account-manager/`"
 msgstr "`/_adm/account-manager/`"
 
-#: src/15-account-types.md:187
+#: src/15-account-types.md:273
 msgid "Invite guests to child accounts"
 msgstr "Convidar convidados para contas filhas"
 
-#: src/15-account-types.md:188
+#: src/15-account-types.md:274
 msgid "`GuestsManager`"
 msgstr "`GuestsManager`"
 
-#: src/15-account-types.md:188
+#: src/15-account-types.md:274
 msgid "`/_adm/guests-manager/`"
 msgstr "`/_adm/guests-manager/`"
 
-#: src/15-account-types.md:188
+#: src/15-account-types.md:274
 msgid "Create, update, delete guest roles"
 msgstr "Criar, atualizar, excluir papéis de convidado"
 
-#: src/15-account-types.md:189
+#: src/15-account-types.md:275
 msgid "`GatewayManager`"
 msgstr "`GatewayManager`"
 
-#: src/15-account-types.md:189
+#: src/15-account-types.md:275
 msgid "`/_adm/gateway-manager/`"
 msgstr "`/_adm/gateway-manager/`"
 
-#: src/15-account-types.md:189
+#: src/15-account-types.md:275
 msgid "Read-only inspection of routes and services"
 msgstr "Inspeção somente leitura de rotas e serviços"
 
-#: src/15-account-types.md:190
+#: src/15-account-types.md:276
 msgid "`SystemManager`"
 msgstr "`SystemManager`"
 
-#: src/15-account-types.md:190
+#: src/15-account-types.md:276
 msgid "`/_adm/system-manager/`"
 msgstr "`/_adm/system-manager/`"
 
-#: src/15-account-types.md:190
+#: src/15-account-types.md:276
 msgid "Error codes, outbound webhooks (platform-wide)"
 msgstr "Códigos de erro, webhooks de saída (em toda a plataforma)"
 
-#: src/15-account-types.md:191
+#: src/15-account-types.md:277
 msgid "`TenantOwner`"
 msgstr "`TenantOwner`"
 
-#: src/15-account-types.md:191
+#: src/15-account-types.md:277
 msgid "`/_adm/tenant-owner/`"
 msgstr "`/_adm/tenant-owner/`"
 
-#: src/15-account-types.md:191
+#: src/15-account-types.md:277
 msgid "Ownership-level operations on a specific tenant"
 msgstr "Operações de nível de proprietário em um tenant específico"
 
-#: src/15-account-types.md:192
+#: src/15-account-types.md:278
 msgid "`/_adm/tenant-manager/`"
 msgstr "`/_adm/tenant-manager/`"
 
-#: src/15-account-types.md:192
+#: src/15-account-types.md:278
 msgid "Delegated management within a specific tenant"
 msgstr "Gerenciamento delegado dentro de um tenant específico"
 
-#: src/15-account-types.md:194
+#: src/15-account-types.md:280
 msgid ""
 "`Staff` and `Manager` accounts additionally access the `managers.*` JSON-RPC "
 "namespace and REST paths under `/_adm/managers/`, which sit above the per-"
@@ -5857,7 +6099,7 @@ msgstr ""
 "e os caminhos REST em `/_adm/managers/`, que ficam acima da hierarquia de "
 "papéis por tenant."
 
-#: src/15-account-types.md:197
+#: src/15-account-types.md:283
 msgid ""
 "`Beginners` is not an administrative role — it is the namespace for self-"
 "service operations any authenticated user may perform."
@@ -5865,15 +6107,15 @@ msgstr ""
 "`Beginners` não é um papel administrativo — é o namespace para operações de "
 "autoatendimento que qualquer usuário autenticado pode realizar."
 
-#: src/15-account-types.md:202
+#: src/15-account-types.md:288
 msgid "Role hierarchy"
 msgstr "Hierarquia de papéis"
 
-#: src/15-account-types.md:237
+#: src/15-account-types.md:323
 msgid "How roles are enforced"
 msgstr "Como os papéis são aplicados"
 
-#: src/15-account-types.md:239
+#: src/15-account-types.md:325
 msgid ""
 "When a request arrives at an admin route (e.g. `POST /_adm/tenant-"
 "owner/...`), Mycelium:"
@@ -5881,11 +6123,11 @@ msgstr ""
 "Quando uma requisição chega a uma rota administrativa (ex.: `POST /_adm/"
 "tenant-owner/...`), o Mycelium:"
 
-#: src/15-account-types.md:241
+#: src/15-account-types.md:327
 msgid "Validates the token (JWT or connection string)."
 msgstr "Valida o token (JWT ou string de conexão)."
 
-#: src/15-account-types.md:242
+#: src/15-account-types.md:328
 msgid ""
 "Resolves the caller's profile, which includes their account type, tenant "
 "memberships, and guest roles."
@@ -5893,7 +6135,7 @@ msgstr ""
 "Resolve o perfil do chamador, que inclui o tipo de conta, associações de "
 "tenant e papéis de convidado."
 
-#: src/15-account-types.md:244
+#: src/15-account-types.md:330
 msgid ""
 "Checks whether the resolved profile satisfies the required `SystemActor` for "
 "that route."
@@ -5901,14 +6143,14 @@ msgstr ""
 "Verifica se o perfil resolvido satisfaz o `SystemActor` necessário para essa "
 "rota."
 
-#: src/15-account-types.md:245
+#: src/15-account-types.md:331
 msgid ""
 "For tenant-scoped operations, also checks the `x-mycelium-tenant-id` header."
 msgstr ""
 "Para operações com escopo por tenant, também verifica o cabeçalho `x-"
 "mycelium-tenant-id`."
 
-#: src/15-account-types.md:246
+#: src/15-account-types.md:332
 msgid ""
 "Returns `403` if the role or permission is missing; forwards to the use-case "
 "layer on match."
@@ -5916,11 +6158,11 @@ msgstr ""
 "Retorna `403` se o papel ou a permissão estiver ausente; encaminha para a "
 "camada de caso de uso em caso de correspondência."
 
-#: src/15-account-types.md:250
+#: src/15-account-types.md:336
 msgid "First staff account"
 msgstr "Primeira conta staff"
 
-#: src/15-account-types.md:252
+#: src/15-account-types.md:338
 msgid ""
 "The first `Staff` account in a fresh installation is claimed once, through a "
 "page served by the gateway. It replaces the former CLI command `myc-cli "
@@ -5930,7 +6172,7 @@ msgstr ""
 "vez, por uma página servida pelo gateway. Ela substitui o antigo comando de "
 "CLI `myc-cli accounts create-seed-account`, removido na 10.0.0."
 
-#: src/15-account-types.md:256
+#: src/15-account-types.md:342
 msgid ""
 "Set `core.accountLifeCycle.staffBootstrapSecret` in the configuration. While "
 "it is set and the instance is unclaimed, nobody can sign in."
@@ -5939,7 +6181,7 @@ msgstr ""
 "Enquanto ele estiver definido e a instância não for reivindicada, ninguém "
 "consegue entrar."
 
-#: src/15-account-types.md:258
+#: src/15-account-types.md:344
 msgid ""
 "Open `/_adm/instance/bootstrap`, enter the secret and the administrator's "
 "email, and request a code."
@@ -5947,7 +6189,7 @@ msgstr ""
 "Abra `/_adm/instance/bootstrap`, informe o segredo e o e-mail do "
 "administrador e solicite um código."
 
-#: src/15-account-types.md:260
+#: src/15-account-types.md:346
 msgid ""
 "Enter the 6-digit code sent to that email. The account is claimed as "
 "`Staff`. No session is issued (`200 {}`)."
@@ -5955,7 +6197,7 @@ msgstr ""
 "Digite o código de 6 dígitos enviado a esse e-mail. A conta é reivindicada "
 "como `Staff`. Nenhuma sessão é emitida (`200 {}`)."
 
-#: src/15-account-types.md:262
+#: src/15-account-types.md:348
 msgid ""
 "Sign in through the hosted login. When `[auth.totp] requiredFor` covers "
 "staff, this first login asks the administrator to enroll an authenticator "
@@ -5965,7 +6207,7 @@ msgstr ""
 "esse primeiro login pede que o administrador cadastre um aplicativo "
 "autenticador."
 
-#: src/15-account-types.md:265
+#: src/15-account-types.md:351
 msgid ""
 "See [Authentication Flows](./11-authentication-flows.md) for the login flow."
 msgstr ""
@@ -9879,33 +10121,9 @@ msgstr ""
 msgid "Via JSON-RPC"
 msgstr "Via JSON-RPC"
 
-#: src/16-webhooks.md:56 src/17-error-codes.md:76 src/17-error-codes.md:91
-#: src/14-json-rpc.md:24 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50 src/14-json-rpc.md:372
-msgid "\"jsonrpc\""
-msgstr "\"jsonrpc\""
-
-#: src/16-webhooks.md:56 src/17-error-codes.md:76 src/17-error-codes.md:91
-#: src/14-json-rpc.md:24 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50 src/14-json-rpc.md:372
-msgid "\"2.0\""
-msgstr "\"2.0\""
-
-#: src/16-webhooks.md:57 src/17-error-codes.md:77 src/17-error-codes.md:92
-#: src/14-json-rpc.md:25 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50
-msgid "\"method\""
-msgstr "\"method\""
-
 #: src/16-webhooks.md:57
 msgid "\"systemManager.webhooks.create\""
 msgstr "\"systemManager.webhooks.create\""
-
-#: src/16-webhooks.md:58 src/17-error-codes.md:78 src/17-error-codes.md:93
-#: src/14-json-rpc.md:26 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50
-msgid "\"params\""
-msgstr "\"params\""
 
 #: src/16-webhooks.md:59 src/13-mcp.md:91
 msgid "\"url\""
@@ -9926,12 +10144,6 @@ msgstr "\"userAccount.created\""
 #: src/16-webhooks.md:61
 msgid "\"isActive\""
 msgstr "\"isActive\""
-
-#: src/16-webhooks.md:63 src/17-error-codes.md:83 src/17-error-codes.md:94
-#: src/14-json-rpc.md:27 src/14-json-rpc.md:35 src/14-json-rpc.md:36
-#: src/14-json-rpc.md:50 src/14-json-rpc.md:377
-msgid "\"id\""
-msgstr "\"id\""
 
 #: src/16-webhooks.md:67
 msgid "Via REST"
@@ -10005,7 +10217,7 @@ msgstr "Uma conta de usuário é excluída"
 msgid "Managing webhooks"
 msgstr "Gerenciando webhooks"
 
-#: src/16-webhooks.md:98 src/17-error-codes.md:124
+#: src/16-webhooks.md:98 src/17-error-codes.md:131
 msgid "JSON-RPC method"
 msgstr "Método JSON-RPC"
 
@@ -10096,16 +10308,8 @@ msgid "\"payload\""
 msgstr "\"payload\""
 
 #: src/16-webhooks.md:119
-msgid "\"accountId\""
-msgstr "\"accountId\""
-
-#: src/16-webhooks.md:119
 msgid "\"a1b2c3d4-...\""
 msgstr "\"a1b2c3d4-...\""
-
-#: src/16-webhooks.md:120
-msgid "\"email\""
-msgstr "\"email\""
 
 #: src/16-webhooks.md:120
 msgid "\"alice@example.com\""
@@ -10158,7 +10362,7 @@ msgstr ""
 "Quando um caso de uso retorna um erro de domínio com um código, o Mycelium "
 "inclui esse código no corpo da resposta HTTP:"
 
-#: src/17-error-codes.md:16 src/17-error-codes.md:80 src/14-json-rpc.md:375
+#: src/17-error-codes.md:16 src/17-error-codes.md:87 src/14-json-rpc.md:377
 msgid "\"message\""
 msgstr "\"message\""
 
@@ -10166,7 +10370,7 @@ msgstr "\"message\""
 msgid "\"Account not found.\""
 msgstr "\"Conta não encontrada.\""
 
-#: src/17-error-codes.md:17 src/17-error-codes.md:79 src/14-json-rpc.md:374
+#: src/17-error-codes.md:17 src/17-error-codes.md:86 src/14-json-rpc.md:376
 msgid "\"code\""
 msgstr "\"code\""
 
@@ -10174,7 +10378,7 @@ msgstr "\"code\""
 msgid "\"MYC00023\""
 msgstr "\"MYC00023\""
 
-#: src/17-error-codes.md:18 src/17-error-codes.md:81
+#: src/17-error-codes.md:18 src/17-error-codes.md:88
 msgid "\"details\""
 msgstr "\"details\""
 
@@ -10229,7 +10433,8 @@ msgstr ""
 "Profile Downstream](./27-downstream-profile-signature.md)):"
 
 #: src/17-error-codes.md:41 src/17-error-codes.md:50 src/17-error-codes.md:57
-#: src/14-json-rpc.md:383 src/22-hmac-key-rotation.md:122
+#: src/17-error-codes.md:64 src/14-json-rpc.md:385
+#: src/22-hmac-key-rotation.md:122
 msgid "Code"
 msgstr "Código"
 
@@ -10296,45 +10501,67 @@ msgstr ""
 
 #: src/17-error-codes.md:54
 msgid ""
+"Per-guest flags (see [Per-guest flags](./15-account-types.md#per-guest-"
+"flags)) add one public code:"
+msgstr ""
+"As flags por convidado (veja [Flags por convidado](./15-account-"
+"types.md#flags-por-convidado)) adicionam um código público:"
+
+#: src/17-error-codes.md:59
+msgid "`MYC00045`"
+msgstr "`MYC00045`"
+
+#: src/17-error-codes.md:59
+msgid ""
+"Invalid guest flag: a permit or deny flag does not match `^[a-z0-9][a-"
+"z0-9._:-]{0,63}$`. The message names the first invalid flag and nothing is "
+"stored. Returned with HTTP `400`"
+msgstr ""
+"Flag de convidado inválida: uma flag de permissão ou negação não corresponde "
+"a `^[a-z0-9][a-z0-9._:-]{0,63}$`. A mensagem cita a primeira flag inválida e "
+"nada é gravado. Retornado com HTTP `400`"
+
+#: src/17-error-codes.md:61
+msgid ""
 "Native codes are never reused or renumbered. Codes that are no longer "
 "emitted stay reserved and are marked deprecated:"
 msgstr ""
 "Códigos nativos nunca são reutilizados nem renumerados. Códigos que não são "
 "mais emitidos ficam reservados e marcados como obsoletos:"
 
-#: src/17-error-codes.md:57
+#: src/17-error-codes.md:64
 msgid "Former meaning"
 msgstr "Significado anterior"
 
-#: src/17-error-codes.md:57
+#: src/17-error-codes.md:64
 msgid "Deprecated since"
 msgstr "Obsoleto desde"
 
-#: src/17-error-codes.md:59
+#: src/17-error-codes.md:66
 msgid "`MYC00011`"
 msgstr "`MYC00011`"
 
-#: src/17-error-codes.md:59
+#: src/17-error-codes.md:66
 msgid "New password is the same as the old one"
 msgstr "A nova senha é igual à anterior"
 
-#: src/17-error-codes.md:59 src/17-error-codes.md:60
+#: src/17-error-codes.md:66 src/17-error-codes.md:67
 msgid "10.0.0 (password login and reset removed)"
 msgstr "10.0.0 (login e redefinição de senha removidos)"
 
-#: src/17-error-codes.md:60
+#: src/17-error-codes.md:67
 msgid "`MYC00012`"
 msgstr "`MYC00012`"
 
-#: src/17-error-codes.md:60
+#: src/17-error-codes.md:67
 msgid "Unable to validate password"
 msgstr "Não foi possível validar a senha"
 
-#: src/17-error-codes.md:64
+#: src/17-error-codes.md:71
 msgid "Custom error codes"
 msgstr "Códigos de erro personalizados"
 
-#: src/17-error-codes.md:66
+#: src/17-error-codes.md:73
 msgid ""
 "You can define additional error codes for your own downstream services. This "
 "lets you publish a shared error vocabulary between the gateway and the "
@@ -10344,7 +10571,7 @@ msgstr ""
 "downstream. Isso permite publicar um vocabulário de erros compartilhado "
 "entre o gateway e os serviços atrás dele."
 
-#: src/17-error-codes.md:69
+#: src/17-error-codes.md:76
 msgid ""
 "Custom codes are managed through the `systemManager.errorCodes.*` JSON-RPC "
 "methods or the equivalent REST routes. Requires the **system-manager** role."
@@ -10353,40 +10580,40 @@ msgstr ""
 "`systemManager.errorCodes.*` ou pelas rotas REST equivalentes. Requer o "
 "papel **system-manager**."
 
-#: src/17-error-codes.md:72 src/14-json-rpc.md:200
+#: src/17-error-codes.md:79 src/14-json-rpc.md:200
 msgid "Create a custom error code"
 msgstr "Criar um código de erro personalizado"
 
-#: src/17-error-codes.md:77
+#: src/17-error-codes.md:84
 msgid "\"systemManager.errorCodes.create\""
 msgstr "\"systemManager.errorCodes.create\""
 
-#: src/17-error-codes.md:79
+#: src/17-error-codes.md:86
 msgid "\"SVC00001\""
 msgstr "\"SVC00001\""
 
-#: src/17-error-codes.md:80
+#: src/17-error-codes.md:87
 msgid "\"User has exceeded their rate limit.\""
 msgstr "\"O usuário excedeu o limite de requisições.\""
 
-#: src/17-error-codes.md:81
+#: src/17-error-codes.md:88
 msgid ""
 "\"The account has made more requests than allowed in the current window.\""
 msgstr "\"A conta fez mais requisições do que o permitido na janela atual.\""
 
-#: src/17-error-codes.md:87 src/14-json-rpc.md:201
+#: src/17-error-codes.md:94 src/14-json-rpc.md:201
 msgid "List all error codes"
 msgstr "Listar todos os códigos de erro"
 
-#: src/17-error-codes.md:92
+#: src/17-error-codes.md:99
 msgid "\"systemManager.errorCodes.list\""
 msgstr "\"systemManager.errorCodes.list\""
 
-#: src/17-error-codes.md:100
+#: src/17-error-codes.md:107
 msgid "Public error code lookup"
 msgstr "Consulta pública de códigos de erro"
 
-#: src/17-error-codes.md:102
+#: src/17-error-codes.md:109
 msgid ""
 "People who receive an error code (e.g. `MYC00023`) can look it up without "
 "signing in. The public endpoint returns only the codes registered with "
@@ -10396,47 +10623,47 @@ msgstr ""
 "fazer login. O endpoint público retorna apenas os códigos registrados com "
 "`isInternal = false`; códigos internos nunca são listados."
 
-#: src/17-error-codes.md:107
+#: src/17-error-codes.md:114
 msgid "\"https://gateway.example.com/error-codes?prefix=MYC&code=23\""
 msgstr "\"https://gateway.example.com/error-codes?prefix=MYC&code=23\""
 
-#: src/17-error-codes.md:110
+#: src/17-error-codes.md:117
 msgid "Query parameter"
 msgstr "Parâmetro de query"
 
-#: src/17-error-codes.md:112
+#: src/17-error-codes.md:119
 msgid "`prefix`"
 msgstr "`prefix`"
 
-#: src/17-error-codes.md:112
+#: src/17-error-codes.md:119
 msgid "Filter by prefix (e.g. `MYC`)"
 msgstr "Filtra pelo prefixo (por exemplo, `MYC`)"
 
-#: src/17-error-codes.md:113
+#: src/17-error-codes.md:120
 msgid "`code`"
 msgstr "`code`"
 
-#: src/17-error-codes.md:113
+#: src/17-error-codes.md:120
 msgid "Filter by error number (e.g. `23` for `MYC00023`)"
 msgstr "Filtra pelo número do erro (por exemplo, `23` para `MYC00023`)"
 
-#: src/17-error-codes.md:114
+#: src/17-error-codes.md:121
 msgid "`pageSize`"
 msgstr "`pageSize`"
 
-#: src/17-error-codes.md:114
+#: src/17-error-codes.md:121
 msgid "Page size; capped at 100"
 msgstr "Tamanho da página; limitado a 100"
 
-#: src/17-error-codes.md:115
+#: src/17-error-codes.md:122
 msgid "`skip`"
 msgstr "`skip`"
 
-#: src/17-error-codes.md:115
+#: src/17-error-codes.md:122
 msgid "Number of records to skip"
 msgstr "Número de registros a pular"
 
-#: src/17-error-codes.md:117
+#: src/17-error-codes.md:124
 msgid ""
 "The response is `200` with a paginated body (`count`, `skip`, `size`, "
 "`records`), `204` when no code matches, and `500` on a repository failure."
@@ -10445,51 +10672,51 @@ msgstr ""
 "`records`), `204` quando nenhum código corresponde e `500` em caso de falha "
 "no repositório."
 
-#: src/17-error-codes.md:122
+#: src/17-error-codes.md:129
 msgid "Error code API reference"
 msgstr "Referência da API de códigos de erro"
 
-#: src/17-error-codes.md:126 src/14-json-rpc.md:200
+#: src/17-error-codes.md:133 src/14-json-rpc.md:200
 msgid "`systemManager.errorCodes.create`"
 msgstr "`systemManager.errorCodes.create`"
 
-#: src/17-error-codes.md:126
+#: src/17-error-codes.md:133
 msgid "Register a new error code"
 msgstr "Registrar um novo código de erro"
 
-#: src/17-error-codes.md:127 src/14-json-rpc.md:201
+#: src/17-error-codes.md:134 src/14-json-rpc.md:201
 msgid "`systemManager.errorCodes.list`"
 msgstr "`systemManager.errorCodes.list`"
 
-#: src/17-error-codes.md:127
+#: src/17-error-codes.md:134
 msgid "List all error codes (native + custom)"
 msgstr "Listar todos os códigos de erro (nativos + personalizados)"
 
-#: src/17-error-codes.md:128 src/14-json-rpc.md:202
+#: src/17-error-codes.md:135 src/14-json-rpc.md:202
 msgid "`systemManager.errorCodes.get`"
 msgstr "`systemManager.errorCodes.get`"
 
-#: src/17-error-codes.md:128
+#: src/17-error-codes.md:135
 msgid "Get a single error code by code string"
 msgstr "Obter um único código de erro pela string do código"
 
-#: src/17-error-codes.md:129 src/14-json-rpc.md:203
+#: src/17-error-codes.md:136 src/14-json-rpc.md:203
 msgid "`systemManager.errorCodes.updateMessageAndDetails`"
 msgstr "`systemManager.errorCodes.updateMessageAndDetails`"
 
-#: src/17-error-codes.md:129
+#: src/17-error-codes.md:136
 msgid "Update an existing code's message and details"
 msgstr "Atualizar a mensagem e detalhes de um código existente"
 
-#: src/17-error-codes.md:130 src/14-json-rpc.md:204
+#: src/17-error-codes.md:137 src/14-json-rpc.md:204
 msgid "`systemManager.errorCodes.delete`"
 msgstr "`systemManager.errorCodes.delete`"
 
-#: src/17-error-codes.md:130
+#: src/17-error-codes.md:137
 msgid "Remove a custom error code"
 msgstr "Remover um código de erro personalizado"
 
-#: src/17-error-codes.md:132
+#: src/17-error-codes.md:139
 msgid ""
 "Native error codes (prefixed `MYC`) are read-only: updating or deleting them "
 "is refused (`MYC00018`), and custom codes cannot be registered under the "
@@ -11396,8 +11623,14 @@ msgid "`subscriptionsManager.guests.updateFlagsFromSubscriptionAccount`"
 msgstr "`subscriptionsManager.guests.updateFlagsFromSubscriptionAccount`"
 
 #: src/14-json-rpc.md:238
-msgid "Update guest flags"
-msgstr "Atualizar flags de convidado"
+msgid ""
+"Replace a guest's `permitFlags` and `denyFlags`; `email` picks the guest and "
+"is required when several guests share the role on the account (see [Per-"
+"guest flags](./15-account-types.md#per-guest-flags))"
+msgstr ""
+"Substituir as `permitFlags` e `denyFlags` de um convidado; `email` escolhe o "
+"convidado e é obrigatório quando vários convidados compartilham o papel na "
+"conta (veja [Flags por convidado](./15-account-types.md#flags-por-convidado))"
 
 #: src/14-json-rpc.md:239
 msgid "`subscriptionsManager.guests.revokeUserGuestToSubscriptionAccount`"
@@ -11412,8 +11645,12 @@ msgid "`subscriptionsManager.guests.listGuestOnSubscriptionAccount`"
 msgstr "`subscriptionsManager.guests.listGuestOnSubscriptionAccount`"
 
 #: src/14-json-rpc.md:240
-msgid "List guests on a subscription account"
-msgstr "Listar convidados em uma conta de assinatura"
+msgid ""
+"List guests on a subscription account, each with its `permitFlags` and "
+"`denyFlags` there"
+msgstr ""
+"Listar os convidados de uma conta de assinatura, cada um com suas "
+"`permitFlags` e `denyFlags` nessa conta"
 
 #: src/14-json-rpc.md:242
 msgid "**Guest roles**"
@@ -11741,67 +11978,94 @@ msgstr ""
 "Redefine o TOTP de outro usuário (`{ \"email\": \"...\" }`); o usuário se "
 "cadastra de novo no próximo login. Auditado e avisado por e-mail"
 
-#: src/14-json-rpc.md:366
+#: src/14-json-rpc.md:363
+msgid "`staff.instance.getLicenseVerification`"
+msgstr "`staff.instance.getLicenseVerification`"
+
+#: src/14-json-rpc.md:363
+msgid ""
+"Read the license verification policy: `{ requireVerifiedLicenses, updated, "
+"updatedBy }`"
+msgstr ""
+"Ler a política de verificação de licenças: `{ requireVerifiedLicenses, "
+"updated, updatedBy }`"
+
+#: src/14-json-rpc.md:364
+msgid "`staff.instance.setLicenseVerification`"
+msgstr "`staff.instance.setLicenseVerification`"
+
+#: src/14-json-rpc.md:364
+msgid ""
+"Set the policy (`{ \"requireVerifiedLicenses\": true }`); when on, pending "
+"invitations grant nothing (see [Pending invitations and license verification]"
+"(./15-account-types.md#pending-invitations-and-license-verification))"
+msgstr ""
+"Definir a política (`{ \"requireVerifiedLicenses\": true }`); quando "
+"ativada, convites pendentes não concedem nada (veja [Convites pendentes e "
+"verificação de licença](./15-account-types.md#convites-pendentes-e-"
+"verificação-de-licença))"
+
+#: src/14-json-rpc.md:368
 msgid "Error responses"
 msgstr "Respostas de erro"
 
-#: src/14-json-rpc.md:368
+#: src/14-json-rpc.md:370
 msgid "JSON-RPC errors follow the standard format:"
 msgstr "Os erros JSON-RPC seguem o formato padrão:"
 
-#: src/14-json-rpc.md:373
+#: src/14-json-rpc.md:375
 msgid "\"error\""
 msgstr "\"error\""
 
-#: src/14-json-rpc.md:375
+#: src/14-json-rpc.md:377
 msgid "\"Invalid request\""
 msgstr "\"Invalid request\""
 
-#: src/14-json-rpc.md:381
+#: src/14-json-rpc.md:383
 msgid "Standard error codes:"
 msgstr "Códigos de erro padrão:"
 
-#: src/14-json-rpc.md:385
+#: src/14-json-rpc.md:387
 msgid "`-32700`"
 msgstr "`-32700`"
 
-#: src/14-json-rpc.md:385
+#: src/14-json-rpc.md:387
 msgid "Parse error — invalid JSON"
 msgstr "Erro de análise — JSON inválido"
 
-#: src/14-json-rpc.md:386
+#: src/14-json-rpc.md:388
 msgid "`-32600`"
 msgstr "`-32600`"
 
-#: src/14-json-rpc.md:386
+#: src/14-json-rpc.md:388
 msgid "Invalid request — not a valid JSON-RPC 2.0 object"
 msgstr "Requisição inválida — não é um objeto JSON-RPC 2.0 válido"
 
-#: src/14-json-rpc.md:387
+#: src/14-json-rpc.md:389
 msgid "`-32601`"
 msgstr "`-32601`"
 
-#: src/14-json-rpc.md:387
+#: src/14-json-rpc.md:389
 msgid "Method not found"
 msgstr "Método não encontrado"
 
-#: src/14-json-rpc.md:388
+#: src/14-json-rpc.md:390
 msgid "`-32602`"
 msgstr "`-32602`"
 
-#: src/14-json-rpc.md:388
+#: src/14-json-rpc.md:390
 msgid "Invalid params"
 msgstr "Parâmetros inválidos"
 
-#: src/14-json-rpc.md:389
+#: src/14-json-rpc.md:391
 msgid "`-32603`"
 msgstr "`-32603`"
 
-#: src/14-json-rpc.md:389
+#: src/14-json-rpc.md:391
 msgid "Internal error"
 msgstr "Erro interno"
 
-#: src/14-json-rpc.md:391
+#: src/14-json-rpc.md:393
 msgid ""
 "Authentication failures return HTTP 401 before the JSON-RPC layer is "
 "reached. Authorization failures (wrong role) return a JSON-RPC error with "
@@ -14438,6 +14702,9 @@ msgstr ""
 "ciclo é o fluxo de identidade/perfil de uma requisição; use-os para comparar "
 "a primeira requisição (geralmente mais `resolved`) vs. requisições "
 "posteriores (geralmente mais `from_cache`)."
+
+#~ msgid "List guests on a subscription account"
+#~ msgstr "Listar convidados em uma conta de assinatura"
 
 #~ msgid ""
 #~ "or, when the ingress pods run in a dedicated node pool or subnet, that "

@@ -172,6 +172,92 @@ protectedByRoles = [{ slug = "editor", permission = "write" }]
 
 Users whose guest role carries only `Read` permission are rejected with `403` on write routes.
 
+### Per-guest flags
+
+Each guest of a subscription account can carry two lists of free-form flags: `permitFlags` and
+`denyFlags`. Two guests with the same role can get different features this way. A
+subscriptions manager sets them with `subscriptionsManager.guests.updateFlagsFromSubscriptionAccount`
+(REST: `PATCH /_adm/subscriptions-manager/guests/accounts/{account_id}/roles/{role_id}`):
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "subscriptionsManager.guests.updateFlagsFromSubscriptionAccount",
+  "params": {
+    "tenantId": "...",
+    "accountId": "...",
+    "roleId": "...",
+    "email": "guest-01@example.com",
+    "permitFlags": ["feature-01"],
+    "denyFlags": ["feature-02"]
+  },
+  "id": 1
+}
+```
+
+- `email` picks one guest of the role on the account. It may be omitted only when the role has
+  a single guest there; with several guests the call is refused with `MYC00018`, asking for
+  `email`. An unknown `email` is refused with `MYC00018` too.
+- The call replaces both lists. An omitted list is stored as empty.
+- Every flag must match `^[a-z0-9][a-z0-9._:-]{0,63}$`. Otherwise the whole call is refused with
+  `MYC00045` (HTTP `400` on REST) and nothing is stored.
+- `subscriptionsManager.guests.listGuestOnSubscriptionAccount` returns each guest's
+  `permitFlags` and `denyFlags` for that account (empty lists when none).
+
+Flags reach downstream services in `x-mycelium-profile`, as the `permitFlags` and `denyFlags`
+of each license record in `licensedResources`. The SDKs filter on them with
+`has_permit_flags` / `has_not_deny_flags` (Python), `hasPermitFlags` / `hasNotDenyFlags`
+(JavaScript) and `HasPermitFlags` / `HasNotDenyFlags` (Go).
+
+### Pending invitations and license verification
+
+An invitation creates the guest's license right away, marked as not yet accepted. By default
+such a pending license already grants access, exactly like an accepted one. Staff can require
+accepted invitations instead:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "staff.instance.setLicenseVerification",
+  "params": { "requireVerifiedLicenses": true },
+  "id": 1
+}
+```
+
+When the policy is on:
+
+- a pending license grants nothing on REST, JSON-RPC, MCP, downstream routes or to federation
+  peers; a user whose only licenses are pending gets `403` like a user with no license;
+- pending licenses are removed from `x-mycelium-profile`, so downstream services never see them;
+- `beginners.profile.get` still lists pending invitations, and accepting an invitation still
+  works.
+
+`staff.instance.getLicenseVerification` returns `{ requireVerifiedLicenses, updated, updatedBy }`
+(`updated` and `updatedBy` are absent while nothing was ever stored). The value is stored in `instance_settings` (key `account.requireVerifiedLicenses`) and works in
+every build mode. The instance that received the call applies it at once; every other instance
+picks it up within 30 seconds, without a restart.
+
+The policy is **off** by default, and the gateway logs a deprecation warning at boot while it
+is off. The next major release turns it on by default; enable it now if your clients already
+expect invitations to be accepted.
+
+### Upgrading: guest flag columns
+
+Before this release, writing guest flags on PostgreSQL failed: the `permit_flags` and
+`deny_flags` columns of `guest_user_on_account` were `JSONB[]`. Before deploying the new gateway,
+apply the migration as the table owner (the superuser that ran `up.sql`), with the same
+`db_role` used at install time (default `service-role-mycelium`):
+
+```bash
+psql "$DATABASE_URL" \
+  -f adapters/diesel_postgres/sql/migrations/20261206_01_guest_flags_text_array.sql \
+  -v db_role='service-role-mycelium'
+```
+
+It converts both columns to `TEXT[]`, keeping existing values, and recreates the
+`licensed_resources` view with its grant. It is safe to run twice. Fresh installs get it from
+`up.sql`; SQLite (standalone mode) needs no action.
+
 ---
 
 ## Administrative roles (SystemActor)
