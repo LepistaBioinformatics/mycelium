@@ -74,8 +74,7 @@ async fn notification_configs(
 
 fn licensed_tenants(profile: &Profile) -> Vec<Uuid> {
     let mut tenants: Vec<Uuid> = profile
-        .licensed_resources
-        .as_ref()
+        .effective_licensed_resources()
         .map(|resources| {
             resources
                 .to_licenses_vector()
@@ -294,6 +293,34 @@ mod tests {
         .await;
 
         assert!(result.services.is_empty());
+    }
+
+    #[tokio::test]
+    async fn pending_licenses_offer_no_tenant_when_accepted_only() {
+        let accepted = Uuid::new_v4();
+        let invited = Uuid::new_v4();
+        let mut caller = profile(ISSUER_ROLE, &[accepted, invited], true);
+        caller.licensed_resources =
+            caller.licensed_resources.map(|resources| {
+                LicensedResources::Records(
+                    resources
+                        .to_licenses_vector()
+                        .into_iter()
+                        .map(|license| LicensedResource {
+                            verified: license.tenant_id == accepted,
+                            ..license
+                        })
+                        .collect(),
+                )
+            });
+
+        let result = options(
+            caller.requiring_accepted_licenses(),
+            vec![service("service-01", "owner", vec![])],
+        )
+        .await;
+
+        assert_eq!(result.services[0].tenant_ids, vec![accepted]);
     }
 
     #[tokio::test]

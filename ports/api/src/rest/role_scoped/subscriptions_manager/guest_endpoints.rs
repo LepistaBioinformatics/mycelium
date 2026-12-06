@@ -8,7 +8,8 @@ use crate::revoke_federated_access::FederatedAccessRevocation;
 use actix_web::{delete, get, patch, post, web, HttpResponse, Responder};
 use myc_core::{
     domain::dtos::{
-        email::Email, guest_user::GuestUser, profile::LicensedResources,
+        email::Email, guest_user::GuestUser,
+        guest_user_on_account::GuestUserOnAccount, profile::LicensedResources,
         security_group::PermissionedRole,
     },
     models::AccountLifeCycle,
@@ -59,6 +60,9 @@ pub struct GuestUserBody {
 #[derive(Deserialize, ToSchema, IntoParams)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateFlagsFromSubscriptionAccountBody {
+    /// The email of the guest to update. Required when several guests share
+    /// the role on the account.
+    email: Option<String>,
     permit_flags: Option<Vec<String>>,
     deny_flags: Option<Vec<String>>,
 }
@@ -285,12 +289,12 @@ pub async fn guest_user_url(
         (
             status = 201,
             description = "Flags updated.",
-            body = GuestUser,
+            body = GuestUserOnAccount,
         ),
         (
             status = 200,
             description = "Flags already updated.",
-            body = GuestUser,
+            body = GuestUserOnAccount,
         ),
     ),
 )]
@@ -303,6 +307,15 @@ pub async fn update_flags_from_subscription_account_url(
     sql_app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
     let (account_id, role_id) = path.to_owned();
+
+    let guest_email = match body.email.to_owned().map(Email::from_string) {
+        Some(Err(err)) => {
+            return HttpResponse::BadRequest()
+                .json(HttpJsonResponse::new_message(err.to_string()))
+        }
+        Some(Ok(email)) => Some(email),
+        None => None,
+    };
 
     let permit_flags = body.permit_flags.to_owned().unwrap_or_default();
     let deny_flags = body.deny_flags.to_owned().unwrap_or_default();
@@ -318,6 +331,7 @@ pub async fn update_flags_from_subscription_account_url(
         tenant.tenant_id().to_owned(),
         role_id,
         account_id,
+        guest_email,
         permit_flags,
         deny_flags,
         Box::new(&*sql_app_module.resolve_ref()),

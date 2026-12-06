@@ -1,4 +1,6 @@
+mod effective_licenses;
 mod federated_resources;
+mod license_verification;
 mod licensed_resources;
 mod owner;
 mod tenant_ownerships;
@@ -7,6 +9,7 @@ mod with_federated;
 use std::collections::HashMap;
 
 pub use federated_resources::{FederatedResource, FederatedResources};
+pub use license_verification::LicenseVerification;
 pub use licensed_resources::{LicensedResource, LicensedResources};
 pub use owner::Owner;
 pub use tenant_ownerships::{TenantOwnership, TenantsOwnership};
@@ -188,6 +191,14 @@ pub struct Profile {
     ///
     #[serde(skip_serializing_if = "Option::is_none")]
     filtering_state: Option<Vec<String>>,
+
+    /// Which licenses the filters act on (GLA-09)
+    ///
+    /// Never serialized: the profile cache keeps the raw profile and the
+    /// downstream header contract does not change. Carried along every filter
+    /// chain like `filtering_state`.
+    #[serde(skip)]
+    license_verification: LicenseVerification,
 }
 
 impl Default for Profile {
@@ -243,6 +254,7 @@ impl Profile {
             tenants_ownership,
             filtering_state: None,
             meta: None,
+            license_verification: LicenseVerification::default(),
         }
     }
 
@@ -357,29 +369,13 @@ impl Profile {
         //
         // Filter the licensed resources by permit flags
         //
-        let licensed_resources =
-            if let Some(resources) = self.licensed_resources.as_ref() {
-                let records: Vec<LicensedResource> = resources
-                    .to_licenses_vector()
-                    .iter()
-                    .filter(|i| {
-                        if let Some(permit_flags) = &i.permit_flags {
-                            flags.iter().all(|f| permit_flags.contains(f))
-                        } else {
-                            false
-                        }
-                    })
-                    .map(|i| i.to_owned())
-                    .collect();
-
-                if records.is_empty() {
-                    None
-                } else {
-                    Some(LicensedResources::Records(records))
-                }
+        let licensed_resources = self.narrowed_licenses(|i| {
+            if let Some(permit_flags) = &i.permit_flags {
+                flags.iter().all(|f| permit_flags.contains(f))
             } else {
-                None
-            };
+                false
+            }
+        });
 
         //
         // Return the new profile
@@ -404,29 +400,13 @@ impl Profile {
         //
         // Filter the licensed resources by deny flags
         //
-        let licensed_resources =
-            if let Some(resources) = self.licensed_resources.as_ref() {
-                let records: Vec<LicensedResource> = resources
-                    .to_licenses_vector()
-                    .iter()
-                    .filter(|i| {
-                        if let Some(deny_flags) = &i.deny_flags {
-                            !flags.iter().any(|f| deny_flags.contains(f))
-                        } else {
-                            true
-                        }
-                    })
-                    .map(|i| i.to_owned())
-                    .collect();
-
-                if records.is_empty() {
-                    None
-                } else {
-                    Some(LicensedResources::Records(records))
-                }
+        let licensed_resources = self.narrowed_licenses(|i| {
+            if let Some(deny_flags) = &i.deny_flags {
+                !flags.iter().any(|f| deny_flags.contains(f))
             } else {
-                None
-            };
+                true
+            }
+        });
 
         //
         // Return the new profile
@@ -449,22 +429,7 @@ impl Profile {
         // Filter the licensed resources to the tenant
         //
         let licensed_resources =
-            if let Some(resources) = self.licensed_resources.as_ref() {
-                let records: Vec<LicensedResource> = resources
-                    .to_licenses_vector()
-                    .iter()
-                    .filter(|i| i.tenant_id == tenant_id)
-                    .map(|i| i.to_owned())
-                    .collect();
-
-                if records.is_empty() {
-                    None
-                } else {
-                    Some(LicensedResources::Records(records))
-                }
-            } else {
-                None
-            };
+            self.narrowed_licenses(|i| i.tenant_id == tenant_id);
 
         //
         // Return the new profile
@@ -509,22 +474,7 @@ impl Profile {
     #[tracing::instrument(name = "on_account", skip_all)]
     pub fn on_account(&self, account_id: Uuid) -> Self {
         let licensed_resources =
-            if let Some(resources) = self.licensed_resources.as_ref() {
-                let records: Vec<LicensedResource> = resources
-                    .to_licenses_vector()
-                    .iter()
-                    .filter(|i| i.acc_id == account_id)
-                    .map(|i| i.to_owned())
-                    .collect();
-
-                if records.is_empty() {
-                    None
-                } else {
-                    Some(LicensedResources::Records(records))
-                }
-            } else {
-                None
-            };
+            self.narrowed_licenses(|i| i.acc_id == account_id);
 
         Self {
             licensed_resources,
@@ -578,23 +528,7 @@ impl Profile {
         //
         // Filter the licensed resources to the default accounts
         //
-        let licensed_resources =
-            if let Some(resources) = self.licensed_resources.as_ref() {
-                let records: Vec<LicensedResource> = resources
-                    .to_licenses_vector()
-                    .iter()
-                    .filter(|i| i.sys_acc)
-                    .map(|i| i.to_owned())
-                    .collect();
-
-                if records.is_empty() {
-                    None
-                } else {
-                    Some(LicensedResources::Records(records))
-                }
-            } else {
-                None
-            };
+        let licensed_resources = self.narrowed_licenses(|i| i.sys_acc);
 
         //
         // Return the new profile
@@ -630,22 +564,7 @@ impl Profile {
         // Filter the licensed resources to the permission
         //
         let licensed_resources =
-            if let Some(resources) = self.licensed_resources.as_ref() {
-                let records: Vec<LicensedResource> = resources
-                    .to_licenses_vector()
-                    .iter()
-                    .filter(|i| i.perm.to_i32() >= permission.to_i32())
-                    .map(|i| i.to_owned())
-                    .collect();
-
-                if records.is_empty() {
-                    None
-                } else {
-                    Some(LicensedResources::Records(records))
-                }
-            } else {
-                None
-            };
+            self.narrowed_licenses(|i| i.perm.to_i32() >= permission.to_i32());
 
         //
         // Return the new profile
@@ -671,29 +590,13 @@ impl Profile {
         //
         // Filter the licensed resources to the roles
         //
-        let licensed_resources =
-            if let Some(resources) = self.licensed_resources.as_ref() {
-                let records: Vec<LicensedResource> = resources
-                    .to_licenses_vector()
-                    .iter()
-                    .filter(|i| {
-                        roles
-                            .iter()
-                            .map(|i| i.to_string())
-                            .collect::<Vec<String>>()
-                            .contains(&i.role)
-                    })
-                    .map(|i| i.to_owned())
-                    .collect();
-
-                if records.is_empty() {
-                    None
-                } else {
-                    Some(LicensedResources::Records(records))
-                }
-            } else {
-                None
-            };
+        let licensed_resources = self.narrowed_licenses(|i| {
+            roles
+                .iter()
+                .map(|i| i.to_string())
+                .collect::<Vec<String>>()
+                .contains(&i.role)
+        });
 
         //
         // Return the new profile
@@ -733,8 +636,8 @@ impl Profile {
             return Ok(RelatedAccounts::HasManagerPrivileges);
         }
 
-        if let Some(resources) = self.licensed_resources.as_ref() {
-            let records: Vec<LicensedResource> = resources.to_licenses_vector();
+        if self.licensed_resources.is_some() {
+            let records: Vec<LicensedResource> = self.effective_licenses();
 
             if records.is_empty() {
                 Decision::deny(
@@ -885,14 +788,8 @@ impl Profile {
     ///
     #[tracing::instrument(name = "get_ids_or_error", skip_all)]
     pub fn get_ids_or_error(&self) -> Result<Vec<Uuid>, MappedErrors> {
-        let ids: Vec<Uuid> = self
-            .licensed_resources
-            .to_owned()
-            .unwrap_or(LicensedResources::Records(vec![]))
-            .to_licenses_vector()
-            .iter()
-            .map(|i| i.acc_id)
-            .collect();
+        let ids: Vec<Uuid> =
+            self.effective_licenses().iter().map(|i| i.acc_id).collect();
 
         //
         // If none of the conditions are true, return an error
@@ -1016,6 +913,7 @@ mod tests {
                 },
             ])),
             filtering_state: None,
+            license_verification: Default::default(),
         }
     }
 
@@ -1321,6 +1219,7 @@ mod tests {
                 },
             ])),
             filtering_state: None,
+            license_verification: Default::default(),
         }
     }
 

@@ -197,3 +197,38 @@ pub fn methods() -> Vec<serde_json::Value> {
         }),
     ]
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::rpc::{
+        method_names,
+        openrpc::{generate_openrpc_spec, OpenRpcSpecConfig},
+    };
+
+    #[test]
+    fn openrpc_spec_documents_the_guest_email_of_update_flags() {
+        let spec = generate_openrpc_spec(&OpenRpcSpecConfig::default());
+
+        let method = spec["methods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|method| {
+                method["name"]
+                    == method_names::SUBSCRIPTIONS_MANAGER_GUESTS_UPDATE_FLAGS_FROM_SUBSCRIPTION_ACCOUNT
+            })
+            .expect("method missing from the OpenRPC spec");
+
+        let schema = &method["params"][0]["schema"];
+
+        assert_eq!(schema["properties"]["email"]["type"], "string", "{method}");
+        assert!(
+            !schema["required"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|field| field == "email"),
+            "{method}"
+        );
+    }
+}

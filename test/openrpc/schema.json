@@ -1966,6 +1966,12 @@
                                 "properties": {},
                                 "type": "array"
                             },
+                            "email": {
+                                "description": "Email of the guest to update; required when several guests share the role on the account",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            },
                             "permitFlags": {
                                 "items": {
                                     "properties": {},
@@ -4687,6 +4693,121 @@
                 },
                 {
                     "name": "users"
+                }
+            ]
+        },
+        {
+            "description": "Whether pending invitations grant access on this instance, and who last changed it. requireVerifiedLicenses false (also when never set): a license grants access before its invitation is accepted. Requires Staff privileges (MYC00019). No params.",
+            "errors": [
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "staff.instance.getLicenseVerification",
+            "params": [],
+            "result": {
+                "description": "The license verification policy (LicenseVerificationSetting)",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "requireVerifiedLicenses": {
+                            "properties": {},
+                            "type": "boolean"
+                        },
+                        "updated": {
+                            "format": "date-time",
+                            "properties": {},
+                            "type": "string"
+                        },
+                        "updatedBy": {
+                            "properties": {},
+                            "type": "object"
+                        }
+                    },
+                    "required": [
+                        "requireVerifiedLicenses"
+                    ],
+                    "type": "object"
+                }
+            },
+            "summary": "Read the license verification policy",
+            "tags": [
+                {
+                    "name": "staff"
+                },
+                {
+                    "name": "instance"
+                }
+            ]
+        },
+        {
+            "description": "With requireVerifiedLicenses true, a license whose invitation is still pending grants nothing on REST, JSON-RPC, MCP, downstream routes or federation, and is left out of x-mycelium-profile. Stored in instance_settings; this gateway applies it at once, other instances within 30 seconds. Requires Staff privileges (MYC00019).",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "staff.instance.setLicenseVerification",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "additionalProperties": false,
+                        "properties": {
+                            "requireVerifiedLicenses": {
+                                "description": "true: pending invitations grant nothing; false: they still grant access",
+                                "properties": {},
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "requireVerifiedLicenses"
+                        ],
+                        "title": "SetLicenseVerificationParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "The license verification policy (LicenseVerificationSetting)",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "requireVerifiedLicenses": {
+                            "properties": {},
+                            "type": "boolean"
+                        },
+                        "updated": {
+                            "format": "date-time",
+                            "properties": {},
+                            "type": "string"
+                        },
+                        "updatedBy": {
+                            "properties": {},
+                            "type": "object"
+                        }
+                    },
+                    "required": [
+                        "requireVerifiedLicenses"
+                    ],
+                    "type": "object"
+                }
+            },
+            "summary": "Require accepted invitations, or stop requiring them",
+            "tags": [
+                {
+                    "name": "staff"
+                },
+                {
+                    "name": "instance"
                 }
             ]
         },

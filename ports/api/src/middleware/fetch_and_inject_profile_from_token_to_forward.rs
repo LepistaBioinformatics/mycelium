@@ -1,6 +1,6 @@
 use super::{
     fetch_profile_from_request_token, inject_signed_profile,
-    profile_signing_state_from,
+    profile_signing_state_from, require_license_for_roles,
 };
 use crate::middleware::fetch_profile_from_request_connection_string;
 
@@ -55,26 +55,28 @@ pub async fn fetch_and_inject_profile_from_token_to_forward(
     //
     let signing = profile_signing_state_from(&req)?;
 
-    let profile = if req.headers().get(DEFAULT_CONNECTION_STRING_KEY).is_some()
-    {
-        //
-        // Try to fetch profile from connection string
-        //
-        fetch_profile_from_request_connection_string(
-            req,
-            None,
-            roles.to_owned(),
-        )
-        .instrument(span.to_owned())
-        .await?
-    } else {
-        //
-        // Try to fetch profile from token
-        //
-        fetch_profile_from_request_token(req, tenant, roles.to_owned())
+    let profile_data =
+        if req.headers().get(DEFAULT_CONNECTION_STRING_KEY).is_some() {
+            //
+            // Try to fetch profile from connection string
+            //
+            fetch_profile_from_request_connection_string(
+                req,
+                None,
+                roles.to_owned(),
+            )
             .instrument(span.to_owned())
             .await?
-    };
+        } else {
+            //
+            // Try to fetch profile from token
+            //
+            fetch_profile_from_request_token(req, tenant, roles.to_owned())
+                .instrument(span.to_owned())
+                .await?
+        };
+
+    let profile = profile_data.to_profile();
 
     span.record("myc.router.profile_id", &Some(profile.acc_id.to_string()))
         .record("myc.router.is_staff", &Some(profile.is_staff))
@@ -86,18 +88,11 @@ pub async fn fetch_and_inject_profile_from_token_to_forward(
         )
         .record(
             "myc.router.has_licensed_resources",
-            &Some(profile.licensed_resources.is_some()),
+            &Some(profile.has_effective_licenses()),
         );
 
-    if let Some(_) = roles {
-        if profile.licensed_resources.is_none()
-            && (!profile.is_manager && !profile.is_staff)
-        {
-            return Err(GatewayError::Forbidden(
-                "User does not have permission to perform this action"
-                    .to_string(),
-            ));
-        }
+    if roles.is_some() {
+        require_license_for_roles(&profile)?;
     }
 
     // Get a meter
@@ -122,7 +117,7 @@ pub async fn fetch_and_inject_profile_from_token_to_forward(
 
     let forwarded_req = inject_signed_profile(
         forwarded_req,
-        profile.to_profile(),
+        profile.clone(),
         &service_name,
         &signing,
     )?;
@@ -133,7 +128,7 @@ pub async fn fetch_and_inject_profile_from_token_to_forward(
         "Profile injected into downstream request"
     );
 
-    Ok((forwarded_req, profile.to_profile()))
+    Ok((forwarded_req, profile))
 }
 
 #[cfg(test)]

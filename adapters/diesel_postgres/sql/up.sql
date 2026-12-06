@@ -289,8 +289,8 @@ CREATE TABLE guest_user_on_account (
     guest_user_id UUID NOT NULL,
     account_id UUID NOT NULL,
     created TIMESTAMPTZ DEFAULT now(),
-    permit_flags JSONB[],
-    deny_flags JSONB[]
+    permit_flags TEXT[],
+    deny_flags TEXT[]
 );
 
 -- Error code table

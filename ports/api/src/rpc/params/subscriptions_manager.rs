@@ -1,3 +1,5 @@
+use myc_core::domain::dtos::email::Email;
+use mycelium_base::utils::errors::MappedErrors;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -121,8 +123,19 @@ pub struct UpdateFlagsFromSubscriptionAccountParams {
     pub tenant_id: Uuid,
     pub account_id: Uuid,
     pub role_id: Uuid,
+    #[schemars(
+        description = "Email of the guest to update; required when several guests share the role on the account"
+    )]
+    pub email: Option<String>,
     pub permit_flags: Option<Vec<String>>,
     pub deny_flags: Option<Vec<String>>,
+}
+
+impl UpdateFlagsFromSubscriptionAccountParams {
+    /// The guest email, parsed when given
+    pub fn guest_email(&self) -> Result<Option<Email>, MappedErrors> {
+        self.email.to_owned().map(Email::from_string).transpose()
+    }
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -194,4 +207,51 @@ pub struct DeleteTagParams {
     pub tenant_id: Uuid,
     pub account_id: Uuid,
     pub tag_id: Uuid,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn update_flags_params(
+        email: Option<&str>,
+    ) -> UpdateFlagsFromSubscriptionAccountParams {
+        let mut value = serde_json::json!({
+            "tenantId": Uuid::new_v4(),
+            "accountId": Uuid::new_v4(),
+            "roleId": Uuid::new_v4(),
+            "permitFlags": ["feature-01"],
+        });
+
+        if let Some(email) = email {
+            value["email"] = serde_json::json!(email);
+        }
+
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn update_flags_params_parse_without_email() {
+        let params = update_flags_params(None);
+
+        assert!(params.email.is_none());
+        assert!(params.guest_email().unwrap().is_none());
+        assert_eq!(params.permit_flags, Some(vec!["feature-01".to_string()]));
+        assert!(params.deny_flags.is_none());
+    }
+
+    #[test]
+    fn update_flags_params_parse_with_email() {
+        let params = update_flags_params(Some("guest-01@example.com"));
+
+        let email = params.guest_email().unwrap().unwrap();
+        assert_eq!(email.email(), "guest-01@example.com");
+    }
+
+    #[test]
+    fn update_flags_params_refuse_an_invalid_email() {
+        let params = update_flags_params(Some("not-an-email"));
+
+        assert!(params.guest_email().is_err());
+    }
 }

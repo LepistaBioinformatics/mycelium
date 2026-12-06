@@ -8,10 +8,13 @@ use super::super::{
     response_kind::updating_response_kind_to_result,
     types::{self, JsonRpcError},
 };
+use super::switch_license_verification::{
+    get_license_verification, switch_license_verification,
+};
 use crate::dtos::MyceliumProfileData;
 
 use crate::models::active_backend_modules::SqlAppModule;
-use actix_web::web;
+use actix_web::{web, HttpRequest};
 use myc_core::{
     domain::dtos::{account_type::AccountType, email::Email},
     models::AccountLifeCycle,
@@ -46,6 +49,7 @@ pub async fn dispatch_staff(
     profile: &MyceliumProfileData,
     app_module: &web::Data<SqlAppModule>,
     life_cycle_settings: Option<&web::Data<AccountLifeCycle>>,
+    req: Option<&HttpRequest>,
     method: &str,
     params: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, JsonRpcError> {
@@ -104,6 +108,18 @@ pub async fn dispatch_staff(
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
             Ok(serde_json::json!({ "reset": true }))
+        }
+        method_names::STAFF_INSTANCE_GET_LICENSE_VERIFICATION => {
+            get_license_verification(profile.to_profile(), app_module).await
+        }
+        method_names::STAFF_INSTANCE_SET_LICENSE_VERIFICATION => {
+            switch_license_verification(
+                profile.to_profile(),
+                app_module,
+                req,
+                params,
+            )
+            .await
         }
         _ => Err(JsonRpcError {
             code: types::codes::METHOD_NOT_FOUND,

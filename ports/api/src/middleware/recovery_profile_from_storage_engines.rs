@@ -1,5 +1,6 @@
-use crate::models::{
-    api_config::ApiConfig, requester_identity::RequesterIdentity,
+use crate::{
+    license_verification_policy::apply_license_verification,
+    models::{api_config::ApiConfig, requester_identity::RequesterIdentity},
 };
 
 use crate::models::active_backend_modules::KVAppModule;
@@ -49,6 +50,7 @@ pub(crate) async fn recovery_profile_from_storage_engines(
             "Profile obtained from cache"
         );
         RequesterIdentity::record_account(&req, profile.acc_id);
+        let profile = apply_license_verification(profile, &req).await;
         return Ok(with_federated_grants(profile, &req, &email).await);
     }
 
@@ -85,9 +87,14 @@ pub(crate) async fn recovery_profile_from_storage_engines(
 
     // ? -----------------------------------------------------------------------
     // ? Return profile
+    //
+    // The cache keeps the raw profile; the instance license verification
+    // policy is applied to each read of it (GLA-09).
     // ? -----------------------------------------------------------------------
 
     tracing::trace!("Profile: {:?}", profile.profile_redacted());
+
+    let profile = apply_license_verification(profile, &req).await;
 
     Ok(with_federated_grants(profile, &req, &email).await)
 }

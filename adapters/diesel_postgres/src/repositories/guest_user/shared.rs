@@ -38,5 +38,7 @@ pub(super) fn map_model_to_dto(
         created: model.created,
         updated: model.updated,
         was_verified: model.was_verified,
+        permit_flags: None,
+        deny_flags: None,
     }
 }

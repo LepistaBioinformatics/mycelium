@@ -3,8 +3,9 @@ use awc::{
     http::header::{HeaderName, HeaderValue},
     ClientRequest,
 };
-use myc_core::domain::dtos::profile_signature::{
-    ProfileSignatureAudience, UnixTimestampSeconds,
+use myc_core::domain::dtos::{
+    profile::LicenseVerification,
+    profile_signature::{ProfileSignatureAudience, UnixTimestampSeconds},
 };
 use myc_http_tools::{
     functions::{compress_and_encode_profile_to_base64, sign_profile_payload},
@@ -58,7 +59,8 @@ pub(crate) fn profile_signing_state_from(
 /// or the request is not sent (error). In `dual` mode that is the Ed25519
 /// and the ML-DSA signature, over identical claims. Disabled: only the
 /// profile header, exactly as before. Residual signature headers are always
-/// removed first.
+/// removed first. When the instance requires accepted invitations, pending
+/// licenses are left out of the header (D3, GLA-11).
 ///
 pub(crate) fn inject_signed_profile(
     request: ClientRequest,
@@ -82,7 +84,8 @@ pub(crate) fn inject_signed_profile_with_clock(
     signing: &ProfileSigningState,
     clock: SignatureClock,
 ) -> Result<ClientRequest, GatewayError> {
-    let encoded = compress_and_encode_profile_to_base64(profile)?;
+    let encoded =
+        compress_and_encode_profile_to_base64(forwarded_profile(profile))?;
     let profile_value = header_value(&encoded)?;
     let signatures = issue_signatures(&encoded, service_name, signing, clock)?;
 
@@ -96,6 +99,15 @@ pub(crate) fn inject_signed_profile_with_clock(
     }
 
     Ok(request)
+}
+
+/// The profile as downstream services see it: without pending licenses when
+/// the instance requires accepted invitations, untouched otherwise
+fn forwarded_profile(profile: Profile) -> Profile {
+    match profile.license_verification() {
+        LicenseVerification::AcceptedOnly => profile.without_pending_licenses(),
+        LicenseVerification::IncludePending => profile,
+    }
 }
 
 /// Every signature header of one forwarded profile; none when disabled
@@ -175,6 +187,7 @@ fn internal_error() -> GatewayError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::middleware::license_test_fixtures::licensed_profile;
     use actix_web::test::TestRequest;
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
     use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
@@ -182,7 +195,10 @@ mod tests {
         ProfileHeaderHash, ProfileSignatureClaims, SigningKeyVersion,
     };
     use myc_http_tools::{
-        functions::{decode_segment, split_jws, verify_ml_dsa_signature},
+        functions::{
+            decode_and_decompress_profile_from_base64, decode_segment,
+            split_jws, verify_ml_dsa_signature,
+        },
         models::{
             KeyDerivationPurpose, MlDsaPublicJwk, ProfileSigners,
             VersionedEd25519Signer, VersionedMlDsaSigner,
@@ -463,6 +479,59 @@ MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=
             blank_audience,
             Err(GatewayError::InternalServerError(_))
         ));
+    }
+
+    fn forwarded(profile: Profile) -> String {
+        let request = inject_signed_profile_with_clock(
+            downstream_request(),
+            profile,
+            "svc",
+            &enabled(),
+            fixed_clock,
+        )
+        .unwrap();
+
+        header(&request, DEFAULT_PROFILE_KEY).unwrap().to_string()
+    }
+
+    #[actix_web::test]
+    async fn pending_licenses_are_forwarded_unchanged_when_not_enforced() {
+        let profile = licensed_profile(&[false, true]);
+
+        assert_eq!(
+            forwarded(profile.clone()),
+            compress_and_encode_profile_to_base64(profile).unwrap()
+        );
+    }
+
+    #[actix_web::test]
+    async fn pending_licenses_are_stripped_when_enforced() {
+        let profile =
+            licensed_profile(&[false, true]).requiring_accepted_licenses();
+
+        let header = forwarded(profile.clone());
+        let received =
+            decode_and_decompress_profile_from_base64(header).unwrap();
+        let licenses =
+            received.licensed_resources.unwrap().to_licenses_vector();
+
+        assert_eq!(licenses.len(), 1);
+        assert!(licenses[0].verified);
+        assert_eq!(
+            licenses[0].acc_id,
+            profile.licensed_resources.unwrap().to_licenses_vector()[1].acc_id
+        );
+    }
+
+    #[actix_web::test]
+    async fn pending_only_profile_forwards_no_license_when_enforced() {
+        let profile = licensed_profile(&[false]).requiring_accepted_licenses();
+
+        let received =
+            decode_and_decompress_profile_from_base64(forwarded(profile))
+                .unwrap();
+
+        assert!(received.licensed_resources.is_none());
     }
 
     #[actix_web::test]

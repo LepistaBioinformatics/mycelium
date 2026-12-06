@@ -1,7 +1,11 @@
+use super::{
+    select_guest_on_account::select_guest_on_account,
+    validate_guest_flags::validate_guest_flags,
+};
 use crate::domain::{
     actors::SystemActor,
     dtos::{
-        account::VerboseStatus, account_type::AccountType,
+        account::VerboseStatus, account_type::AccountType, email::Email,
         guest_role::Permission, guest_user_on_account::GuestUserOnAccount,
         native_error_codes::NativeErrorCodes, profile::Profile,
     },
@@ -12,9 +16,7 @@ use crate::domain::{
 
 use futures::future;
 use mycelium_base::{
-    entities::{
-        FetchManyResponseKind, FetchResponseKind, UpdatingResponseKind,
-    },
+    entities::{FetchResponseKind, UpdatingResponseKind},
     utils::errors::{use_case_err, MappedErrors},
 };
 use uuid::Uuid;
@@ -23,8 +25,12 @@ use uuid::Uuid;
 ///
 /// This action is restricted to subscription accounts and only subscription
 /// managers and tenant managers can perform this action. Permit and deny flags
-/// provided should be inserted or removed from the guest user on account
-/// record.
+/// provided replace the ones of the guest user on account record.
+///
+/// With `guest_email`, the guest of the role with that email is updated;
+/// without it, the role must have a single guest on the account. Flags outside
+/// the guest flag alphabet are refused with `MYC00045` after the privilege
+/// check and before anything is read or stored.
 ///
 #[tracing::instrument(
     name = "update_flags_from_subscription_account",
@@ -36,6 +42,7 @@ pub async fn update_flags_from_subscription_account(
     tenant_id: Uuid,
     guest_role_id: Uuid,
     account_id: Uuid,
+    guest_email: Option<Email>,
     permit_flags: Vec<String>,
     deny_flags: Vec<String>,
     account_fetching_repo: Box<&dyn AccountFetching>,
@@ -60,14 +67,28 @@ pub async fn update_flags_from_subscription_account(
         )?;
 
     // ? -----------------------------------------------------------------------
-    // ? Fetch the target account and guest user on account list
+    // ? Validate the flags before reading or storing anything
+    //
+    // Checked after the privilege check, so an unauthorised caller gets the
+    // privilege error instead of the flag error.
+    //
     // ? -----------------------------------------------------------------------
 
-    let (target_account_response, guest_user_on_account_list_response) =
+    validate_guest_flags(&permit_flags, &deny_flags)?;
+
+    // ? -----------------------------------------------------------------------
+    // ? Fetch the target account and the guest user on account
+    // ? -----------------------------------------------------------------------
+
+    let (target_account_response, guest_user_on_account_response) =
         future::join(
             account_fetching_repo.get(account_id, related_accounts),
-            guest_user_on_account_fetching_repo
-                .list_by_guest_role_id(guest_role_id, account_id),
+            select_guest_on_account(
+                guest_email,
+                guest_role_id,
+                account_id,
+                *guest_user_on_account_fetching_repo,
+            ),
         )
         .await;
 
@@ -131,43 +152,14 @@ pub async fn update_flags_from_subscription_account(
     }
 
     // ? -----------------------------------------------------------------------
-    // ? Validate the guest user on account list
+    // ? Validate the guest user on account
     //
-    // The guest user on account list must not be empty and must contain only
-    // one record.
+    // Checked after the target account, so an invalid account is reported
+    // first.
     //
     // ? -----------------------------------------------------------------------
 
-    let mut guest_user_on_account = match guest_user_on_account_list_response? {
-        FetchManyResponseKind::Found(records) => {
-            if records.len() > 1 {
-                tracing::error!("Invalid operation. Multiple guest users on account found for the given guest role id and account id.");
-
-                return use_case_err("Invalid operation. Operation restricted to single guest user on account. Please contact support.")
-                    .with_code(NativeErrorCodes::MYC00018)
-                    .with_exp_true()
-                    .as_error()
-            }
-
-            records.first().cloned().ok_or_else(|| {
-                use_case_err("No guest user on account found for the given guest role id and account id.")
-                    .with_code(NativeErrorCodes::MYC00018)
-                    .with_exp_true()
-            })?
-        },
-        FetchManyResponseKind::FoundPaginated { .. } => {
-            tracing::error!("Paginated response is not supported on update permit and deny flags to subscription account.");
-
-            return use_case_err("Internal error on update permit and deny flags to subscription account. Contact support.")
-                .as_error()
-        }
-        FetchManyResponseKind::NotFound => {
-            return use_case_err("No guest user on account found for the given guest role id and account id.")
-                .with_code(NativeErrorCodes::MYC00018)
-                .with_exp_true()
-                .as_error()
-        }
-    };
+    let mut guest_user_on_account = guest_user_on_account_response?;
 
     // ? -----------------------------------------------------------------------
     // ? Update permit flags and deny flags
@@ -363,6 +355,7 @@ mod tests {
         records: Vec<GuestUserOnAccount>,
         should_fail: bool,
         return_paginated: bool,
+        by_email: Vec<(String, GuestUserOnAccount)>,
     }
 
     impl MockGuestUserOnAccountFetching {
@@ -371,6 +364,7 @@ mod tests {
                 records: vec![record],
                 should_fail: false,
                 return_paginated: false,
+                by_email: vec![],
             }
         }
 
@@ -379,6 +373,7 @@ mod tests {
                 records,
                 should_fail: false,
                 return_paginated: false,
+                by_email: vec![],
             }
         }
 
@@ -387,6 +382,7 @@ mod tests {
                 records,
                 should_fail: false,
                 return_paginated: true,
+                by_email: vec![],
             }
         }
 
@@ -395,6 +391,24 @@ mod tests {
                 records: vec![],
                 should_fail: false,
                 return_paginated: false,
+                by_email: vec![],
+            }
+        }
+
+        fn with_guests_by_email(
+            guests: Vec<(&str, GuestUserOnAccount)>,
+        ) -> Self {
+            Self {
+                records: guests
+                    .iter()
+                    .map(|(_, record)| record.clone())
+                    .collect(),
+                should_fail: false,
+                return_paginated: false,
+                by_email: guests
+                    .into_iter()
+                    .map(|(email, record)| (email.to_string(), record))
+                    .collect(),
             }
         }
     }
@@ -428,6 +442,108 @@ mod tests {
                 // Always return Found, even for multiple records, so the use case can validate
                 Ok(FetchManyResponseKind::Found(self.records.clone()))
             }
+        }
+
+        async fn get_by_guest_email(
+            &self,
+            email: Email,
+            _: Uuid,
+            _: Uuid,
+        ) -> Result<FetchResponseKind<GuestUserOnAccount, String>, MappedErrors>
+        {
+            let found = self
+                .by_email
+                .iter()
+                .find(|(guest_email, _)| *guest_email == email.email());
+
+            match found {
+                Some((_, record)) => {
+                    Ok(FetchResponseKind::Found(record.clone()))
+                }
+                None => Ok(FetchResponseKind::NotFound(Some(email.email()))),
+            }
+        }
+    }
+
+    /// Fails the test on any repository call
+    struct UnreachableRepositories;
+
+    #[async_trait]
+    impl AccountFetching for UnreachableRepositories {
+        async fn get(
+            &self,
+            _: Uuid,
+            _: RelatedAccounts,
+        ) -> Result<FetchResponseKind<Account, Uuid>, MappedErrors> {
+            panic!("no repository call expected")
+        }
+
+        async fn list(
+            &self,
+            _: RelatedAccounts,
+            _: Option<String>,
+            _: Option<bool>,
+            _: Option<bool>,
+            _: Option<bool>,
+            _: Option<bool>,
+            _: Option<bool>,
+            _: Option<Uuid>,
+            _: Option<String>,
+            _: Option<Uuid>,
+            _: AccountType,
+            _: Option<i32>,
+            _: Option<i32>,
+        ) -> Result<FetchManyResponseKind<Account>, MappedErrors> {
+            panic!("no repository call expected")
+        }
+
+        async fn get_by_telegram_id(
+            &self,
+            _: TelegramUserId,
+        ) -> Result<FetchResponseKind<Account, i64>, MappedErrors> {
+            panic!("no repository call expected")
+        }
+    }
+
+    #[async_trait]
+    impl GuestUserOnAccountFetching for UnreachableRepositories {
+        async fn list_by_guest_role_id(
+            &self,
+            _: Uuid,
+            _: Uuid,
+        ) -> Result<FetchManyResponseKind<GuestUserOnAccount>, MappedErrors>
+        {
+            panic!("no repository call expected")
+        }
+
+        async fn get_by_guest_email(
+            &self,
+            _: Email,
+            _: Uuid,
+            _: Uuid,
+        ) -> Result<FetchResponseKind<GuestUserOnAccount, String>, MappedErrors>
+        {
+            panic!("no repository call expected")
+        }
+    }
+
+    #[async_trait]
+    impl GuestUserOnAccountUpdating for UnreachableRepositories {
+        async fn accept_invitation(
+            &self,
+            _: Vec<Email>,
+            _: Uuid,
+            _: Uuid,
+        ) -> Result<UpdatingResponseKind<Uuid>, MappedErrors> {
+            panic!("no repository call expected")
+        }
+
+        async fn update(
+            &self,
+            _: GuestUserOnAccount,
+        ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors>
+        {
+            panic!("no repository call expected")
         }
     }
 
@@ -512,10 +628,10 @@ mod tests {
         );
 
         let new_permit_flags = vec![
-            "new_permit_flag1".to_string(),
-            "new_permit_flag2".to_string(),
+            "new-permit-flag1".to_string(),
+            "new-permit-flag2".to_string(),
         ];
-        let new_deny_flags = vec!["new_deny_flag1".to_string()];
+        let new_deny_flags = vec!["new-deny-flag1".to_string()];
 
         let account_fetching = MockAccountFetching::with_account(account);
         let guest_user_fetching =
@@ -536,6 +652,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             new_permit_flags.clone(),
             new_deny_flags.clone(),
             account_fetching_repo,
@@ -588,6 +705,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             vec![],
             vec![],
             account_fetching_repo,
@@ -638,6 +756,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             vec![],
             vec![],
             account_fetching_repo,
@@ -688,6 +807,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             vec![],
             vec![],
             account_fetching_repo,
@@ -734,6 +854,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             vec![],
             vec![],
             account_fetching_repo,
@@ -784,6 +905,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             vec![],
             vec![],
             account_fetching_repo,
@@ -852,6 +974,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             vec![],
             vec![],
             account_fetching_repo,
@@ -862,9 +985,7 @@ mod tests {
 
         assert!(result.is_err());
         let error = result.unwrap_err();
-        assert!(error
-            .msg()
-            .contains("Operation restricted to single guest user"));
+        assert!(error.msg().contains("pass `email` to choose one"));
         assert!(error.has_str_code(NativeErrorCodes::MYC00018.as_str()));
     }
 
@@ -917,6 +1038,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             vec![],
             vec![],
             account_fetching_repo,
@@ -980,6 +1102,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             vec![],
             vec![],
             account_fetching_repo,
@@ -1095,6 +1218,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             new_permit_flags.clone(),
             new_deny_flags.clone(),
             account_fetching_repo,
@@ -1152,6 +1276,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             vec![],
             vec![],
             account_fetching_repo,
@@ -1213,6 +1338,7 @@ mod tests {
             tenant_id,
             guest_role_id,
             account_id,
+            None,
             vec!["flag1".to_string()],
             vec![],
             account_fetching_repo,
@@ -1224,5 +1350,219 @@ mod tests {
         assert!(result.is_err());
         let error = result.unwrap_err();
         assert!(error.msg().contains("Update failed"));
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? Addressing one guest by email and flag validation
+    // ? -----------------------------------------------------------------------
+
+    fn subscriptions_manager_on(tenant_id: Uuid, account_id: Uuid) -> Profile {
+        create_profile_with_permissions(
+            tenant_id,
+            account_id,
+            Uuid::new_v4(),
+            "SubscriptionsManager",
+            Permission::Write,
+        )
+    }
+
+    async fn update_with_email(
+        guest_fetching: &MockGuestUserOnAccountFetching,
+        guest_email: Option<&str>,
+        permit_flags: Vec<String>,
+    ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors> {
+        let tenant_id = Uuid::new_v4();
+        let account_id = guest_fetching
+            .records
+            .first()
+            .map(|record| record.account_id)
+            .unwrap_or_else(Uuid::new_v4);
+
+        let account_fetching =
+            MockAccountFetching::with_account(create_subscription_account(
+                account_id,
+                tenant_id,
+                Some(VerboseStatus::Verified),
+            ));
+        let guest_updating = MockGuestUserOnAccountUpdating::new();
+
+        update_flags_from_subscription_account(
+            subscriptions_manager_on(tenant_id, account_id),
+            tenant_id,
+            Uuid::new_v4(),
+            account_id,
+            guest_email.map(|email| Email::from_string(email.into()).unwrap()),
+            permit_flags,
+            vec![],
+            Box::new(&account_fetching as &dyn AccountFetching),
+            Box::new(guest_fetching as &dyn GuestUserOnAccountFetching),
+            Box::new(&guest_updating as &dyn GuestUserOnAccountUpdating),
+        )
+        .await
+    }
+
+    fn two_guests_of_one_role() -> (Uuid, MockGuestUserOnAccountFetching) {
+        let account_id = Uuid::new_v4();
+        let guest_01 = create_guest_user_on_account(
+            Uuid::new_v4(),
+            account_id,
+            vec![],
+            vec![],
+        );
+        let guest_02 = create_guest_user_on_account(
+            Uuid::new_v4(),
+            account_id,
+            vec![],
+            vec![],
+        );
+        let guest_02_id = guest_02.guest_user_id;
+
+        let fetching =
+            MockGuestUserOnAccountFetching::with_guests_by_email(vec![
+                ("guest-01@example.com", guest_01),
+                ("guest-02@example.com", guest_02),
+            ]);
+
+        (guest_02_id, fetching)
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_by_email_updates_only_that_guest(
+    ) -> Result<(), MappedErrors> {
+        let (guest_02_id, fetching) = two_guests_of_one_role();
+
+        let response = update_with_email(
+            &fetching,
+            Some("Guest-02@Example.com"),
+            vec!["feature-01".to_string()],
+        )
+        .await?;
+
+        let UpdatingResponseKind::Updated(updated) = response else {
+            panic!("expected the guest to be updated");
+        };
+        assert_eq!(updated.guest_user_id, guest_02_id);
+        assert_eq!(updated.permit_flags, vec!["feature-01"]);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_by_email_not_found() {
+        let (_, fetching) = two_guests_of_one_role();
+
+        let error =
+            update_with_email(&fetching, Some("guest-03@example.com"), vec![])
+                .await
+                .unwrap_err();
+
+        assert!(error.has_str_code(NativeErrorCodes::MYC00018.as_str()));
+        assert!(error.msg().contains("No guest"));
+        assert!(!error.msg().contains("guest-03@example.com"));
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_without_email_on_several_guests_asks_for_email()
+    {
+        let (_, fetching) = two_guests_of_one_role();
+
+        let error = update_with_email(&fetching, None, vec![])
+            .await
+            .unwrap_err();
+
+        assert!(error.has_str_code(NativeErrorCodes::MYC00018.as_str()));
+        assert!(error.msg().contains("pass `email` to choose one"));
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_without_email_on_single_guest(
+    ) -> Result<(), MappedErrors> {
+        let account_id = Uuid::new_v4();
+        let guest = create_guest_user_on_account(
+            Uuid::new_v4(),
+            account_id,
+            vec![],
+            vec![],
+        );
+        let guest_id = guest.guest_user_id;
+        let fetching =
+            MockGuestUserOnAccountFetching::with_single_record(guest);
+
+        let response =
+            update_with_email(&fetching, None, vec!["alpha".to_string()])
+                .await?;
+
+        let UpdatingResponseKind::Updated(updated) = response else {
+            panic!("expected the guest to be updated");
+        };
+        assert_eq!(updated.guest_user_id, guest_id);
+        assert_eq!(updated.permit_flags, vec!["alpha"]);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_refuses_invalid_flags_before_any_repository_call(
+    ) {
+        let tenant_id = Uuid::new_v4();
+        let account_id = Uuid::new_v4();
+        let repositories = UnreachableRepositories;
+
+        for (permit_flags, deny_flags) in [
+            (vec!["a,b".to_string()], vec![]),
+            (vec!["alpha".to_string()], vec!["Beta".to_string()]),
+        ] {
+            let error = update_flags_from_subscription_account(
+                subscriptions_manager_on(tenant_id, account_id),
+                tenant_id,
+                Uuid::new_v4(),
+                account_id,
+                Some(
+                    Email::from_string("guest-01@example.com".into()).unwrap(),
+                ),
+                permit_flags,
+                deny_flags,
+                Box::new(&repositories as &dyn AccountFetching),
+                Box::new(&repositories as &dyn GuestUserOnAccountFetching),
+                Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
+            )
+            .await
+            .unwrap_err();
+
+            assert!(error.has_str_code(NativeErrorCodes::MYC00045.as_str()));
+        }
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_unauthorised_caller_with_invalid_flags_gets_privilege_error(
+    ) {
+        let tenant_id = Uuid::new_v4();
+        let account_id = Uuid::new_v4();
+        let repositories = UnreachableRepositories;
+        let read_only_profile = create_profile_with_permissions(
+            tenant_id,
+            account_id,
+            Uuid::new_v4(),
+            "SubscriptionsManager",
+            Permission::Read,
+        );
+
+        let error = update_flags_from_subscription_account(
+            read_only_profile,
+            tenant_id,
+            Uuid::new_v4(),
+            account_id,
+            None,
+            vec!["a,b".to_string()],
+            vec![],
+            Box::new(&repositories as &dyn AccountFetching),
+            Box::new(&repositories as &dyn GuestUserOnAccountFetching),
+            Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(error.has_str_code(NativeErrorCodes::MYC00019.as_str()));
+        assert!(!error.has_str_code(NativeErrorCodes::MYC00045.as_str()));
     }
 }

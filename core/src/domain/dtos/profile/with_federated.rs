@@ -1,4 +1,4 @@
-use super::{LicensedResource, LicensedResources, Profile};
+use super::{effective_licenses::records_or_none, Profile};
 
 use uuid::Uuid;
 
@@ -25,11 +25,7 @@ impl Profile {
             .map(|resources| resources.grants())
             .unwrap_or_default();
 
-        let mut grants = self
-            .licensed_resources
-            .as_ref()
-            .map(|resources| resources.to_licenses_vector())
-            .unwrap_or_default();
+        let mut grants = self.effective_licenses();
         grants.extend(federated);
 
         Self {
@@ -80,19 +76,15 @@ impl Profile {
     }
 }
 
-fn records_or_none(grants: Vec<LicensedResource>) -> Option<LicensedResources> {
-    match grants.is_empty() {
-        true => None,
-        false => Some(LicensedResources::Records(grants)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::dtos::{
         guest_role::Permission,
-        profile::{FederatedResource, FederatedResources},
+        profile::{
+            FederatedResource, FederatedResources, LicensedResource,
+            LicensedResources,
+        },
     };
 
     fn grant(role: &str) -> LicensedResource {

@@ -1,6 +1,7 @@
 use crate::middleware::{
     body_idp::BodyIdpContext, inject_signed_profile,
     profile_signing_state_from, recovery_profile_from_storage_engines,
+    require_license_for_roles,
 };
 
 use actix_web::HttpRequest;
@@ -84,8 +85,8 @@ async fn resolve_body_profile(
 
     let profile = lookup(req, email, roles.clone()).await?;
 
-    if let Some(ref r) = roles {
-        enforce_rbac(&profile, r)?;
+    if roles.is_some() {
+        require_license_for_roles(&profile)?;
     }
 
     Ok(profile)
@@ -108,21 +109,6 @@ fn extract_roles(
         SecurityGroup::ProtectedByRoles(roles) => Some(roles.clone()),
         _ => None,
     }
-}
-
-fn enforce_rbac(
-    profile: &Profile,
-    _roles: &[PermissionedRole],
-) -> Result<(), GatewayError> {
-    if profile.licensed_resources.is_none()
-        && (!profile.is_manager && !profile.is_staff)
-    {
-        return Err(GatewayError::Forbidden(
-            "User does not have permission to perform this action".to_string(),
-        ));
-    }
-
-    Ok(())
 }
 
 /// Body-based IdP routes require `allowed_sources` to be non-empty. The
