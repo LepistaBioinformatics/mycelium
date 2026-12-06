@@ -265,3 +265,16 @@ mod tests {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Telegram
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkTelegramParams {
+    #[schemars(description = "Tenant whose Telegram bot signed the initData")]
+    pub tenant_id: Uuid,
+    #[schemars(description = "Raw Telegram Mini App initData string")]
+    pub init_data: String,
+}

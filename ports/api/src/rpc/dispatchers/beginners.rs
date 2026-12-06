@@ -10,10 +10,11 @@ use super::super::{
         CreateDefaultUserParams, CreateNotificationConnectionStringParams,
         DeleteAccountMetaParams, DeleteConnectionStringParams,
         DeleteMyAccountParams, FetchMyProfileParams,
-        FetchTenantPublicInfoParams, ListLoginActivityParams,
-        RevokeConnectionStringParams, TotpDisableParams,
-        TotpFinishActivationParams, TotpStartActivationParams,
-        UpdateAccountMetaParams, UpdateOwnAccountNameParams,
+        FetchTenantPublicInfoParams, LinkTelegramParams,
+        ListLoginActivityParams, RevokeConnectionStringParams,
+        TotpDisableParams, TotpFinishActivationParams,
+        TotpStartActivationParams, UpdateAccountMetaParams,
+        UpdateOwnAccountNameParams,
     },
     response_kind::{
         create_response_kind_to_result, delete_response_kind_to_result,
@@ -30,18 +31,25 @@ use crate::{
         check_credentials_with_multi_identity_provider,
         parse_issuer_from_request, resolve_issuer_from_provider,
     },
+    rest::telegram::{verify_tenant_init_data, TelegramInitDataError},
 };
 
 use crate::models::active_backend_modules::SqlAppModule;
 use actix_web::{web, HttpRequest};
 use myc_core::{
-    domain::dtos::{
-        account::AccountMetaKey,
-        guest_role::Permission,
-        profile::{LicensedResources, TenantsOwnership},
-        security_group::PermissionedRole,
+    domain::{
+        dtos::{
+            account::AccountMetaKey,
+            guest_role::Permission,
+            profile::{LicensedResources, TenantsOwnership},
+            security_group::PermissionedRole,
+        },
+        entities::{AccountDeletion, AccountFetching, AccountUpdating},
     },
     models::{AccountLifeCycle, ServiceNotificationsConfig, TotpPolicyConfig},
+    use_cases::gateway::telegram::{
+        link_telegram_identity, unlink_telegram_identity,
+    },
     use_cases::role_scoped::beginner::{
         account::{
             create_user_account, delete_my_account, get_my_account_details,
@@ -67,6 +75,30 @@ use myc_mem_db::repositories::MemDbAppModule;
 use shaku::HasComponent;
 use std::str::FromStr;
 use tracing::warn;
+
+/// The initData failures keep their message; the code tells the caller
+/// whether to fix the request, the tenant configuration or retry.
+fn telegram_init_data_error_to_jsonrpc_error(
+    err: TelegramInitDataError,
+) -> JsonRpcError {
+    let code = match err {
+        TelegramInitDataError::TenantNotFound
+        | TelegramInitDataError::NotConfiguredForTenant
+        | TelegramInitDataError::InvalidInitData => {
+            types::codes::INVALID_PARAMS
+        }
+        TelegramInitDataError::FailedToFetchTenant
+        | TelegramInitDataError::FailedToResolveBotToken => {
+            types::codes::INTERNAL_ERROR
+        }
+    };
+
+    JsonRpcError {
+        code,
+        message: err.message().to_string(),
+        data: None,
+    }
+}
 
 pub async fn dispatch_beginners(
     profile: &MyceliumProfileData,
@@ -608,6 +640,41 @@ pub async fn dispatch_beginners(
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
             fetch_many_response_kind_to_result(result)
+        }
+        method_names::BEGINNERS_TELEGRAM_LINK => {
+            let life_cycle = life_cycle_settings
+                .ok_or_else(|| invalid_params("Life cycle config required"))?
+                .get_ref();
+            let p: LinkTelegramParams =
+                serde_json::from_value(params.ok_or_else(params_required)?)
+                    .map_err(|e| invalid_params(e.to_string()))?;
+            let telegram_user = verify_tenant_init_data(
+                p.tenant_id,
+                &p.init_data,
+                life_cycle,
+                app_module.get_ref(),
+            )
+            .await
+            .map_err(telegram_init_data_error_to_jsonrpc_error)?;
+            link_telegram_identity(
+                profile.acc_id,
+                telegram_user,
+                Box::new(&*app_module.resolve_ref() as &dyn AccountFetching),
+                Box::new(&*app_module.resolve_ref() as &dyn AccountUpdating),
+            )
+            .await
+            .map_err(mapped_errors_to_jsonrpc_error)?;
+            Ok(serde_json::Value::Null)
+        }
+        method_names::BEGINNERS_TELEGRAM_UNLINK => {
+            unlink_telegram_identity(
+                profile.acc_id,
+                Box::new(&*app_module.resolve_ref() as &dyn AccountFetching),
+                Box::new(&*app_module.resolve_ref() as &dyn AccountDeletion),
+            )
+            .await
+            .map_err(mapped_errors_to_jsonrpc_error)?;
+            Ok(serde_json::Value::Null)
         }
         method_names::BEGINNERS_APP_CONFIG_GET_PUBLIC_INFO => {
             let life_cycle = life_cycle_settings

@@ -27,8 +27,8 @@ pub(crate) use beginners::{
     CreateDefaultUserParams, CreateNotificationConnectionStringParams,
     DeleteAccountMetaParams, DeleteConnectionStringParams,
     DeleteMyAccountParams, FetchMyProfileParams, FetchTenantPublicInfoParams,
-    ListLoginActivityParams, RevokeConnectionStringParams, TotpDisableParams,
-    TotpFinishActivationParams, TotpStartActivationParams,
+    LinkTelegramParams, ListLoginActivityParams, RevokeConnectionStringParams,
+    TotpDisableParams, TotpFinishActivationParams, TotpStartActivationParams,
     UpdateAccountMetaParams, UpdateOwnAccountNameParams,
 };
 #[cfg(feature = "federation")]
@@ -87,7 +87,7 @@ pub(crate) use tenant_manager::{
 pub(crate) use tenant_owner::{
     CreateManagementAccountParams, CreateTenantMetaParams,
     DeleteTenantManagerAccountParams, DeleteTenantMetaParams,
-    GuestTenantOwnerParams, RevokeTenantOwnerParams,
+    GuestTenantOwnerParams, RevokeTenantOwnerParams, SetTelegramConfigParams,
     UpdateTenantArchivingStatusParams, UpdateTenantNameAndDescriptionParams,
     UpdateTenantTrashingStatusParams, UpdateTenantVerifyingStatusParams,
 };

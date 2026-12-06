@@ -11147,6 +11147,46 @@ msgstr "`beginners.meta.delete`"
 msgid "Delete account metadata entry"
 msgstr "Excluir entrada de metadados da conta"
 
+#: src/14-json-rpc.md:159 src/14-json-rpc.md:328
+msgid "**Telegram**"
+msgstr "**Telegram**"
+
+#: src/14-json-rpc.md:163
+msgid "`beginners.telegram.link`"
+msgstr "`beginners.telegram.link`"
+
+#: src/14-json-rpc.md:163
+msgid "`tenantId`, `initData`"
+msgstr "`tenantId`, `initData`"
+
+#: src/14-json-rpc.md:163
+msgid ""
+"Verify the Mini App initData against the tenant's bot and link the Telegram "
+"user to the caller's account"
+msgstr ""
+"Verifica o initData do Mini App contra o bot do tenant e vincula o usuário "
+"do Telegram à conta de quem chama"
+
+#: src/14-json-rpc.md:164
+msgid "`beginners.telegram.unlink`"
+msgstr "`beginners.telegram.unlink`"
+
+#: src/14-json-rpc.md:164
+msgid "none"
+msgstr "nenhum"
+
+#: src/14-json-rpc.md:164
+msgid "Remove the Telegram user from the caller's account"
+msgstr "Remove o usuário do Telegram da conta de quem chama"
+
+#: src/14-json-rpc.md:166
+msgid ""
+"REST mirrors: `POST` and `DELETE /_adm/auth/telegram/link`. Logging in with "
+"Telegram and the bot webhook are unauthenticated and stay REST only."
+msgstr ""
+"Espelhos REST: `POST` e `DELETE /_adm/auth/telegram/link`. O login com "
+"Telegram e o webhook do bot não são autenticados e continuam apenas em REST."
+
 #: src/14-json-rpc.md:159
 msgid "**Users and authentication**"
 msgstr "**Usuários e autenticação**"
@@ -11598,6 +11638,22 @@ msgstr "`tenantOwner.owner.revoke`"
 #: src/14-json-rpc.md:316
 msgid "Remove a co-owner from the tenant"
 msgstr "Remover um coproprietário do tenant"
+
+#: src/14-json-rpc.md:332
+msgid "`tenantOwner.telegram.setConfig`"
+msgstr "`tenantOwner.telegram.setConfig`"
+
+#: src/14-json-rpc.md:332
+msgid "`tenantId`, `botToken`, `webhookSecret`"
+msgstr "`tenantId`, `botToken`, `webhookSecret`"
+
+#: src/14-json-rpc.md:332
+msgid "Store the tenant's bot token and webhook secret, encrypted"
+msgstr "Armazena o token do bot e o segredo do webhook do tenant, criptografados"
+
+#: src/14-json-rpc.md:334
+msgid "REST mirror: `POST /_adm/tenant-owner/telegram/config`."
+msgstr "Espelho REST: `POST /_adm/tenant-owner/telegram/config`."
 
 #: src/14-json-rpc.md:322
 msgid "`tenantOwner.tenant.updateNameAndDescription`"
