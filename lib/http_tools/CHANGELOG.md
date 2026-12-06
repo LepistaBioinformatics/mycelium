@@ -2,11 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0-rc.1] - 2026-12-06
+
+### 🚀 Features
+
+- Per-guest flags and accepted-invitation enforcement
+
 ## [11.0.0] - 2026-12-05
 
 ### 🧪 Testing
 
 - Keep the signer's debug output out of an assert message
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.0.0
 
 ## [11.0.0-rc.1] - 2026-12-05
 
