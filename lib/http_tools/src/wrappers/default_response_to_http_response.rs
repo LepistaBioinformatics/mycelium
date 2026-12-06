@@ -206,6 +206,7 @@ pub fn handle_mapped_error(err: MappedErrors) -> HttpResponse {
         (MYC00039, HttpResponse::Forbidden()),
         (MYC00040, HttpResponse::TooManyRequests()),
         (MYC00044, HttpResponse::Forbidden()),
+        (MYC00045, HttpResponse::BadRequest()),
     ];
 
     for (code, mut response) in error_maps {
@@ -255,6 +256,7 @@ mod tests {
             (MYC00039, StatusCode::FORBIDDEN),
             (MYC00040, StatusCode::TOO_MANY_REQUESTS),
             (MYC00044, StatusCode::FORBIDDEN),
+            (MYC00045, StatusCode::BAD_REQUEST),
         ];
 
         for (code, expected) in cases {

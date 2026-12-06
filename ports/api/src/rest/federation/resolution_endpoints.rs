@@ -1,6 +1,7 @@
 use super::SignedPeerRequest;
 use crate::{
     federation::{issue_profile_assertion, PreparedFederation},
+    license_verification_policy::LicenseVerificationPolicy,
     models::active_backend_modules::SqlAppModule,
 };
 
@@ -31,13 +32,15 @@ pub(crate) fn configure(config: &mut web::ServiceConfig) {
 ///
 /// Answers a signed assertion, or `unknown` for any reference without an
 /// active link with the caller. In `dual` mode the answer carries a second
-/// signature of the same claims in `assertionPq`.
+/// signature of the same claims in `assertionPq`. When the instance requires
+/// accepted invitations, pending licenses are not asserted (D5, GLA-13).
 ///
 #[tracing::instrument(name = "answer_resolution", skip_all)]
 pub(crate) async fn answer_resolution(
     request: SignedPeerRequest,
     prepared: web::Data<Option<PreparedFederation>>,
     sql_module: web::Data<SqlAppModule>,
+    license_verification: web::Data<LicenseVerificationPolicy>,
 ) -> HttpResponse {
     let (Some(prepared), Ok(asked)) = (
         prepared.get_ref(),
@@ -46,12 +49,15 @@ pub(crate) async fn answer_resolution(
         return HttpResponse::BadRequest().finish();
     };
 
+    let accepted_only = license_verification.requires_accepted_licenses().await;
+
     let answer = answer_peer_resolution(
         &request.peer,
         asked.subject_ref.clone(),
         Box::new(sql_module.resolve_ref()),
         Box::new(sql_module.resolve_ref()),
         Box::new(sql_module.resolve_ref()),
+        accepted_only,
     )
     .await
     .and_then(|payload| sign(prepared, &request.peer, &asked, payload));

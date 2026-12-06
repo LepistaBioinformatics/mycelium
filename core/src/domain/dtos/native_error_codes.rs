@@ -363,6 +363,15 @@ pub enum NativeErrorCodes {
     /// is_native: true
     ///
     MYC00044,
+
+    ///
+    /// code: "MYC00045",
+    /// message: "Invalid guest flag.",
+    /// details: "Dispatched when a permit or deny flag sent for a guest of a subscription account does not match `^[a-z0-9][a-z0-9._:-]{0,63}$` (lowercase letters, digits, `.`, `_`, `:`, `-`; starting with a letter or digit; at most 64 characters). The message names the first invalid flag; nothing is stored.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00045,
 }
 
 impl NativeErrorCodes {
@@ -424,6 +433,7 @@ impl NativeErrorCodes {
             Self::MYC00042 => "MYC00042",
             Self::MYC00043 => "MYC00043",
             Self::MYC00044 => "MYC00044",
+            Self::MYC00045 => "MYC00045",
         }
     }
 
@@ -661,6 +671,12 @@ impl NativeErrorCodes {
                 "TOTP is required for this account.".to_string(),
                 true,
             )?.with_details("Dispatched when a user whose account type is listed in `[auth.totp] requiredFor` tries to disable TOTP, or tries to log in through Telegram (which has no TOTP step). The account must keep a verified TOTP; a staff member can reset it instead.".to_string())),
+            Self::MYC00045 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                45,
+                "Invalid guest flag.".to_string(),
+                true,
+            )?.with_details("Dispatched when a permit or deny flag sent for a guest of a subscription account does not match `^[a-z0-9][a-z0-9._:-]{0,63}$` (lowercase letters, digits, `.`, `_`, `:`, `-`; starting with a letter or digit; at most 64 characters). The message names the first invalid flag; nothing is stored.".to_string())),
         }
     }
 

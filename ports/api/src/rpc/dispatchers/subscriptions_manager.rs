@@ -334,6 +334,8 @@ pub async fn dispatch_subscriptions_manager(
             let p: UpdateFlagsFromSubscriptionAccountParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
+            let guest_email =
+                p.guest_email().map_err(|e| invalid_params(e.to_string()))?;
             let permit_flags = p.permit_flags.unwrap_or_default();
             let deny_flags = p.deny_flags.unwrap_or_default();
             let revocation =
@@ -344,6 +346,7 @@ pub async fn dispatch_subscriptions_manager(
                 p.tenant_id,
                 p.role_id,
                 p.account_id,
+                guest_email,
                 permit_flags,
                 deny_flags,
                 Box::new(&*app_module.resolve_ref()),

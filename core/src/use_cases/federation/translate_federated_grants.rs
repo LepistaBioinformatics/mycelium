@@ -9,7 +9,8 @@ use crate::domain::dtos::{
 /// A rule applies only to the grants of its own peer; system grants are
 /// never translated, and the issuer's permission only restricts. Computed
 /// per request, never stored: a rule change or a tombstone acts on the next
-/// request. Identical results are kept once.
+/// request. Identical results are kept once; results that differ only in
+/// `verified` are kept once too, accepted when any source grant is.
 ///
 pub fn translate_federated_grants(
     federated: &FederatedResources,
@@ -24,13 +25,28 @@ pub fn translate_federated_grants(
             .filter_map(|rule| rule.translate(&resource.grant));
 
         for grant in local {
-            if !translated.contains(&grant) {
-                translated.push(grant);
+            let same = translated
+                .iter_mut()
+                .find(|kept| same_but_verification(kept, &grant));
+
+            match same {
+                Some(kept) => kept.verified |= grant.verified,
+                None => translated.push(grant),
             }
         }
     }
 
     translated
+}
+
+fn same_but_verification(
+    kept: &LicensedResource,
+    grant: &LicensedResource,
+) -> bool {
+    kept == &LicensedResource {
+        verified: kept.verified,
+        ..grant.clone()
+    }
 }
 
 #[cfg(test)]
@@ -97,6 +113,32 @@ mod tests {
         assert_eq!(translated.len(), 1);
         assert_eq!(translated[0].acc_id, rules[0].target.account_id);
         assert_eq!(translated[0].perm, Permission::Read);
+    }
+
+    #[test]
+    fn grants_differing_only_in_verification_are_kept_once_as_accepted() {
+        let (issuer, tenant) = (Uuid::new_v4(), Uuid::new_v4());
+        let mut pending = federated(issuer, tenant);
+        pending.grant.verified = false;
+        let rules = [rule(issuer, tenant)];
+
+        for grants in [
+            vec![pending.clone(), federated(issuer, tenant)],
+            vec![federated(issuer, tenant), pending.clone()],
+        ] {
+            let translated =
+                translate_federated_grants(&FederatedResources(grants), &rules);
+
+            assert_eq!(translated.len(), 1);
+            assert!(translated[0].verified);
+        }
+
+        let translated = translate_federated_grants(
+            &FederatedResources(vec![pending.clone(), pending]),
+            &rules,
+        );
+        assert_eq!(translated.len(), 1);
+        assert!(!translated[0].verified);
     }
 
     #[test]

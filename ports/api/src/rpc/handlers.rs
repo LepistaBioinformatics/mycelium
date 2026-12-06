@@ -200,6 +200,7 @@ async fn process_single_request(
                 profile,
                 app_module,
                 life_cycle_settings,
+                req,
                 &request.method,
                 request.params.clone(),
             )
@@ -276,6 +277,7 @@ async fn resolve_rpc_profile(
                 federated_resources: None,
                 tenants_ownership: None,
                 meta: None,
+                license_verification: Default::default(),
             })
         }
         Err(err) => Err(err),

@@ -21,7 +21,9 @@ use mycelium_base::{
 /// `None` ("unknown") unless the reference names an active link with the
 /// calling peer, and the peer is active and negotiated `profile.v1`. The
 /// answer reveals nothing else (R-9). System-account grants are instance
-/// privileges, like staff, and are never asserted (FED-28).
+/// privileges, like staff, and are never asserted (FED-28). With
+/// `accepted_only` (the instance requires accepted invitations) pending
+/// licenses are not asserted either (GLA-13).
 ///
 #[tracing::instrument(name = "answer_peer_resolution", skip_all)]
 pub async fn answer_peer_resolution(
@@ -30,6 +32,7 @@ pub async fn answer_peer_resolution(
     link_read_repo: Box<&dyn IdentityLinkRead>,
     standing_repo: Box<&dyn SubjectStandingFetching>,
     licensed_resources_repo: Box<&dyn LicensedResourcesFetching>,
+    accepted_only: bool,
 ) -> Result<Option<ProfileAssertion>, MappedErrors> {
     if !may_ask(peer) {
         return Ok(None);
@@ -44,7 +47,8 @@ pub async fn answer_peer_resolution(
         return Ok(None);
     }
 
-    let grants = grants_of(&link, *licensed_resources_repo).await?;
+    let grants =
+        grants_of(&link, *licensed_resources_repo, accepted_only).await?;
     Ok(Some(ProfileAssertion::from_grants(grants)))
 }
 
@@ -86,10 +90,12 @@ async fn denied(
 async fn grants_of(
     link: &IdentityLink,
     licensed_resources_repo: &dyn LicensedResourcesFetching,
+    accepted_only: bool,
 ) -> Result<FederatedGrants, MappedErrors> {
     let email = Email::from_string(link.local_email.clone())?;
+    let was_verified = accepted_only.then_some(true);
     let resources = licensed_resources_repo
-        .list_licensed_resources(email, None, None, None, None)
+        .list_licensed_resources(email, None, None, None, was_verified)
         .await?;
 
     let FetchManyResponseKind::Found(resources) = resources else {
@@ -204,9 +210,47 @@ mod tests {
             Box::new(store),
             Box::new(&standing),
             Box::new(&repo),
+            false,
         )
         .await
         .unwrap()
+    }
+
+    async fn verified_filter_sent(accepted_only: bool) -> Option<bool> {
+        let asking = asking_peer();
+        let active = link(asking.id, LinkStatus::Active);
+        let store = LinkStore::default();
+        store.links.lock().unwrap().push(active.clone());
+        let sent = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let recorded = sent.clone();
+        let mut repo = MockLicensedResourcesFetching::new();
+        repo.expect_list_licensed_resources().returning(
+            move |_, _, _, _, was_verified| {
+                *recorded.lock().unwrap() = Some(was_verified);
+                Ok(FetchManyResponseKind::Found(vec![grant(false)]))
+            },
+        );
+
+        answer_peer_resolution(
+            &asking,
+            active.local_subject_ref,
+            Box::new(&store),
+            Box::new(&standing(true)),
+            Box::new(&repo),
+            accepted_only,
+        )
+        .await
+        .unwrap()
+        .expect("an active link gets an answer");
+
+        let was_verified = sent.lock().unwrap().expect("grants were read");
+        was_verified
+    }
+
+    #[tokio::test]
+    async fn accepted_only_asks_for_verified_grants_alone() {
+        assert_eq!(verified_filter_sent(true).await, Some(true));
+        assert_eq!(verified_filter_sent(false).await, None);
     }
 
     #[tokio::test]

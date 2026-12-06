@@ -190,6 +190,10 @@ pub const STAFF_ACCOUNTS_UPGRADE_PRIVILEGES: &str =
 pub const STAFF_ACCOUNTS_DOWNGRADE_PRIVILEGES: &str =
     "staff.accounts.downgradePrivileges";
 pub const STAFF_USERS_RESET_TOTP: &str = "staff.users.resetTotp";
+pub const STAFF_INSTANCE_GET_LICENSE_VERIFICATION: &str =
+    "staff.instance.getLicenseVerification";
+pub const STAFF_INSTANCE_SET_LICENSE_VERIFICATION: &str =
+    "staff.instance.setLicenseVerification";
 
 // Federation (staff only; `federation` feature)
 #[cfg(feature = "federation")]

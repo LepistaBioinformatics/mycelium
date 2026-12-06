@@ -51,6 +51,13 @@ adds one public code:
 |---|---|
 | `MYC00044` | TOTP is required for this account: a user whose account type is listed in `[auth.totp] requiredFor` tried to disable TOTP, or to sign in through Telegram. Returned with HTTP `403`. A staff member can reset the TOTP instead |
 
+Per-guest flags (see [Per-guest flags](./15-account-types.md#per-guest-flags)) add one public
+code:
+
+| Code | Meaning |
+|---|---|
+| `MYC00045` | Invalid guest flag: a permit or deny flag does not match `^[a-z0-9][a-z0-9._:-]{0,63}$`. The message names the first invalid flag and nothing is stored. Returned with HTTP `400` |
+
 Native codes are never reused or renumbered. Codes that are no longer emitted stay reserved
 and are marked deprecated:
 

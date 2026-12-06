@@ -187,6 +187,43 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn finds_the_pending_license_when_accepted_licenses_are_required(
+    ) -> Result<(), MappedErrors> {
+        let account_id = Uuid::new_v4();
+        let pending_role = Uuid::new_v4();
+        let caller = profile(
+            "bob@example.com",
+            vec![license(account_id, pending_role, false)],
+        )
+        .requiring_accepted_licenses();
+
+        let mut repo = MockGuestUserOnAccountUpdating::new();
+        repo.expect_accept_invitation()
+            .with(
+                eq(vec![Email::from_string("bob@example.com".into())?]),
+                eq(account_id),
+                eq(pending_role),
+            )
+            .times(1)
+            .returning(|_, _, _| {
+                Ok(UpdatingResponseKind::Updated(Uuid::new_v4()))
+            });
+
+        let result = accept_invitation(
+            caller,
+            account_id,
+            ROLE.to_string(),
+            Permission::Write,
+            Box::new(&repo),
+        )
+        .await?;
+
+        assert!(matches!(result, UpdatingResponseKind::Updated(_)));
+
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn rejects_when_no_pending_license_matches() {
         let account_id = Uuid::new_v4();
         let caller = profile(

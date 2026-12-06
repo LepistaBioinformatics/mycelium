@@ -162,7 +162,7 @@ pub async fn guest_to_children_account(
             // Verify if the current role has guest to collaborate to the
             // parent role
             //
-            if let Some(resources) = profile.licensed_resources.as_ref() {
+            if let Some(resources) = profile.effective_licensed_resources() {
                 if !resources
                     .to_licenses_vector()
                     .iter()
@@ -226,7 +226,7 @@ pub async fn guest_to_children_account(
             let holds_target_role = profile
                 .on_tenant(tenant_id)
                 .on_account(target_account_id)
-                .licensed_resources
+                .effective_licensed_resources()
                 .map(|resources| {
                     resources
                         .to_licenses_vector()
@@ -781,6 +781,51 @@ mod tests {
         .await;
 
         let err = result.expect_err("expected an unauthorized error");
+
+        assert!(err.has_str_code("MYC00013"));
+        assert!(err.msg().contains("guest to the parent role"));
+    }
+
+    #[tokio::test]
+    async fn child_role_ignores_a_pending_parent_license_when_accepted_only() {
+        let tenant_id = Uuid::new_v4();
+        let target_account_id = Uuid::new_v4();
+        let target_role_id = Uuid::new_v4();
+        let parent_role_id = Uuid::new_v4();
+
+        let mut pending_parent =
+            license(tenant_id, target_account_id, parent_role_id, "manager");
+        pending_parent.verified = false;
+        let licenses = vec![
+            license(
+                tenant_id,
+                target_account_id,
+                Uuid::new_v4(),
+                SystemActor::AccountManager.str(),
+            ),
+            pending_parent,
+        ];
+
+        let attempt = |profile: Profile| {
+            run(
+                profile,
+                tenant_id,
+                target_account_id,
+                target_role_id,
+                Some(guest_role(target_role_id, "Customer", None)),
+                Some(guest_role(
+                    parent_role_id,
+                    "Manager",
+                    Some(Children::Ids(vec![target_role_id])),
+                )),
+            )
+        };
+
+        assert!(attempt(profile_with(licenses.clone())).await.is_ok());
+
+        let err = attempt(profile_with(licenses).requiring_accepted_licenses())
+            .await
+            .expect_err("a pending parent license grants nothing");
 
         assert!(err.has_str_code("MYC00013"));
         assert!(err.msg().contains("guest to the parent role"));

@@ -245,9 +245,9 @@ Requires: **subscriptions-manager** role.
 |---|---|
 | `subscriptionsManager.guests.listLicensedAccountsOfEmail` | List licensed accounts for an email |
 | `subscriptionsManager.guests.guestUserToSubscriptionAccount` | Invite a user to a subscription account |
-| `subscriptionsManager.guests.updateFlagsFromSubscriptionAccount` | Update guest flags |
+| `subscriptionsManager.guests.updateFlagsFromSubscriptionAccount` | Replace a guest's `permitFlags` and `denyFlags`; `email` picks the guest and is required when several guests share the role on the account (see [Per-guest flags](./15-account-types.md#per-guest-flags)) |
 | `subscriptionsManager.guests.revokeUserGuestToSubscriptionAccount` | Revoke a guest invitation |
-| `subscriptionsManager.guests.listGuestOnSubscriptionAccount` | List guests on a subscription account |
+| `subscriptionsManager.guests.listGuestOnSubscriptionAccount` | List guests on a subscription account, each with its `permitFlags` and `denyFlags` there |
 
 **Guest roles**
 
@@ -378,6 +378,8 @@ Requires: **staff** role.
 | `staff.accounts.upgradePrivileges` | Upgrade an account to staff privileges |
 | `staff.accounts.downgradePrivileges` | Downgrade a staff account to standard privileges |
 | `staff.users.resetTotp` | Reset another user's TOTP (`{ "email": "..." }`); the user enrolls again at the next login. Audited and notified by email |
+| `staff.instance.getLicenseVerification` | Read the license verification policy: `{ requireVerifiedLicenses, updated, updatedBy }` |
+| `staff.instance.setLicenseVerification` | Set the policy (`{ "requireVerifiedLicenses": true }`); when on, pending invitations grant nothing (see [Pending invitations and license verification](./15-account-types.md#pending-invitations-and-license-verification)) |
 
 ---
 

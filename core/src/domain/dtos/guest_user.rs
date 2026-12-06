@@ -42,6 +42,22 @@ pub struct GuestUser {
     /// the account.
     ///
     pub was_verified: bool,
+
+    /// The permit flags of the guest on the listed account
+    ///
+    /// Filled only when guests are listed for one account; absent from every
+    /// other response.
+    ///
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub permit_flags: Option<Vec<String>>,
+
+    /// The deny flags of the guest on the listed account
+    ///
+    /// Filled only when guests are listed for one account; absent from every
+    /// other response.
+    ///
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deny_flags: Option<Vec<String>>,
 }
 
 impl GuestUser {
@@ -78,6 +94,8 @@ impl GuestUser {
             updated: None,
             accounts,
             was_verified: false,
+            permit_flags: None,
+            deny_flags: None,
         }
     }
 
@@ -98,6 +116,8 @@ impl GuestUser {
             updated,
             accounts,
             was_verified,
+            permit_flags: None,
+            deny_flags: None,
         }
     }
 }

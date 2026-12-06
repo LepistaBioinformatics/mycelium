@@ -33,6 +33,11 @@ pub const FEDERATION_ROLE_CATALOG_KEY: &str = "federation.roleCatalog";
 /// Key of the instance-wide federation policy
 pub const FEDERATION_POLICY_KEY: &str = "federation.policy";
 
+/// Key of the license verification policy: JSON `true` means pending
+/// invitations grant nothing; no row, or any other value, means they still do
+/// (GLA-15)
+pub const LICENSE_VERIFICATION_KEY: &str = "account.requireVerifiedLicenses";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstanceSetting {
@@ -42,6 +47,50 @@ pub struct InstanceSetting {
     pub updated_by: Option<WrittenBy>,
     pub created: DateTime<Local>,
     pub updated: Option<DateTime<Local>>,
+}
+
+/// The stored license verification policy and who last changed it
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LicenseVerificationSetting {
+    pub require_verified_licenses: bool,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updated: Option<DateTime<Local>>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updated_by: Option<WrittenBy>,
+}
+
+impl LicenseVerificationSetting {
+    /// Nothing stored: pending invitations still grant access (D1)
+    pub fn default_off() -> Self {
+        Self {
+            require_verified_licenses: false,
+            updated: None,
+            updated_by: None,
+        }
+    }
+
+    /// Only JSON `true` turns the policy on; a value that is not a JSON
+    /// boolean is logged and means off. A row written once records its
+    /// writer as creator, so creation stands in for a missing update.
+    pub fn from_stored(setting: InstanceSetting) -> Self {
+        if !setting.value.is_boolean() {
+            tracing::warn!(
+                key = %setting.key,
+                value = %setting.value,
+                "stored value is not a boolean; the license verification \
+                 policy is off"
+            );
+        }
+
+        Self {
+            require_verified_licenses: setting.value == true,
+            updated: setting.updated.or(Some(setting.created)),
+            updated_by: setting.updated_by.or(setting.created_by),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -69,5 +118,27 @@ mod tests {
 
         assert_eq!(parsed.key, STAFF_BOOTSTRAP_KEY);
         assert!(parsed.created_by.is_some());
+    }
+
+    #[test]
+    fn only_json_true_turns_license_verification_on() {
+        let stored = |value: serde_json::Value| InstanceSetting {
+            key: LICENSE_VERIFICATION_KEY.to_string(),
+            value,
+            created_by: None,
+            updated_by: None,
+            created: Local::now(),
+            updated: None,
+        };
+        let on = |value| {
+            LicenseVerificationSetting::from_stored(stored(value))
+                .require_verified_licenses
+        };
+
+        assert!(on(serde_json::json!(true)));
+        assert!(!on(serde_json::json!(false)));
+        assert!(!on(serde_json::json!("true")));
+        assert!(!on(serde_json::json!(1)));
+        assert!(!on(serde_json::json!(null)));
     }
 }

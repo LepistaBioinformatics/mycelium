@@ -18,6 +18,7 @@ mod revoke_identity_link;
 pub(crate) mod service;
 pub(crate) mod staff;
 pub(crate) mod subscriptions_manager;
+mod switch_license_verification;
 pub(crate) mod system_manager;
 pub(crate) mod tenant_manager;
 pub(crate) mod tenant_owner;

@@ -83,6 +83,7 @@ module! {
             HostedLoginSessionUpdatingSqlDbRepository,
             InstanceSettingsFetchingSqlDbRepository,
             InstanceSettingsRegistrationSqlDbRepository,
+            InstanceSettingsUpdatingSqlDbRepository,
             KnownDeviceFetchingSqlDbRepository,
             KnownDeviceRegistrationSqlDbRepository,
             ProfileFetchingSqlDbRepository,
