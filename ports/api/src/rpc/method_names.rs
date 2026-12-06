@@ -61,6 +61,8 @@ pub const BEGINNERS_USERS_TOTP_FINISH_ACTIVATION: &str =
     "beginners.users.totpFinishActivation";
 pub const BEGINNERS_USERS_TOTP_DISABLE: &str = "beginners.users.totpDisable";
 pub const BEGINNERS_LOGIN_ACTIVITY_LIST: &str = "beginners.loginActivity.list";
+pub const BEGINNERS_TELEGRAM_LINK: &str = "beginners.telegram.link";
+pub const BEGINNERS_TELEGRAM_UNLINK: &str = "beginners.telegram.unlink";
 
 // Guest manager
 pub const GUEST_MANAGER_GUEST_ROLES_CREATE: &str =
@@ -156,6 +158,8 @@ pub const TENANT_OWNER_META_CREATE: &str = "tenantOwner.meta.create";
 pub const TENANT_OWNER_META_DELETE: &str = "tenantOwner.meta.delete";
 pub const TENANT_OWNER_OWNER_GUEST: &str = "tenantOwner.owner.guest";
 pub const TENANT_OWNER_OWNER_REVOKE: &str = "tenantOwner.owner.revoke";
+pub const TENANT_OWNER_TELEGRAM_SET_CONFIG: &str =
+    "tenantOwner.telegram.setConfig";
 pub const TENANT_OWNER_TENANT_UPDATE_AND_DESCRIPTION: &str =
     "tenantOwner.tenant.updateNameAndDescription";
 pub const TENANT_OWNER_TENANT_UPDATE_ARCHIVING_STATUS: &str =

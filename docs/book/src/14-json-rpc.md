@@ -156,6 +156,16 @@ REST mirror: `GET /_adm/beginners/users/login-activity?page=&pageSize=`. See
 | `beginners.meta.update` | Update account metadata entry |
 | `beginners.meta.delete` | Delete account metadata entry |
 
+**Telegram**
+
+| Method | Params | Description |
+|---|---|---|
+| `beginners.telegram.link` | `tenantId`, `initData` | Verify the Mini App initData against the tenant's bot and link the Telegram user to the caller's account |
+| `beginners.telegram.unlink` | none | Remove the Telegram user from the caller's account |
+
+REST mirrors: `POST` and `DELETE /_adm/auth/telegram/link`. Logging in with Telegram and the
+bot webhook are unauthenticated and stay REST only.
+
 **Users and authentication**
 
 | Method | Params | Description |
@@ -314,6 +324,14 @@ Requires: **tenant-owner** role.
 |---|---|
 | `tenantOwner.owner.guest` | Add a co-owner to the tenant |
 | `tenantOwner.owner.revoke` | Remove a co-owner from the tenant |
+
+**Telegram**
+
+| Method | Params | Description |
+|---|---|---|
+| `tenantOwner.telegram.setConfig` | `tenantId`, `botToken`, `webhookSecret` | Store the tenant's bot token and webhook secret, encrypted |
+
+REST mirror: `POST /_adm/tenant-owner/telegram/config`.
 
 **Tenant**
 

@@ -15,6 +15,8 @@ pub fn methods() -> Vec<serde_json::Value> {
         schema::param_schema_value::<params::GuestTenantOwnerParams>();
     let revoke_tenant_owner_schema =
         schema::param_schema_value::<params::RevokeTenantOwnerParams>();
+    let set_telegram_config_schema =
+        schema::param_schema_value::<params::SetTelegramConfigParams>();
     let update_tenant_name_and_description_schema = schema::param_schema_value::<
         params::UpdateTenantNameAndDescriptionParams,
     >();
@@ -90,6 +92,15 @@ pub fn methods() -> Vec<serde_json::Value> {
             "tags": [{ "name": "tenantOwner" }, { "name": "tenant" }],
             "params": [{ "name": "params", "required": true, "schema": update_tenant_name_and_description_schema }],
             "result": { "name": "result", "description": "Updated tenant (UpdatingResponseKind)", "schema": { "type": "object" } },
+            "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
+        }),
+        serde_json::json!({
+            "name": method_names::TENANT_OWNER_TELEGRAM_SET_CONFIG,
+            "summary": "Configure the tenant's Telegram bot",
+            "description": "Stores the bot token and the webhook secret of the tenant, both encrypted. Requires TenantOwner privileges.",
+            "tags": [{ "name": "tenantOwner" }, { "name": "telegram" }],
+            "params": [{ "name": "params", "required": true, "schema": set_telegram_config_schema }],
+            "result": { "name": "result", "description": "null on success", "schema": { "type": "null" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({

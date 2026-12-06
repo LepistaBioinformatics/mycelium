@@ -5,7 +5,7 @@ use super::super::{
         CreateManagementAccountParams, CreateTenantMetaParams,
         DeleteTenantManagerAccountParams, DeleteTenantMetaParams,
         GuestTenantOwnerParams, RevokeTenantOwnerParams,
-        UpdateTenantArchivingStatusParams,
+        SetTelegramConfigParams, UpdateTenantArchivingStatusParams,
         UpdateTenantNameAndDescriptionParams, UpdateTenantTrashingStatusParams,
         UpdateTenantVerifyingStatusParams,
     },
@@ -22,7 +22,12 @@ use crate::revoke_federated_access::FederatedAccessRevocation;
 use crate::models::active_backend_modules::SqlAppModule;
 use actix_web::web;
 use myc_core::{
-    domain::dtos::{email::Email, tenant::TenantMetaKey},
+    domain::{
+        dtos::{email::Email, tenant::TenantMetaKey},
+        entities::TenantRegistration,
+    },
+    models::AccountLifeCycle,
+    use_cases::gateway::telegram::set_telegram_config,
     use_cases::role_scoped::tenant_owner::{
         create_management_account, create_tenant_meta,
         delete_tenant_manager_account, delete_tenant_meta, guest_tenant_owner,
@@ -37,6 +42,7 @@ use std::str::FromStr;
 pub async fn dispatch_tenant_owner(
     profile: &MyceliumProfileData,
     app_module: &web::Data<SqlAppModule>,
+    life_cycle_settings: Option<&web::Data<AccountLifeCycle>>,
     method: &str,
     params: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, JsonRpcError> {
@@ -144,6 +150,26 @@ pub async fn dispatch_tenant_owner(
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
             delete_response_kind_to_result(result)
+        }
+        method_names::TENANT_OWNER_TELEGRAM_SET_CONFIG => {
+            let life_cycle = life_cycle_settings
+                .ok_or_else(|| invalid_params("Life cycle config required"))?
+                .get_ref();
+            let p: SetTelegramConfigParams =
+                serde_json::from_value(params.ok_or_else(params_required)?)
+                    .map_err(|e| invalid_params(e.to_string()))?;
+            set_telegram_config(
+                profile.to_profile(),
+                p.tenant_id,
+                p.bot_token,
+                p.webhook_secret,
+                life_cycle.clone(),
+                Box::new(&*app_module.resolve_ref() as &dyn TenantRegistration),
+                Box::new(&*app_module.resolve_ref()),
+            )
+            .await
+            .map_err(mapped_errors_to_jsonrpc_error)?;
+            Ok(serde_json::Value::Null)
         }
         method_names::TENANT_OWNER_TENANT_UPDATE_AND_DESCRIPTION => {
             let p: UpdateTenantNameAndDescriptionParams =

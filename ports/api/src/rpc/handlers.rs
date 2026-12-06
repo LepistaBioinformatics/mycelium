@@ -164,6 +164,7 @@ async fn process_single_request(
             dispatch_tenant_owner(
                 profile,
                 app_module,
+                life_cycle_settings,
                 &request.method,
                 request.params.clone(),
             )

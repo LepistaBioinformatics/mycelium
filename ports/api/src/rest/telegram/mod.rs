@@ -1,6 +1,10 @@
 mod record_telegram_login;
+mod verify_tenant_init_data;
 
 use record_telegram_login::record_telegram_login;
+pub(crate) use verify_tenant_init_data::{
+    verify_tenant_init_data, TelegramInitDataError,
+};
 
 use crate::dtos::{MyceliumProfileData, TenantData};
 
@@ -8,7 +12,6 @@ use crate::models::{
     active_backend_modules::SqlAppModule, api_config::ApiConfig,
 };
 use actix_web::{delete, post, web, HttpRequest, HttpResponse, Responder};
-use chrono::Utc;
 use myc_core::{
     domain::entities::{
         AccountDeletion, AccountFetching, AccountUpdating,
@@ -20,10 +23,7 @@ use myc_core::{
     },
 };
 use myc_http_tools::{
-    telegram::{
-        types::{BotToken, InitData, WebhookSecret},
-        verify_init_data, verify_webhook_secret,
-    },
+    telegram::{types::WebhookSecret, verify_webhook_secret},
     utils::HttpJsonResponse,
     wrappers::default_response_to_http_response::handle_mapped_error,
 };
@@ -124,66 +124,16 @@ pub async fn link_telegram_url(
 ) -> impl Responder {
     let tenant_id = *tenant.tenant_id();
 
-    let tenant_record = match fetch_tenant(tenant_id, &sql_app_module).await {
-        Ok(t) => t,
-        Err(resp) => return resp,
-    };
-
-    let meta = match tenant_record.meta {
-        Some(m) => m,
-        None => {
-            return HttpResponse::UnprocessableEntity().json(
-                HttpJsonResponse::new_message(
-                    "telegram_not_configured_for_tenant",
-                ),
-            )
-        }
-    };
-
-    let config_repo = match TelegramConfigSvcRepo::from_tenant_meta(
-        &meta,
+    let telegram_user = match verify_tenant_init_data(
         tenant_id,
-        life_cycle_settings.get_ref().clone(),
-        &*sql_app_module.resolve_ref(),
+        &body.init_data,
+        life_cycle_settings.get_ref(),
+        &sql_app_module,
     )
     .await
     {
-        Ok(r) => r,
-        Err(err) => {
-            warn!("telegram config missing: {:?}", err);
-            return HttpResponse::UnprocessableEntity().json(
-                HttpJsonResponse::new_message(
-                    "telegram_not_configured_for_tenant",
-                ),
-            );
-        }
-    };
-
-    let bot_token_str: String = match config_repo.get_bot_token(tenant_id).await
-    {
-        Ok(t) => t,
-        Err(err) => {
-            warn!("failed to resolve bot token: {:?}", err);
-            return HttpResponse::InternalServerError().json(
-                HttpJsonResponse::new_message("failed_to_resolve_bot_token"),
-            );
-        }
-    };
-
-    let bot_token = BotToken(SecretString::new(bot_token_str.into()));
-
-    let telegram_user = match verify_init_data(
-        &InitData(body.init_data.clone()),
-        &bot_token,
-        Utc::now(),
-    ) {
-        Ok(u) => u,
-        Err(err) => {
-            warn!("telegram initData verification failed: {:?}", err);
-            return HttpResponse::Unauthorized().json(
-                HttpJsonResponse::new_message("invalid_telegram_init_data"),
-            );
-        }
+        Ok(user) => user,
+        Err(err) => return err.to_http_response(),
     };
 
     match link_telegram_identity(
@@ -314,66 +264,16 @@ pub async fn login_via_telegram_url(
 ) -> impl Responder {
     let tenant_id = tenant_id.into_inner();
 
-    let tenant_record = match fetch_tenant(tenant_id, &sql_app_module).await {
-        Ok(t) => t,
-        Err(resp) => return resp,
-    };
-
-    let meta = match tenant_record.meta {
-        Some(m) => m,
-        None => {
-            return HttpResponse::UnprocessableEntity().json(
-                HttpJsonResponse::new_message(
-                    "telegram_not_configured_for_tenant",
-                ),
-            )
-        }
-    };
-
-    let config_repo = match TelegramConfigSvcRepo::from_tenant_meta(
-        &meta,
+    let telegram_user = match verify_tenant_init_data(
         tenant_id,
-        life_cycle_settings.get_ref().clone(),
-        &*sql_app_module.resolve_ref(),
+        &body.init_data,
+        life_cycle_settings.get_ref(),
+        &sql_app_module,
     )
     .await
     {
-        Ok(r) => r,
-        Err(err) => {
-            warn!("telegram config missing: {:?}", err);
-            return HttpResponse::UnprocessableEntity().json(
-                HttpJsonResponse::new_message(
-                    "telegram_not_configured_for_tenant",
-                ),
-            );
-        }
-    };
-
-    let bot_token_str: String = match config_repo.get_bot_token(tenant_id).await
-    {
-        Ok(t) => t,
-        Err(err) => {
-            warn!("failed to resolve bot token: {:?}", err);
-            return HttpResponse::InternalServerError().json(
-                HttpJsonResponse::new_message("failed_to_resolve_bot_token"),
-            );
-        }
-    };
-
-    let bot_token = BotToken(SecretString::new(bot_token_str.into()));
-
-    let telegram_user = match verify_init_data(
-        &InitData(body.init_data.clone()),
-        &bot_token,
-        Utc::now(),
-    ) {
-        Ok(u) => u,
-        Err(err) => {
-            warn!("telegram initData verification failed: {:?}", err);
-            return HttpResponse::Unauthorized().json(
-                HttpJsonResponse::new_message("invalid_telegram_init_data"),
-            );
-        }
+        Ok(user) => user,
+        Err(err) => return err.to_http_response(),
     };
 
     match login_via_telegram(
