@@ -158,13 +158,32 @@ databaseUrl = { vault = { path = "myc/database", key = "url" } }
 
 ```toml
 [smtp]
-host = "smtp.gmail.com:587"
+host = "smtp.gmail.com"
 username = "user@gmail.com"
 password = "your-password"
+port = 587
+security = "starttls"    # optional: "implicit" or "starttls"
 
 [queue]
 emailQueueName = "email-queue"
 consumeIntervalInSecs = 5
+```
+
+`security` selects the TLS mode: `implicit` (TLS from the first byte, port 465) or `starttls`
+(plain connection upgraded with `STARTTLS`, port 587). When omitted it follows `port`: 587 picks
+`starttls`, every other port picks `implicit`. Set it explicitly on any other port.
+
+`username` and `password` are optional. Set both to authenticate with `AUTH`, or leave both out
+for a relay that accepts mail without authentication, such as a Microsoft 365 inbound connector
+that authorizes the sender by IP address or certificate. Setting only one of the two is a
+configuration error. Such relays usually listen on port 25, which needs `security = "starttls"`
+explicitly:
+
+```toml
+[smtp]
+host = "example-com.mail.protection.outlook.com"
+port = 25
+security = "starttls"
 ```
 
 ---

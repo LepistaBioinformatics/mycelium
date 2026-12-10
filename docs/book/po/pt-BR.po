@@ -352,7 +352,7 @@ msgstr ""
 "detalhes."
 
 #: src/00-introduction.md:80 src/02-installation.md:104
-#: src/03-quick-start.md:150 src/04-configuration.md:355
+#: src/03-quick-start.md:150 src/04-configuration.md:374
 #: src/05-deploy-locally.md:123
 msgid "Next steps"
 msgstr "Próximos passos"
@@ -867,8 +867,8 @@ msgstr "```toml\n[vault.define]\nurl = \"http://localhost:8200\"\nversionWithNam
 
 #: src/04-configuration.md:59 src/04-configuration.md:82
 #: src/04-configuration.md:105 src/04-configuration.md:130
-#: src/04-configuration.md:202 src/04-configuration.md:249
-#: src/04-configuration.md:277 src/06-downstream-apis.md:440
+#: src/04-configuration.md:221 src/04-configuration.md:268
+#: src/04-configuration.md:296 src/06-downstream-apis.md:440
 #: src/06-downstream-apis.md:455 src/12-response-callbacks.md:165
 #: src/12-response-callbacks.md:187 src/20-encryption-inventory.md:16
 #: src/20-encryption-inventory.md:49
@@ -877,8 +877,8 @@ msgstr "Campo"
 
 #: src/04-configuration.md:59 src/04-configuration.md:82
 #: src/04-configuration.md:105 src/04-configuration.md:130
-#: src/04-configuration.md:202 src/04-configuration.md:249
-#: src/04-configuration.md:277 src/06-downstream-apis.md:187
+#: src/04-configuration.md:221 src/04-configuration.md:268
+#: src/04-configuration.md:296 src/06-downstream-apis.md:187
 #: src/06-downstream-apis.md:440 src/06-downstream-apis.md:455
 #: src/12-response-callbacks.md:165 src/12-response-callbacks.md:187
 #: src/16-webhooks.md:98 src/17-error-codes.md:117 src/17-error-codes.md:131
@@ -1189,26 +1189,38 @@ msgid "`[smtp]` and `[queue]` — Email"
 msgstr "`[smtp]` e `[queue]` — E-mail"
 
 #: src/04-configuration.md:159
-msgid "```toml\n[smtp]\nhost = \"smtp.gmail.com:587\"\nusername = \"user@gmail.com\"\npassword = \"your-password\"\n\n[queue]\nemailQueueName = \"email-queue\"\nconsumeIntervalInSecs = 5\n```"
-msgstr "```toml\n[smtp]\nhost = \"smtp.gmail.com:587\"\nusername = \"user@gmail.com\"\npassword = \"your-password\"\n\n[queue]\nemailQueueName = \"email-queue\"\nconsumeIntervalInSecs = 5\n```"
+msgid "```toml\n[smtp]\nhost = \"smtp.gmail.com\"\nusername = \"user@gmail.com\"\npassword = \"your-password\"\nport = 587\nsecurity = \"starttls\"    # optional: \"implicit\" or \"starttls\"\n\n[queue]\nemailQueueName = \"email-queue\"\nconsumeIntervalInSecs = 5\n```"
+msgstr "```toml\n[smtp]\nhost = \"smtp.gmail.com\"\nusername = \"user@gmail.com\"\npassword = \"your-password\"\nport = 587\nsecurity = \"starttls\"    # opcional: \"implicit\" ou \"starttls\"\n\n[queue]\nemailQueueName = \"email-queue\"\nconsumeIntervalInSecs = 5\n```"
 
 #: src/04-configuration.md:172
+msgid "`security` selects the TLS mode: `implicit` (TLS from the first byte, port 465) or `starttls` (plain connection upgraded with `STARTTLS`, port 587). When omitted it follows `port`: 587 picks `starttls`, every other port picks `implicit`. Set it explicitly on any other port."
+msgstr "`security` define o modo TLS: `implicit` (TLS desde o primeiro byte, porta 465) ou `starttls` (conexão em texto puro promovida com `STARTTLS`, porta 587). Quando omitido, segue `port`: 587 usa `starttls` e qualquer outra porta usa `implicit`. Nas demais portas, defina-o explicitamente."
+
+#: src/04-configuration.md:176
+msgid "`username` and `password` are optional. Set both to authenticate with `AUTH`, or leave both out for a relay that accepts mail without authentication, such as a Microsoft 365 inbound connector that authorizes the sender by IP address or certificate. Setting only one of the two is a configuration error. Such relays usually listen on port 25, which needs `security = \"starttls\"` explicitly:"
+msgstr "`username` e `password` são opcionais. Defina os dois para autenticar com `AUTH`, ou omita os dois para um relay que aceita e-mail sem autenticação, como um conector de entrada do Microsoft 365 que autoriza o remetente pelo endereço IP ou por certificado. Definir apenas um dos dois é um erro de configuração. Esses relays costumam escutar na porta 25, que exige `security = \"starttls\"` explicitamente:"
+
+#: src/04-configuration.md:182
+msgid "```toml\n[smtp]\nhost = \"example-com.mail.protection.outlook.com\"\nport = 25\nsecurity = \"starttls\"\n```"
+msgstr "```toml\n[smtp]\nhost = \"example-com.mail.protection.outlook.com\"\nport = 25\nsecurity = \"starttls\"\n```"
+
+#: src/04-configuration.md:191
 msgid "`[redis]` — Cache"
 msgstr "`[redis]` — Cache"
 
-#: src/04-configuration.md:174
+#: src/04-configuration.md:193
 msgid "```toml\n[redis]\nprotocol = \"redis\"       # \"rediss\" for TLS\nhostname = \"localhost:6379\"\npassword = \"\"\n```"
 msgstr "```toml\n[redis]\nprotocol = \"redis\"       # \"rediss\" para TLS\nhostname = \"localhost:6379\"\npassword = \"\"\n```"
 
-#: src/04-configuration.md:183
+#: src/04-configuration.md:202
 msgid "`[auth]` — Authentication"
 msgstr "`[auth]` — Autenticação"
 
-#: src/04-configuration.md:185
+#: src/04-configuration.md:204
 msgid "Internal login (hosted email login)"
 msgstr "Login interno (login hospedado por e-mail)"
 
-#: src/04-configuration.md:187
+#: src/04-configuration.md:206
 msgid ""
 "The gateway issues its own JWTs through the hosted login: the user enters an "
 "email on a page served by the gateway, then the one-time code sent to that "
@@ -1220,31 +1232,31 @@ msgstr ""
 "enviado a esse e-mail e, por fim, um código TOTP quando exigido. Não há "
 "login por senha. As duas tabelas abaixo são necessárias:"
 
-#: src/04-configuration.md:191
+#: src/04-configuration.md:210
 msgid "```toml\n[auth.internal.define]\njwtSecret = \"random-secret\"\njwtExpiresIn = 86400     # session JWT lifetime (24 hours)\n\n[auth.hostedLogin.define]\nclients = [\n  { clientId = \"webapp\", redirectUris = [\"https://app.example.com/callback\"] },\n]\n```"
 msgstr "```toml\n[auth.internal.define]\njwtSecret = \"random-secret\"\njwtExpiresIn = 86400     # validade do JWT de sessão (24 horas)\n\n[auth.hostedLogin.define]\nclients = [\n  { clientId = \"webapp\", redirectUris = [\"https://app.example.com/callback\"] },\n]\n```"
 
-#: src/04-configuration.md:204
+#: src/04-configuration.md:223
 msgid "`jwtSecret`"
 msgstr "`jwtSecret`"
 
-#: src/04-configuration.md:204
+#: src/04-configuration.md:223
 msgid "Secret that signs the session JWTs"
 msgstr "Segredo que assina os JWTs de sessão"
 
-#: src/04-configuration.md:205
+#: src/04-configuration.md:224
 msgid "`jwtExpiresIn`"
 msgstr "`jwtExpiresIn`"
 
-#: src/04-configuration.md:205
+#: src/04-configuration.md:224
 msgid "Session JWT lifetime in seconds (default 43200)"
 msgstr "Validade do JWT de sessão, em segundos (padrão 43200)"
 
-#: src/04-configuration.md:206
+#: src/04-configuration.md:225
 msgid "`clients`"
 msgstr "`clients`"
 
-#: src/04-configuration.md:206
+#: src/04-configuration.md:225
 msgid ""
 "Hosted login clients. `redirectUris` are matched exactly (no prefix or "
 "wildcard). The client's origin must be in `api.allowedOrigins` to call "
@@ -1254,7 +1266,7 @@ msgstr ""
 "(sem prefixo nem curinga). A origem do cliente precisa estar em "
 "`api.allowedOrigins` para chamar `POST /_adm/hosted-login/token`"
 
-#: src/04-configuration.md:208
+#: src/04-configuration.md:227
 msgid ""
 "Note the table shape: `internal = \"enabled\"` alone does **not** work; it "
 "must wrap a table (`[auth.internal.define]`)."
@@ -1262,157 +1274,157 @@ msgstr ""
 "Atenção ao formato da tabela: `internal = \"enabled\"` sozinho **não** "
 "funciona; é preciso envolver uma tabela (`[auth.internal.define]`)."
 
-#: src/04-configuration.md:211 src/11-authentication-flows.md:142
+#: src/04-configuration.md:230 src/11-authentication-flows.md:142
 msgid "TOTP policy"
 msgstr "Política de TOTP"
 
-#: src/04-configuration.md:213
+#: src/04-configuration.md:232
 msgid "```toml\n[auth.totp]\nrequiredFor = [\"staff\", \"manager\"]   # default: []\n```"
 msgstr "```toml\n[auth.totp]\nrequiredFor = [\"staff\", \"manager\"]   # padrão: []\n```"
 
-#: src/04-configuration.md:218 src/11-authentication-flows.md:151
+#: src/04-configuration.md:237 src/11-authentication-flows.md:151
 #: src/27-downstream-profile-signature.md:28
 msgid "Value"
 msgstr "Valor"
 
-#: src/04-configuration.md:218 src/11-authentication-flows.md:151
+#: src/04-configuration.md:237 src/11-authentication-flows.md:151
 msgid "Covers"
 msgstr "Cobre"
 
-#: src/04-configuration.md:220 src/11-authentication-flows.md:153
+#: src/04-configuration.md:239 src/11-authentication-flows.md:153
 msgid "`\"staff\"`"
 msgstr "`\"staff\"`"
 
-#: src/04-configuration.md:220 src/11-authentication-flows.md:153
+#: src/04-configuration.md:239 src/11-authentication-flows.md:153
 msgid "`Staff` accounts"
 msgstr "Contas `Staff`"
 
-#: src/04-configuration.md:221 src/11-authentication-flows.md:154
+#: src/04-configuration.md:240 src/11-authentication-flows.md:154
 msgid "`\"manager\"`"
 msgstr "`\"manager\"`"
 
-#: src/04-configuration.md:221 src/11-authentication-flows.md:154
+#: src/04-configuration.md:240 src/11-authentication-flows.md:154
 msgid "`Manager` **and** `Staff` accounts (staff hold manager privileges)"
 msgstr "Contas `Manager` **e** `Staff` (staff têm privilégios de manager)"
 
-#: src/04-configuration.md:223
+#: src/04-configuration.md:242
 msgid "`TenantManager` accounts are never covered. Unknown values make the gateway refuse to start. Covered accounts must enroll an authenticator app during the hosted login before a session is issued, cannot disable TOTP, and cannot sign in through Telegram. Users who enrolled on their own are always challenged, covered or not. See [Authentication Flows → TOTP policy](./11-authentication-flows.md#totp-policy)."
 msgstr "Contas `TenantManager` nunca são cobertas. Valores desconhecidos impedem o gateway de iniciar. Contas cobertas precisam cadastrar um aplicativo autenticador durante o login hospedado antes que uma sessão seja emitida, não podem desativar o TOTP e não podem entrar pelo Telegram. Usuários que se cadastraram por conta própria sempre recebem o desafio, cobertos ou não. Veja [Fluxos de Autenticação → Política de TOTP](./11-authentication-flows.md#política-de-totp)."
 
-#: src/04-configuration.md:229
+#: src/04-configuration.md:248
 msgid "External OAuth2 providers"
 msgstr "Provedores OAuth2 externos"
 
-#: src/04-configuration.md:231
+#: src/04-configuration.md:250
 msgid "Add one block per provider:"
 msgstr "Adicione um bloco por provedor:"
 
-#: src/04-configuration.md:233
+#: src/04-configuration.md:252
 msgid "```toml\n# Google\n[[auth.external.define]]\nissuer = \"https://accounts.google.com\"\njwksUri = \"https://www.googleapis.com/oauth2/v3/certs\"\nuserInfoUrl = \"https://www.googleapis.com/oauth2/v3/userinfo\"\naudience = \"your-google-client-id\"\n\n# Auth0\n[[auth.external.define]]\nissuer = \"https://your-app.auth0.com/\"\njwksUri = \"https://your-app.auth0.com/.well-known/jwks.json\"\nuserInfoUrl = \"https://your-app.auth0.com/userinfo\"\naudience = \"https://your-app.auth0.com/api/v2/\"\n```"
 msgstr "```toml\n# Google\n[[auth.external.define]]\nissuer = \"https://accounts.google.com\"\njwksUri = \"https://www.googleapis.com/oauth2/v3/certs\"\nuserInfoUrl = \"https://www.googleapis.com/oauth2/v3/userinfo\"\naudience = \"your-google-client-id\"\n\n# Auth0\n[[auth.external.define]]\nissuer = \"https://your-app.auth0.com/\"\njwksUri = \"https://your-app.auth0.com/.well-known/jwks.json\"\nuserInfoUrl = \"https://your-app.auth0.com/userinfo\"\naudience = \"https://your-app.auth0.com/api/v2/\"\n```"
 
-#: src/04-configuration.md:251
+#: src/04-configuration.md:270
 msgid "`issuer`"
 msgstr "`issuer`"
 
-#: src/04-configuration.md:251
+#: src/04-configuration.md:270
 msgid "Provider's identity URL"
 msgstr "URL de identidade do provedor"
 
-#: src/04-configuration.md:252
+#: src/04-configuration.md:271
 msgid "`jwksUri`"
 msgstr "`jwksUri`"
 
-#: src/04-configuration.md:252
+#: src/04-configuration.md:271
 msgid "URL of the provider's public keys (for JWT verification)"
 msgstr "URL das chaves públicas do provedor (para verificação de JWT)"
 
-#: src/04-configuration.md:253
+#: src/04-configuration.md:272
 msgid "`userInfoUrl`"
 msgstr "`userInfoUrl`"
 
-#: src/04-configuration.md:253
+#: src/04-configuration.md:272
 msgid "URL to fetch the user's email and claims"
 msgstr "URL para buscar o e-mail e as declarações do usuário"
 
-#: src/04-configuration.md:254
+#: src/04-configuration.md:273
 msgid "`audience`"
 msgstr "`audience`"
 
-#: src/04-configuration.md:254
+#: src/04-configuration.md:273
 msgid "Client ID or API identifier registered with the provider"
 msgstr "ID de cliente ou identificador de API registrado no provedor"
 
-#: src/04-configuration.md:255
+#: src/04-configuration.md:274
 msgid "`allowedAlgorithms`"
 msgstr "`allowedAlgorithms`"
 
-#: src/04-configuration.md:255
+#: src/04-configuration.md:274
 msgid "Optional. Signature algorithms accepted on this provider's tokens (JOSE names, e.g. `[\"RS256\", \"ML-DSA-65\"]`). When omitted, the key the provider publishes decides, so a provider that changes algorithm keeps working. `none` and `HS*` are never valid. See [Post-Quantum Signatures](./33-post-quantum-signatures.md#identity-provider-tokens)"
 msgstr "Opcional. Algoritmos de assinatura aceitos nos tokens deste provedor (nomes JOSE, por exemplo `[\"RS256\", \"ML-DSA-65\"]`). Quando omitido, a chave publicada pelo provedor decide, de modo que um provedor que troca de algoritmo continua funcionando. `none` e `HS*` nunca são valores válidos. Veja [Assinaturas Pós-Quânticas](./33-post-quantum-signatures.md#tokens-de-provedores-de-identidade)"
 
-#: src/04-configuration.md:259
+#: src/04-configuration.md:278
 msgid "`[api]` — Server and routing"
 msgstr "`[api]` — Servidor e roteamento"
 
-#: src/04-configuration.md:261
+#: src/04-configuration.md:280
 msgid "```toml\n[api]\nserviceIp = \"0.0.0.0\"\nservicePort = 8080\nserviceWorkers = 4\ngatewayTimeout = 30\nhealthCheckInterval = 120\nmaxRetryCount = 3\nallowedOrigins = [\"http://localhost:3000\", \"https://app.example.com\"]\n\n[api.cache]\njwksTtl = 3600     # cache OAuth2 public keys for 1 hour\nemailTtl = 120     # cache resolved emails for 2 minutes\nprofileTtl = 120   # cache resolved profiles for 2 minutes\n```"
 msgstr "```toml\n[api]\nserviceIp = \"0.0.0.0\"\nservicePort = 8080\nserviceWorkers = 4\ngatewayTimeout = 30\nhealthCheckInterval = 120\nmaxRetryCount = 3\nallowedOrigins = [\"http://localhost:3000\", \"https://app.example.com\"]\n\n[api.cache]\njwksTtl = 3600     # mantém as chaves públicas OAuth2 em cache por 1 hora\nemailTtl = 120     # mantém os e-mails resolvidos em cache por 2 minutos\nprofileTtl = 120   # mantém os perfis resolvidos em cache por 2 minutos\n```"
 
-#: src/04-configuration.md:279
+#: src/04-configuration.md:298
 msgid "`serviceIp`"
 msgstr "`serviceIp`"
 
-#: src/04-configuration.md:279
+#: src/04-configuration.md:298
 msgid "Bind address. `0.0.0.0` listens on all interfaces"
 msgstr "Endereço de escuta. `0.0.0.0` ouve em todas as interfaces"
 
-#: src/04-configuration.md:280
+#: src/04-configuration.md:299
 msgid "`servicePort`"
 msgstr "`servicePort`"
 
-#: src/04-configuration.md:280
+#: src/04-configuration.md:299
 msgid "HTTP port"
 msgstr "Porta HTTP"
 
-#: src/04-configuration.md:281
+#: src/04-configuration.md:300
 msgid "`serviceWorkers`"
 msgstr "`serviceWorkers`"
 
-#: src/04-configuration.md:281
+#: src/04-configuration.md:300
 msgid "Worker threads. Match to CPU count"
 msgstr "Threads de trabalho. Corresponda à contagem de CPUs"
 
-#: src/04-configuration.md:282
+#: src/04-configuration.md:301
 msgid "`gatewayTimeout`"
 msgstr "`gatewayTimeout`"
 
-#: src/04-configuration.md:282
+#: src/04-configuration.md:301
 msgid "Request timeout in seconds"
 msgstr "Tempo limite de requisição em segundos"
 
-#: src/04-configuration.md:283
+#: src/04-configuration.md:302
 msgid "`allowedOrigins`"
 msgstr "`allowedOrigins`"
 
-#: src/04-configuration.md:283
+#: src/04-configuration.md:302
 msgid "CORS whitelist. Use `[\"*\"]` in dev only"
 msgstr "Lista de permissões de CORS. Use `[\"*\"]` apenas em desenvolvimento"
 
-#: src/04-configuration.md:284
+#: src/04-configuration.md:303
 msgid "`healthCheckInterval`"
 msgstr "`healthCheckInterval`"
 
-#: src/04-configuration.md:284
+#: src/04-configuration.md:303
 msgid "How often to probe downstream health endpoints (seconds)"
 msgstr ""
 "Com que frequência verificar os endpoints de saúde downstream (segundos)"
 
-#: src/04-configuration.md:285
+#: src/04-configuration.md:304
 msgid "`trustedProxies`"
 msgstr "`trustedProxies`"
 
-#: src/04-configuration.md:285
+#: src/04-configuration.md:304
 msgid ""
 "Reverse proxies whose forwarded header carries the client IP, as CIDRs or "
 "bare addresses (default `[]`: the TCP peer address is the client IP). An "
@@ -1422,11 +1434,11 @@ msgstr ""
 "como CIDRs ou endereços simples (padrão `[]`: o endereço do par TCP é o IP "
 "do cliente). Uma entrada inválida impede o gateway de iniciar"
 
-#: src/04-configuration.md:286
+#: src/04-configuration.md:305
 msgid "`trustedProxyHeader`"
 msgstr "`trustedProxyHeader`"
 
-#: src/04-configuration.md:286
+#: src/04-configuration.md:305
 msgid ""
 "The only header read from a trusted proxy: `\"x-forwarded-for\"` (default) "
 "or `\"forwarded\"` (RFC 7239)"
@@ -1434,13 +1446,13 @@ msgstr ""
 "O único cabeçalho lido de um proxy confiável: `\"x-forwarded-for\"` (padrão) "
 "ou `\"forwarded\"` (RFC 7239)"
 
-#: src/04-configuration.md:288
+#: src/04-configuration.md:307
 msgid "Behind a Kubernetes ingress, trust the ingress controller pods only:"
 msgstr ""
 "Atrás de um ingress do Kubernetes, confie apenas nos pods do controlador de "
 "ingress:"
 
-#: src/04-configuration.md:290
+#: src/04-configuration.md:309
 msgid ""
 "```toml\n"
 "[api]\n"
@@ -1456,7 +1468,7 @@ msgstr ""
 "trustedProxyHeader = \"x-forwarded-for\"\n"
 "```"
 
-#: src/04-configuration.md:296
+#: src/04-configuration.md:315
 msgid ""
 "The client IP resolved this way is shown in login history and new-device "
 "emails. See [Login Tracking → Client IP behind a proxy](./31-login-"
@@ -1466,51 +1478,51 @@ msgstr ""
 "mails de novo dispositivo. Veja [Rastreamento de Logins → IP do cliente "
 "atrás de um proxy](./31-login-tracking.md#ip-do-cliente-atrás-de-um-proxy)."
 
-#: src/04-configuration.md:301
+#: src/04-configuration.md:320
 msgid "`[api.logging]` — Log output"
 msgstr "`[api.logging]` — Saída de log"
 
-#: src/04-configuration.md:303
+#: src/04-configuration.md:322
 msgid "```toml\n[api.logging]\nlevel = \"info\"\nformat = \"ansi\"    # \"jsonl\" for structured logs\ntarget = \"stdout\"\n```"
 msgstr "```toml\n[api.logging]\nlevel = \"info\"\nformat = \"ansi\"    # \"jsonl\" para logs estruturados\ntarget = \"stdout\"\n```"
 
-#: src/04-configuration.md:310
+#: src/04-configuration.md:329
 msgid "File target:"
 msgstr "Destino em arquivo:"
 
-#: src/04-configuration.md:311
+#: src/04-configuration.md:330
 msgid "```toml\ntarget = { file = { path = \"logs/api.log\" } }\n```"
 msgstr "```toml\ntarget = { file = { path = \"logs/api.log\" } }\n```"
 
-#: src/04-configuration.md:315
+#: src/04-configuration.md:334
 msgid "OpenTelemetry collector:"
 msgstr "Coletor OpenTelemetry:"
 
-#: src/04-configuration.md:316
+#: src/04-configuration.md:335
 msgid "```toml\ntarget = { collector = { name = \"mycelium-api\", host = \"otel-collector\", protocol = \"grpc\", port = 4317 } }\n```"
 msgstr "```toml\ntarget = { collector = { name = \"mycelium-api\", host = \"otel-collector\", protocol = \"grpc\", port = 4317 } }\n```"
 
-#: src/04-configuration.md:322
+#: src/04-configuration.md:341
 msgid "`[api.tls.define]` — TLS (optional)"
 msgstr "`[api.tls.define]` — TLS (opcional)"
 
-#: src/04-configuration.md:324
+#: src/04-configuration.md:343
 msgid "```toml\n[api.tls.define]\ntlsCert = { vault = { path = \"myc/api/tls\", key = \"tlsCert\" } }\ntlsKey = { vault = { path = \"myc/api/tls\", key = \"tlsKey\" } }\n```"
 msgstr "```toml\n[api.tls.define]\ntlsCert = { vault = { path = \"myc/api/tls\", key = \"tlsCert\" } }\ntlsKey = { vault = { path = \"myc/api/tls\", key = \"tlsKey\" } }\n```"
 
-#: src/04-configuration.md:330
+#: src/04-configuration.md:349
 msgid "To disable TLS:"
 msgstr "Para desabilitar o TLS:"
 
-#: src/04-configuration.md:331
+#: src/04-configuration.md:350
 msgid "```toml\ntls = \"disabled\"\n```"
 msgstr "```toml\ntls = \"disabled\"\n```"
 
-#: src/04-configuration.md:337
+#: src/04-configuration.md:356
 msgid "`[api.services]` — Downstream services"
 msgstr "`[api.services]` — Serviços downstream"
 
-#: src/04-configuration.md:339
+#: src/04-configuration.md:358
 msgid ""
 "Route configuration lives here. See [Downstream APIs](./06-downstream-"
 "apis.md) for the full guide."
@@ -1518,11 +1530,11 @@ msgstr ""
 "A configuração de rotas fica aqui. Veja as [APIs Downstream](./06-downstream-"
 "apis.md) para o guia completo."
 
-#: src/04-configuration.md:343
+#: src/04-configuration.md:362
 msgid "`[api.webapp]` — Serve the webapp (optional)"
 msgstr "`[api.webapp]` — Servir o webapp (opcional)"
 
-#: src/04-configuration.md:345
+#: src/04-configuration.md:364
 msgid ""
 "Serves a webapp build under `/_app/`. Needs a gateway built with the "
 "`webapp` feature. See [Serving the Webapp](./30-serving-the-webapp.md)."
@@ -1530,7 +1542,7 @@ msgstr ""
 "Serve um build do webapp em `/_app/`. Exige um gateway compilado com a "
 "feature `webapp`. Veja [Servindo o Webapp](./30-serving-the-webapp.md)."
 
-#: src/04-configuration.md:347
+#: src/04-configuration.md:366
 msgid ""
 "```toml\n"
 "[api.webapp]\n"
@@ -1548,13 +1560,13 @@ msgstr ""
 "GET /app-config\n"
 "```"
 
-#: src/04-configuration.md:357
+#: src/04-configuration.md:376
 msgid ""
 "[Downstream APIs](./06-downstream-apis.md) — Configure routes and security"
 msgstr ""
 "[APIs Downstream](./06-downstream-apis.md) — Configure rotas e segurança"
 
-#: src/04-configuration.md:358
+#: src/04-configuration.md:377
 msgid ""
 "[Deploy Locally](./05-deploy-locally.md) — Full environment with Docker "
 "Compose"

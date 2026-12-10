@@ -344,9 +344,9 @@ databaseUrl = { vault = { path = "myc/prisma", key = "databaseUrl" } }
 [smtp]
 host = "smtp.gmail.com"                                              # required -- SMTP server hostname
 # ! Should be collected from vault or an environment variable in production
-username = { vault = { path = "myc/smtp", key = "username" } }       # required
+username = { vault = { path = "myc/smtp", key = "username" } }       # optional -- see below
 # ! Should be collected from vault or an environment variable in production
-password = { vault = { path = "myc/smtp", key = "password" } }       # required
+password = { vault = { path = "myc/smtp", key = "password" } }       # optional -- see below
 port = 465                                                           # required -- SMTP submission port (465 for implicit TLS, 587 for STARTTLS)
 # TLS mode: "implicit" (SMTPS, port 465) or "starttls" (submission, port 587).
 # Optional -- if omitted it is auto-selected from `port` (587 -> starttls,
@@ -354,6 +354,10 @@ port = 465                                                           # required 
 # Services or Office 365, which require STARTTLS on 587. Any other port (e.g.
 # plain SMTP on 25) defaults to implicit TLS -- set `security` explicitly there.
 # security = "starttls"
+# `username` and `password`: set both to authenticate with SMTP AUTH, or omit
+# both for a relay that accepts mail without authentication (e.g. a Microsoft
+# 365 inbound connector that authorizes the sender by IP, usually on port 25
+# with `security = "starttls"`). Setting only one of the two is an error.
 
 # ------------------------------------------------------------------------------
 # EMAIL DISPATCHER POLLING SETTINGS
