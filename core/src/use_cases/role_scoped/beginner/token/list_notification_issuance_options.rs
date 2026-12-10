@@ -296,6 +296,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn unapproved_accounts_with_the_role_get_the_service() {
+        let tenant_id = Uuid::new_v4();
+        let mut caller = profile(ISSUER_ROLE, &[tenant_id], true);
+        caller.account_was_approved = false;
+
+        let result =
+            options(caller, vec![service("service-01", "owner", vec![])]).await;
+
+        assert_eq!(result.services.len(), 1);
+        assert_eq!(result.services[0].tenant_ids, vec![tenant_id]);
+    }
+
+    #[tokio::test]
     async fn pending_licenses_offer_no_tenant_when_accepted_only() {
         let accepted = Uuid::new_v4();
         let invited = Uuid::new_v4();
