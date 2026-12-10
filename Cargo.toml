@@ -149,22 +149,22 @@ zstd = "0.13.4"
 # Mycelium packages
 # ------------------------------------------------------------------------------
 
-myc-core = { version = "11.1.0-rc.2", path = "core" }
-mycelium-base = { version = "11.1.0-rc.2", path = "lib/base" }
-mycelium-config = { version = "11.1.0-rc.2", path = "lib/config" }
-mycelium-openapi = { version = "11.1.0-rc.2", path = "lib/openapi" }
-mycelium-http-tools = { version = "11.1.0-rc.2", path = "lib/http_tools" }
-mycelium-memory-db = { version = "11.1.0-rc.2", path = "adapters/mem_db" }
-mycelium-service = { version = "11.1.0-rc.2", path = "adapters/service" }
-mycelium-federation-client = { version = "11.1.0-rc.2", path = "adapters/federation_client" }
-mycelium-diesel = { version = "11.1.0-rc.2", path = "adapters/diesel_postgres" }
-mycelium-diesel-sqlite = { version = "11.1.0-rc.2", path = "adapters/diesel_sqlite" }
-mycelium-notifier = { version = "11.1.0-rc.2", path = "adapters/notifier" }
-mycelium-adapters-shared-lib = { version = "11.1.0-rc.2", path = "adapters/shared" }
-mycelium-key-value = { version = "11.1.0-rc.2", path = "adapters/kv_db" }
-mycelium-moka-cache = { version = "11.1.0-rc.2", path = "adapters/moka_cache" }
-mycelium-postgres-kv = { version = "11.1.0-rc.2", path = "adapters/postgres_kv" }
-mycelium-geoip = { version = "11.1.0-rc.2", path = "adapters/geoip" }
+myc-core = { version = "11.1.0-rc.3", path = "core" }
+mycelium-base = { version = "11.1.0-rc.3", path = "lib/base" }
+mycelium-config = { version = "11.1.0-rc.3", path = "lib/config" }
+mycelium-openapi = { version = "11.1.0-rc.3", path = "lib/openapi" }
+mycelium-http-tools = { version = "11.1.0-rc.3", path = "lib/http_tools" }
+mycelium-memory-db = { version = "11.1.0-rc.3", path = "adapters/mem_db" }
+mycelium-service = { version = "11.1.0-rc.3", path = "adapters/service" }
+mycelium-federation-client = { version = "11.1.0-rc.3", path = "adapters/federation_client" }
+mycelium-diesel = { version = "11.1.0-rc.3", path = "adapters/diesel_postgres" }
+mycelium-diesel-sqlite = { version = "11.1.0-rc.3", path = "adapters/diesel_sqlite" }
+mycelium-notifier = { version = "11.1.0-rc.3", path = "adapters/notifier" }
+mycelium-adapters-shared-lib = { version = "11.1.0-rc.3", path = "adapters/shared" }
+mycelium-key-value = { version = "11.1.0-rc.3", path = "adapters/kv_db" }
+mycelium-moka-cache = { version = "11.1.0-rc.3", path = "adapters/moka_cache" }
+mycelium-postgres-kv = { version = "11.1.0-rc.3", path = "adapters/postgres_kv" }
+mycelium-geoip = { version = "11.1.0-rc.3", path = "adapters/geoip" }
 
 
 #

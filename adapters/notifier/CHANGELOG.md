@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0-rc.3] - 2026-12-10
+
+### 🚀 Features
+
+- *(notifier)* Allow SMTP relays without authentication
+
+## [11.1.0-rc.2] - 2026-12-10
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.2
+
 ## [11.1.0-rc.1] - 2026-12-06
 
 ### ⚙️ Miscellaneous Tasks

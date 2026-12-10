@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - *(notifications)* Stop requiring account approval for notification issuers (#273)
 
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.2
+
 ## [11.1.0-rc.1] - 2026-12-06
 
 ### 🚀 Features

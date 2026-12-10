@@ -2,7 +2,7 @@
 name = "mycelium-postgres-kv"
 description = "Provide a Postgres-backed key-value cache adapter to the mycelium project (postgres-only mode, no Redis)."
 
-version = "11.1.0-rc.2"
+version = "11.1.0-rc.3"
 
 edition.workspace = true
 authors.workspace = true
