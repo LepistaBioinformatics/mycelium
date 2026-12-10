@@ -224,6 +224,9 @@ port = 465
 # omitted it is auto-selected from `port` (587 -> starttls, else implicit); any
 # other port (e.g. 25) defaults to implicit, so set `security` explicitly there.
 # security = "starttls"
+# `username`/`password` are optional: omit both for a relay that accepts mail
+# without authentication (e.g. a Microsoft 365 connector authorized by IP on
+# port 25 with `security = "starttls"`). Setting only one of them is an error.
 
 [queue]
 emailQueueName = "emails"
