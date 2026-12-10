@@ -2,11 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0-rc.2] - 2026-12-10
+
+### 🐛 Bug Fixes
+
+- *(notifications)* Stop requiring account approval for notification issuers (#273)
+
 ## [11.1.0-rc.1] - 2026-12-06
 
 ### 🚀 Features
 
 - Per-guest flags and accepted-invitation enforcement
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.1
 
 ## [11.0.0] - 2026-12-05
 

@@ -9,6 +9,10 @@ All notable changes to this project will be documented in this file.
 - *(rpc)* Expose the Telegram configuration and identity link over JSON-RPC
 - Per-guest flags and accepted-invitation enforcement
 
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.1
+
 ## [11.0.0] - 2026-12-05
 
 ### ⚙️ Miscellaneous Tasks
