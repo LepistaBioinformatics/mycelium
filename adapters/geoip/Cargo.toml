@@ -2,7 +2,7 @@
 name = "mycelium-geoip"
 description = "Provide the GeoIP login location adapter to the mycelium project."
 
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 
 edition.workspace = true
 authors.workspace = true
