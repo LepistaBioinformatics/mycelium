@@ -15,6 +15,15 @@ const BIDI_CONTROL_CHARS: [char; 12] = [
     '\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}',
 ];
 
+/// Zero-width and invisible characters: they hide what follows them, e.g.
+/// `report.exe\u{200B}`. Not caught by `char::is_control`.
+const INVISIBLE_CHARS: [char; 6] = [
+    '\u{00AD}', '\u{200B}', '\u{200C}', '\u{200D}', '\u{2060}', '\u{FEFF}',
+];
+
+/// Longest accepted extension, in characters.
+const MAX_EXTENSION_CHARS: usize = 16;
+
 /// Extensions a mail client may run or render as active content. Refused
 /// for types the gateway does not map below.
 const DANGEROUS_EXTENSIONS: [&str; 41] = [
@@ -100,13 +109,27 @@ fn filename_extension(filename: &str) -> Option<String> {
 
     let (_, extension) = filename.rsplit_once('.')?;
 
-    Some(extension.to_lowercase())
+    //
+    // ASCII only, so no look-alike or padded extension can slip past the
+    // dangerous list.
+    //
+    if extension.len() > MAX_EXTENSION_CHARS
+        || !extension.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    {
+        return None;
+    }
+
+    Some(extension.to_ascii_lowercase())
 }
 
+/// Control, bidirectional, invisible and non-ASCII-space whitespace
+/// characters, path separators and the quote.
 fn is_forbidden_char(character: char) -> bool {
     character.is_control()
+        || (character.is_whitespace() && character != ' ')
         || FORBIDDEN_FILENAME_CHARS.contains(&character)
         || BIDI_CONTROL_CHARS.contains(&character)
+        || INVISIBLE_CHARS.contains(&character)
 }
 
 fn extension_fits_type(extension: &str, content_type: &str) -> bool {
@@ -163,6 +186,10 @@ mod tests {
             "report\r\nX-Evil: 1.pdf",
             "report\0.pdf",
             "report\u{202E}fdp.pdf",
+            "report.pdf\u{200B}",
+            "report\u{3000}.pdf",
+            "report.pd\u{FF46}",
+            "report.p-df",
             &format!("{}.pdf", "a".repeat(MAX_FILENAME_CHARS)),
         ] {
             assert_refused(filename, "application/pdf");
@@ -180,5 +207,9 @@ mod tests {
     fn refuses_dangerous_extensions_for_unmapped_types() {
         assert_refused("setup.exe", "application/octet-stream");
         assert_refused("run.JS", "application/octet-stream");
+        assert_refused("setup.exe\u{200B}", "application/octet-stream");
+        assert_refused("setup.ex\u{00AD}e", "application/octet-stream");
+        assert_refused("setup.exe\u{3000}", "application/octet-stream");
+        assert_refused("setup.\u{FF45}xe", "application/octet-stream");
     }
 }

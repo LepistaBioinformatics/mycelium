@@ -403,9 +403,10 @@ to every message of a send:
   `allowedAttachmentTypes` and must not match `deniedAttachmentTypes`; both
   accept `type/subtype`, `type/*` and `*/*`, and the deny list wins.
   `multipart/*` and `message/*` are always refused.
-- `filename` has 1 to 128 characters, an extension, no path, quote, control
-  or bidirectional character, and does not start with a dot or end with a
-  dot or a space. A well-known type must use its own extension (an
+- `filename` has 1 to 128 characters and an ASCII letters-and-digits
+  extension; it has no path, quote, control, bidirectional, invisible or
+  non-ASCII space character, and does not start with a dot or end with a dot
+  or a space. A well-known type must use its own extension (an
   `application/pdf` file ends in `.pdf`); any other type cannot use an
   executable or active extension (`.exe`, `.js`, `.html`, ...).
 - Any violation is `422` (`MYC00038`), and so is a body over the service
