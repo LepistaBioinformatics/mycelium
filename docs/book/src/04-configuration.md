@@ -371,6 +371,15 @@ hostedLoginClientId = "webapp-01"          # optional -- published by GET /app-c
 
 ---
 
+### `[api.rateLimit]` — Rate limiting (optional)
+
+Off unless a limit is declared. `max` is the ceiling of every limit,
+`default` is the budget of a service without its own `rateLimit`, and
+`perClientIp` counts every call before routing and login. Each service and
+route may declare `rateLimit = { requests = 300, periodSecs = 60 }`, or
+`"unlimited"` on a route. See [Rate Limiting](./34-rate-limiting.md) for the
+keys, the headers and the failure modes.
+
 ## Next steps
 
 - [Downstream APIs](./06-downstream-apis.md) — Configure routes and security

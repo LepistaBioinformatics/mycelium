@@ -24,6 +24,7 @@ mod override_standalone_secrets;
 mod prepare_instance_federation;
 mod profile_signing;
 mod propagate_declared_roles_at_boot;
+mod rate_limit;
 mod rest;
 mod revoke_federated_access;
 mod router;
@@ -102,6 +103,9 @@ use override_standalone_secrets::override_standalone_secrets;
 use prepare_instance_federation::prepare_instance_federation;
 use profile_signing::prepare_profile_signing;
 use propagate_declared_roles_at_boot::propagate_declared_roles_at_boot;
+use rate_limit::{
+    build_rate_limit_store, build_store_when_configured, prepare_rate_limiter,
+};
 use serve_gateway::{
     serve_gateway, BootPreparedState, GatewayAppState, ServedContent,
 };
@@ -259,6 +263,53 @@ pub async fn main() -> std::io::Result<()> {
     propagate_declared_roles_at_boot(&modules, &span).await?;
 
     // ? -----------------------------------------------------------------------
+    // ? PREPARE RATE LIMITING
+    //
+    // Builds the backend store only when a limit is declared: a gateway with
+    // no `rateLimit` opens no connection, pool or sweeper. Runs before any
+    // worker accepts traffic.
+    //
+    // ? -----------------------------------------------------------------------
+    info!("Preparing rate limiting");
+
+    let rate_limit_store = build_store_when_configured(
+        &config.api.rate_limit,
+        &config.api.services,
+        || async {
+            build_rate_limit_store(
+                &config,
+                &modules,
+                std::time::Duration::from_millis(
+                    config.api.rate_limit.resilience.backend_timeout.millis(),
+                ),
+            )
+            .await
+            .map_err(|err| {
+                tracing::error!("Error building rate limit store: {err}");
+
+                err
+            })
+        },
+    )
+    .await
+    .map_err(|err| {
+        std::io::Error::new(std::io::ErrorKind::Other, err.to_string())
+    })?;
+
+    let rate_limit = prepare_rate_limiter(
+        &config.api,
+        &config.api.services,
+        &config.core.account_life_cycle,
+        rate_limit_store,
+    )
+    .await
+    .map_err(|err| {
+        tracing::error!("Error preparing rate limiting: {err}");
+
+        std::io::Error::new(std::io::ErrorKind::Other, err.to_string())
+    })?;
+
+    // ? -----------------------------------------------------------------------
     // ? INITIALIZE THE TOOLS REGISTRY
     //
     // The tools registry should be initialized before the server starts. The
@@ -393,6 +444,7 @@ pub async fn main() -> std::io::Result<()> {
         modules,
         boot: BootPreparedState {
             profile_signing,
+            rate_limit,
             location_resolver,
             service_templates,
             // Shared by every worker: once one sees the staff bootstrap

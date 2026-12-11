@@ -35,7 +35,7 @@ matching the cross-instance coherence Redis provided.
 ## Building and running
 
 ```bash
-cargo build --release --no-default-features --features postgres-only -p mycelium-api
+cargo build --release --no-default-features --features postgres-only,rate-limit -p mycelium-api
 
 SETTINGS_PATH=./config.toml myc-api
 ```
@@ -66,12 +66,12 @@ Reuse the main `Dockerfile` with the `CARGO_FEATURES` build-arg (the default
 image stays full mode; overriding the arg builds postgres-only):
 
 ```bash
-docker build --build-arg CARGO_FEATURES=postgres-only,rhai -t mycelium-api-postgres-only .
+docker build --build-arg CARGO_FEATURES=postgres-only,rhai,rate-limit -t mycelium-api-postgres-only .
 ```
 
 > `cargo install` from crates.io only works once `mycelium-postgres-kv` and the
 > `postgres-only` feature are published. Until then, build the image from source
-> (`cargo build --no-default-features --features postgres-only,rhai`).
+> (`cargo build --no-default-features --features postgres-only,rhai,rate-limit`).
 
 ---
 
@@ -130,6 +130,16 @@ visibilityTimeoutSecs = 240 # how long a claimed batch stays invisible to other 
 > email) **only after** lowering the batch so the invariant still holds.
 
 ---
+
+## Rate limit storage
+
+Rate limit counts are kept in the `rate_limit_state` table (an `UNLOGGED`
+table with one row per limit key). Every decision runs one statement in one
+transaction, so replicas share the same counts. A crash can lose the counts,
+which only resets the budgets. The table and its `rate_limit_consume` function
+come with the base schema (`adapters/diesel_postgres/sql/up.sql`) and with the
+incremental migration `20261210_01_rate_limit_state.sql`. See
+[Rate Limiting](./34-rate-limiting.md).
 
 ## Known limitations / trade-offs
 

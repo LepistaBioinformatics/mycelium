@@ -5,6 +5,10 @@ use myc_core::domain::dtos::{
     callback::{Callback, ExecutionMode},
     health_check_info::HealthStatus,
     http::Protocol,
+    rate_limit::{
+        rate_limit_policy::RateLimitPolicy,
+        rate_limit_settings::RateLimitSettings,
+    },
     route::Route,
     service::{Service, ServiceHost, ServiceSecret, ServiceType},
     service_notification_config::ServiceNotificationConfig,
@@ -138,6 +142,8 @@ struct ServiceIntermediate {
     #[serde(default = "default_service_health_status")]
     health_status: HealthStatus,
     health_check_path: String,
+    #[serde(default, rename = "rateLimit")]
+    rate_limit: Option<RateLimitPolicy>,
     #[serde(skip_serializing_if = "Option::is_none")]
     discoverable: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -185,6 +191,7 @@ fn service_from_intermediate(
         routes: intermediate.routes,
         health_status: intermediate.health_status,
         health_check_path: intermediate.health_check_path,
+        rate_limit: intermediate.rate_limit,
         discoverable: intermediate.discoverable,
         service_type: intermediate.service_type,
         is_context_api: intermediate.is_context_api,
@@ -381,6 +388,10 @@ pub struct ApiConfig {
     /// The webapp build served under `/_app/` (`webapp` feature)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub webapp: Option<WebappConfig>,
+
+    /// Rate limiting (`[api.rateLimit]`). Disabled unless a limit is declared.
+    #[serde(default)]
+    pub rate_limit: RateLimitSettings,
 }
 
 fn default_service_ip() -> String {
@@ -813,6 +824,102 @@ mod tests {
         .unwrap_err();
 
         assert!(error.contains("maxAttempts"), "{error}");
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? Rate limits declared on services and routes
+    // ? -----------------------------------------------------------------------
+
+    #[test]
+    fn service_and_route_rate_limits_are_parsed() {
+        use myc_core::domain::dtos::rate_limit::route_rate_limit::RouteRateLimit;
+
+        let config = parse_services(
+            r#"
+            [api]
+            [api.logging]
+
+            [api.services]
+
+            [[inventory]]
+            host = "localhost:8088"
+            healthCheckPath = "/health"
+            rateLimit = { requests = 300, periodSecs = 60 }
+
+            [[inventory.path]]
+            group = "public"
+            path = "/export"
+            methods = ["GET"]
+            rateLimit = { requests = 100, periodSecs = 60, burst = 10 }
+
+            [[inventory.path]]
+            group = "public"
+            path = "/bulk"
+            methods = ["GET"]
+            rateLimit = "unlimited"
+
+            [[inventory.path]]
+            group = "public"
+            path = "/plain"
+            methods = ["GET"]
+            "#,
+        )
+        .unwrap();
+
+        let service = &config.services[0];
+        let routes = &service.routes;
+        assert_eq!(service.rate_limit.unwrap().requests.value(), 300);
+        assert!(matches!(
+            routes[0].rate_limit,
+            Some(RouteRateLimit::Limited(policy)) if policy.burst.value() == 10
+        ));
+        assert_eq!(routes[1].rate_limit, Some(RouteRateLimit::Unlimited));
+        assert!(routes[2].rate_limit.is_none());
+    }
+
+    #[test]
+    fn invalid_route_rate_limit_fails_config_load() {
+        let error = parse_services(
+            r#"
+            [api]
+            [api.logging]
+
+            [api.services]
+
+            [[inventory]]
+            host = "localhost:8088"
+            healthCheckPath = "/health"
+
+            [[inventory.path]]
+            group = "public"
+            path = "/export"
+            methods = ["GET"]
+            rateLimit = { requests = 10, periodSecs = 60, burst = 11 }
+            "#,
+        )
+        .unwrap_err();
+
+        assert!(error.contains("rateLimit.burst"), "{error}");
+    }
+
+    #[test]
+    fn invalid_service_rate_limit_fails_config_load() {
+        let error = parse_services(
+            r#"
+            [api]
+            [api.logging]
+
+            [api.services]
+
+            [[inventory]]
+            host = "localhost:8088"
+            healthCheckPath = "/health"
+            rateLimit = { requests = 0, periodSecs = 60 }
+            "#,
+        )
+        .unwrap_err();
+
+        assert!(error.contains("rateLimit.requests"), "{error}");
     }
 
     const NOTIFIED_SERVICE: &str = r#"

@@ -57,6 +57,8 @@ code:
 | Code | Meaning |
 |---|---|
 | `MYC00045` | Invalid guest flag: a permit or deny flag does not match `^[a-z0-9][a-z0-9._:-]{0,63}$`. The message names the first invalid flag and nothing is stored. Returned with HTTP `400` |
+| `MYC00046` | Rate limit exceeded: the caller went over a route, service, default, `max` or `perClientIp` limit. Returned with HTTP `429`, a `Retry-After` header in whole seconds and the `RateLimit*` headers |
+| `MYC00047` | Rate limit backend unavailable: `api.rateLimit.failureMode` is `"closed"` and the store could not answer in time. The request is not forwarded. Returned with HTTP `503` |
 
 Native codes are never reused or renumbered. Codes that are no longer emitted stay reserved
 and are marked deprecated:

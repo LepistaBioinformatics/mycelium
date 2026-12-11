@@ -41,7 +41,12 @@ mycelium-base.workspace = true
 # ------------------------------------------------------------------------------
 
 [dev-dependencies]
+diesel = { version = "2.4", features = ["postgres", "chrono", "r2d2"] }
 tokio.workspace = true
+uuid.workspace = true
+mycelium-key-value.workspace = true
+mycelium-memory-db.workspace = true
+redis.workspace = true
 
 [lib]
 name = "myc_postgres_kv"

@@ -46,11 +46,11 @@ cargo build --release -p mycelium-api --features webapp
 
 # Postgres-only mode
 cargo build --release -p mycelium-api \
-  --no-default-features --features postgres-only,webapp
+  --no-default-features --features postgres-only,webapp,rate-limit
 
 # Standalone mode
 cargo build --release -p mycelium-api \
-  --no-default-features --features standalone,webapp
+  --no-default-features --features standalone,webapp,rate-limit
 ```
 
 The published Docker images are built without it. Build your own image with

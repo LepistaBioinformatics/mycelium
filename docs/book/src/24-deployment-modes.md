@@ -51,10 +51,10 @@ Cargo features are additive and the default `full` would otherwise stay on:
 cargo build --release -p mycelium-api
 
 # Postgres-only
-cargo build --release --no-default-features --features postgres-only -p mycelium-api
+cargo build --release --no-default-features --features postgres-only,rate-limit -p mycelium-api
 
 # Standalone
-cargo build --release --no-default-features --features standalone -p mycelium-api
+cargo build --release --no-default-features --features standalone,rate-limit -p mycelium-api
 ```
 
 Enabling two backend features at once (or none) is a hard `compile_error!` — the
@@ -63,6 +63,16 @@ coexist in one binary. Add `,rhai` to any of the above to also compile the Rhai
 scripting support.
 
 ---
+
+## Rate limit storage by mode
+
+| Mode | Where the counts live | Shared by replicas | Survive a restart |
+|---|---|---|---|
+| Full | Redis | yes | yes |
+| Postgres-only | `rate_limit_state` table | yes | yes |
+| Standalone | process memory | no | no |
+
+See [Rate Limiting](./34-rate-limiting.md).
 
 ## A note on schema migrations
 

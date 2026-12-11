@@ -26,7 +26,7 @@ identical. The two builds share the same `core` domain logic; only the adapters 
 ## Building and running
 
 ```bash
-cargo build --release --no-default-features --features standalone -p mycelium-api
+cargo build --release --no-default-features --features standalone,rate-limit -p mycelium-api
 ```
 
 `--no-default-features` is required — Cargo features are additive, and the default
@@ -141,6 +141,9 @@ member who lost their authenticator, see the SQLite statement in
 ---
 
 ## Known limitations
+
+- **Rate limit counts live in this process's memory.** Each process keeps its own budget, and a restart resets every counter. Replicas do not share limits in this mode. See [Rate Limiting](./34-rate-limiting.md).
+
 
 - **No distributed session tracking.** Not a regression today (full mode doesn't have this either),
   but future gateway-level rate limiting or retry-loop detection that needs shared state won't work

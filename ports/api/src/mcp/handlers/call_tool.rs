@@ -1,3 +1,5 @@
+#[cfg(feature = "rate-limit")]
+use crate::rate_limit::{resolve_rate_limit_client_ip, McpLoopbackProof};
 use crate::{
     mcp::{
         dtos::{CallToolParams, CallToolResult, ToolContent},
@@ -12,6 +14,10 @@ use crate::{
 
 use actix_web::{web, HttpRequest};
 use awc::Client;
+#[cfg(feature = "rate-limit")]
+use myc_http_tools::settings::{
+    MCP_LOOPBACK_CLIENT_IP_KEY, MCP_LOOPBACK_PROOF_KEY,
+};
 use serde_json::Value;
 use std::time::Duration;
 use url::form_urlencoded;
@@ -163,6 +169,22 @@ pub(crate) async fn handle_call_tool(
         }
     }
 
+    // Forward the caller's real IP and this process's loopback proof, so the
+    // router counts this call against the caller, not the loopback address.
+    #[cfg(feature = "rate-limit")]
+    if let Some(proof) = http_req.app_data::<web::Data<McpLoopbackProof>>() {
+        if let Some(client_ip) =
+            resolve_rate_limit_client_ip(http_req, config.get_ref(), proof)
+        {
+            downstream = downstream
+                .insert_header((
+                    MCP_LOOPBACK_CLIENT_IP_KEY,
+                    client_ip.to_string(),
+                ))
+                .insert_header((MCP_LOOPBACK_PROOF_KEY, proof.header_value()));
+        }
+    }
+
     // ── Send ─────────────────────────────────────────────────────────────────
     let send_result = if let Some(body_val) = body {
         match serde_json::to_vec(&body_val) {
@@ -235,5 +257,160 @@ pub(crate) async fn handle_call_tool(
                 data: None,
             },
         ),
+    }
+}
+
+// ? ---------------------------------------------------------------------------
+// ? Tests
+// ? ---------------------------------------------------------------------------
+
+#[cfg(all(test, feature = "rate-limit"))]
+mod tests {
+    //! The loopback call of a tool carries the caller's real IP and this
+    //! process's proof, so the router counts it against the caller.
+
+    use super::*;
+    use crate::dtos::{ServiceWrapper, ToolOperation};
+
+    use actix_web::{
+        test::TestRequest, App, HttpRequest as Req, HttpResponse, HttpServer,
+    };
+    use myc_core::domain::dtos::{
+        health_check_info::HealthStatus, http::HttpMethod,
+        security_group::SecurityGroup,
+    };
+    use serde_json::json;
+    use std::{
+        collections::HashMap,
+        sync::{Arc, Mutex},
+    };
+
+    const TOOL_PATH: &str = "/svc/echo";
+    const CALLER: &str = "203.0.113.7:5000";
+
+    type Seen = Arc<Mutex<Vec<(Option<String>, Option<String>)>>>;
+
+    /// Stands in for the gateway's own router: records the two internal
+    /// headers of every call it receives.
+    async fn start_loopback() -> (u16, Seen) {
+        let seen = Seen::default();
+        let shared = seen.clone();
+        let server = HttpServer::new(move || {
+            let seen = shared.clone();
+            App::new().default_service(web::to(move |req: Req| {
+                let seen = seen.clone();
+                async move {
+                    let header = |name: &str| {
+                        req.headers()
+                            .get(name)
+                            .and_then(|value| value.to_str().ok())
+                            .map(str::to_string)
+                    };
+                    seen.lock().unwrap().push((
+                        header(MCP_LOOPBACK_CLIENT_IP_KEY),
+                        header(MCP_LOOPBACK_PROOF_KEY),
+                    ));
+                    HttpResponse::Ok().body("{}")
+                }
+            }))
+        })
+        .workers(1)
+        .bind(("127.0.0.1", 0))
+        .unwrap();
+        let port = server.addrs()[0].port();
+        actix_web::rt::spawn(server.run());
+
+        (port, seen)
+    }
+
+    fn registry() -> web::Data<ServiceOpenApiSchema> {
+        let operation = ToolOperation {
+            path: TOOL_PATH.to_string(),
+            method: HttpMethod::Get,
+            operation: serde_json::from_value(
+                json!({ "operationId": "echo", "responses": {} }),
+            )
+            .unwrap(),
+            operation_value: None,
+            security_group: SecurityGroup::Public,
+            service: ServiceWrapper {
+                name: "svc".to_string(),
+                health_status: HealthStatus::Unknown,
+                capabilities: None,
+                description: None,
+            },
+        };
+
+        web::Data::new(
+            ServiceOpenApiSchema::new(vec![operation], HashMap::new()).unwrap(),
+        )
+    }
+
+    fn config(port: u16) -> web::Data<ApiConfig> {
+        let mut config: ApiConfig =
+            serde_json::from_value(json!({ "logging": {} })).unwrap();
+        config.service_ip = "127.0.0.1".to_string();
+        config.service_port = port;
+
+        web::Data::new(config)
+    }
+
+    fn call_request() -> JsonRpcRequest {
+        let name = build_mcp_tool_name(
+            "GET",
+            Some(&"echo".to_string()),
+            "svc",
+            TOOL_PATH,
+        );
+
+        JsonRpcRequest {
+            jsonrpc: Some("2.0".to_string()),
+            method: "tools/call".to_string(),
+            params: Some(json!({ "name": name, "arguments": {} })),
+            id: Some(json!(1)),
+        }
+    }
+
+    async fn call_tool(http_req: &HttpRequest, port: u16) -> JsonRpcResponse {
+        handle_call_tool(
+            http_req,
+            &call_request(),
+            &registry(),
+            &web::Data::new(Client::default()),
+            &config(port),
+        )
+        .await
+    }
+
+    #[actix_web::test]
+    async fn the_loopback_carries_the_caller_ip_and_the_proof() {
+        let (port, seen) = start_loopback().await;
+        let proof = McpLoopbackProof::generate();
+        // A client cannot choose the forwarded IP: its own copy is ignored.
+        let http_req = TestRequest::default()
+            .peer_addr(CALLER.parse().unwrap())
+            .insert_header((MCP_LOOPBACK_CLIENT_IP_KEY, "198.51.100.1"))
+            .app_data(web::Data::new(proof.clone()))
+            .to_http_request();
+
+        call_tool(&http_req, port).await;
+
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        let (client_ip, presented) = &seen[0];
+        assert_eq!(client_ip.as_deref(), Some("203.0.113.7"));
+        assert!(proof.matches(presented.as_deref().unwrap()));
+    }
+
+    #[actix_web::test]
+    async fn without_the_proof_in_app_data_nothing_is_forwarded() {
+        let (port, seen) = start_loopback().await;
+        let http_req = TestRequest::default()
+            .peer_addr(CALLER.parse().unwrap())
+            .to_http_request();
+
+        call_tool(&http_req, port).await;
+
+        assert_eq!(seen.lock().unwrap().as_slice(), &[(None, None)]);
     }
 }

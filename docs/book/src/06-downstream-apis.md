@@ -208,6 +208,20 @@ Things to keep in mind:
 
 ---
 
+## Rate limits
+
+A route or its service may be limited (see [Rate Limiting](./34-rate-limiting.md)).
+A caller over a limit receives `429 Too Many Requests` with a `Retry-After`
+header in seconds. The request never reaches your service.
+
+Every response that is not refused carries the draft `RateLimit-Policy` and
+`RateLimit` headers, so a client can slow down before it is refused. Headers
+your service sends are kept as they are.
+
+Retries that the gateway makes on your behalf (see
+[Retrying transient failures](#retrying-transient-failures)) do not count
+against the limit a second time.
+
 ## Webhook routes — identity from request body
 
 Some callers (like Telegram) don't send a JWT. Instead, the user's identity is in the request

@@ -460,6 +460,30 @@ level = "warn,mycelium_base=info,myc_api=info,myc_config=info,myc_core=info,myc_
 # target = "stdout"
 
 # ------------------------------------------------------------------------------
+# RATE LIMITING (standalone mode)
+#
+# Off unless a limit is declared. `max` is a ceiling for every limit (the
+# slower rate and the smaller burst win), `default` covers a service without
+# its own `rateLimit`, and `perClientIp` counts every call before routing and
+# login. A route may add its own `rateLimit` next to its service's budget, or
+# `"unlimited"` to stay out of the service budget. Set `mode = "shadow"` to
+# measure without rejecting anyone.
+#
+# Counts live in this process's memory: each replica counts alone. A restart resets them.
+# ------------------------------------------------------------------------------
+
+# [api.rateLimit]
+# mode = "enforce"
+# max = { requests = 1000, periodSecs = 60 }
+# default = { requests = 300, periodSecs = 60 }
+# perClientIp = { requests = 600, periodSecs = 60 }
+# keyPrefix = "myc:rl"
+# ipv6PrefixLength = 64
+# headers = "draft"
+# failureMode = "open"
+# backendTimeoutMs = 100
+
+# ------------------------------------------------------------------------------
 # API GATEWAY ROUTE CONFIGURATION
 #
 # Downstream routes are declared here, not via a REST call -- there is no
@@ -482,6 +506,14 @@ level = "warn,mycelium_base=info,myc_api=info,myc_config=info,myc_core=info,myc_
 host = "127.0.0.1:8787"
 protocol = "http"
 healthCheckPath = "/health"
+#rateLimit = { requests = 300, periodSecs = 60 }
+
+## Rate limit on one route (see the full example for the semantics).
+#[[service-01.path]]
+#group = "public"
+#path = "/export"
+#methods = ["GET"]
+#rateLimit = { requests = 100, periodSecs = 60, burst = 10 }
 
 [[service-01.secret]]
 name = "service-01-authorization-header"

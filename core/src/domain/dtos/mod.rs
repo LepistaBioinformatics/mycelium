@@ -25,6 +25,7 @@ pub mod notification_quota_window;
 pub mod pending_totp;
 pub mod profile;
 pub mod profile_signature;
+pub mod rate_limit;
 pub mod related_accounts;
 pub mod resolved_http_secret;
 pub mod resource_audit_log;
