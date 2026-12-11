@@ -1,4 +1,4 @@
-use super::email::Email;
+use super::{email::Email, email_attachment::EmailAttachment};
 
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
@@ -32,6 +32,11 @@ pub struct Message {
     /// names are delivered (see `check_message_header`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub headers: Vec<(String, String)>,
+
+    /// Files sent as `multipart/mixed` parts after the HTML body. Absent in
+    /// messages queued before attachments existed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<EmailAttachment>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
@@ -107,6 +112,7 @@ mod tests {
             serde_json::from_str(PRE_HEADERS_MESSAGE).unwrap();
 
         assert!(message.headers.is_empty());
+        assert!(message.attachments.is_empty());
     }
 
     #[test]
@@ -117,6 +123,7 @@ mod tests {
         let json = serde_json::to_value(&message).unwrap();
 
         assert!(json.get("headers").is_none());
+        assert!(json.get("attachments").is_none());
     }
 
     #[test]

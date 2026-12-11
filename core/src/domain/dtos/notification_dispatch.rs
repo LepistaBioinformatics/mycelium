@@ -100,6 +100,7 @@ mod tests {
             subject: "Subject".to_string(),
             body: "Body".to_string(),
             headers: vec![],
+            attachments: vec![],
         });
 
         event.id = id;

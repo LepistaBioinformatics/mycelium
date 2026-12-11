@@ -6471,6 +6471,62 @@ msgstr "`[502, 503, 504]`"
 msgid "Downstream statuses that trigger a retry. Only `429` and `5xx` are accepted"
 msgstr "Status do downstream que disparam uma nova tentativa. Apenas `429` e `5xx` são aceitos"
 
+#: src/06-downstream-apis.md
+msgid "**Attachments.** A service whose block sets `maxAttachments` can attach files to every message of a send:"
+msgstr "**Anexos.** Um serviço cujo bloco define `maxAttachments` pode anexar arquivos a todas as mensagens de um envio:"
+
+#: src/06-downstream-apis.md
+msgid "\"report-ready\""
+msgstr "\"report-ready\""
+
+#: src/06-downstream-apis.md
+msgid "\"attachments\""
+msgstr "\"attachments\""
+
+#: src/06-downstream-apis.md
+msgid "\"filename\""
+msgstr "\"filename\""
+
+#: src/06-downstream-apis.md
+msgid "\"report.pdf\""
+msgstr "\"report.pdf\""
+
+#: src/06-downstream-apis.md
+msgid "\"contentType\""
+msgstr "\"contentType\""
+
+#: src/06-downstream-apis.md
+msgid "\"application/pdf\""
+msgstr "\"application/pdf\""
+
+#: src/06-downstream-apis.md
+msgid "\"content\""
+msgstr "\"content\""
+
+#: src/06-downstream-apis.md
+msgid "\"<base64>\""
+msgstr "\"<base64>\""
+
+#: src/06-downstream-apis.md
+msgid "`content` is standard base64. The decoded files of one message must fit `maxAttachmentBytes`, and there can be at most `maxAttachments` of them."
+msgstr "`content` é base64 padrão. Os arquivos decodificados de uma mensagem precisam caber em `maxAttachmentBytes`, e eles podem ser no máximo `maxAttachments`."
+
+#: src/06-downstream-apis.md
+msgid "`contentType` is a bare `type/subtype`. It must match `allowedAttachmentTypes` and must not match `deniedAttachmentTypes`; both accept `type/subtype`, `type/*` and `*/*`, and the deny list wins. `multipart/*` and `message/*` are always refused."
+msgstr "`contentType` é um `type/subtype` simples. Ele precisa casar com `allowedAttachmentTypes` e não pode casar com `deniedAttachmentTypes`; as duas listas aceitam `type/subtype`, `type/*` e `*/*`, e a lista de bloqueio prevalece. `multipart/*` e `message/*` são sempre recusados."
+
+#: src/06-downstream-apis.md
+msgid "`filename` has 1 to 128 characters, an extension, no path, quote, control or bidirectional character, and does not start with a dot or end with a dot or a space. A well-known type must use its own extension (an `application/pdf` file ends in `.pdf`); any other type cannot use an executable or active extension (`.exe`, `.js`, `.html`, ...)."
+msgstr "`filename` tem de 1 a 128 caracteres, uma extensão, nenhum caractere de caminho, aspas, controle ou bidirecional, e não começa com ponto nem termina com ponto ou espaço. Um tipo conhecido precisa usar a própria extensão (um arquivo `application/pdf` termina em `.pdf`); qualquer outro tipo não pode usar uma extensão executável ou ativa (`.exe`, `.js`, `.html`, ...)."
+
+#: src/06-downstream-apis.md
+msgid "Any violation is `422` (`MYC00038`), and so is a body over the service limit. The gateway reads the body only after it verifies the string, up to 256 KiB plus the base64 size of `maxAttachmentBytes` (256 KiB when attachments are off)."
+msgstr "Qualquer violação é `422` (`MYC00038`), assim como um corpo acima do limite do serviço. O gateway só lê o corpo depois de verificar a string, até 256 KiB mais o tamanho em base64 de `maxAttachmentBytes` (256 KiB quando os anexos estão desligados)."
+
+#: src/06-downstream-apis.md
+msgid "Attachments do not change the quota: one message per recipient."
+msgstr "Anexos não alteram a cota: uma mensagem por destinatário."
+
 #: src/06-downstream-apis.md:193
 msgid "`retryNonIdempotent`"
 msgstr "`retryNonIdempotent`"
@@ -6627,8 +6683,8 @@ msgid "The feature is off for every service until the service declares a `notifi
 msgstr "A funcionalidade fica desligada para todos os serviços até que o serviço declare um bloco `notifications`:"
 
 #: src/06-downstream-apis.md:332
-msgid "```toml\n[core.serviceNotifications]\ntemplatesDir = \"service-templates\"   # required once any service enables notifications\n# senderTagMode = \"header\"           # header | plus\n# maxConnectionStringTtlInDays = 90\n# retentionDays = 90\n\n[api.services]\n\n[[service-01]]\nhost = \"service-01.internal:8080\"\nprotocol = \"http\"\n\n[service-01.notifications]\nsenderTag = \"service-01\"\ndisplayName = \"Service 01\"\nissuerRoles = [\"service-01-admin\"]\nrecipientPolicy = \"owner\"            # owner | tenantMembers | domains | any\ntemplates = [\"welcome\"]\nquotaPerHour = 100                   # shared by every gateway pod\nmaxRecipientsPerMessage = 10         # must not exceed quotaPerHour\n```"
-msgstr "```toml\n[core.serviceNotifications]\ntemplatesDir = \"service-templates\"   # obrigatório assim que algum serviço habilita notificações\n# senderTagMode = \"header\"           # header | plus\n# maxConnectionStringTtlInDays = 90\n# retentionDays = 90\n\n[api.services]\n\n[[service-01]]\nhost = \"service-01.internal:8080\"\nprotocol = \"http\"\n\n[service-01.notifications]\nsenderTag = \"service-01\"\ndisplayName = \"Service 01\"\nissuerRoles = [\"service-01-admin\"]\nrecipientPolicy = \"owner\"            # owner | tenantMembers | domains | any\ntemplates = [\"welcome\"]\nquotaPerHour = 100                   # compartilhada por todos os pods do gateway\nmaxRecipientsPerMessage = 10         # não pode exceder quotaPerHour\n```"
+msgid "```toml\n[core.serviceNotifications]\ntemplatesDir = \"service-templates\"   # required once any service enables notifications\n# senderTagMode = \"header\"           # header | plus\n# maxConnectionStringTtlInDays = 90\n# retentionDays = 90\n\n[api.services]\n\n[[service-01]]\nhost = \"service-01.internal:8080\"\nprotocol = \"http\"\n\n[service-01.notifications]\nsenderTag = \"service-01\"\ndisplayName = \"Service 01\"\nissuerRoles = [\"service-01-admin\"]\nrecipientPolicy = \"owner\"            # owner | tenantMembers | domains | any\ntemplates = [\"welcome\"]\nquotaPerHour = 100                   # shared by every gateway pod\nmaxRecipientsPerMessage = 10         # must not exceed quotaPerHour\n# maxAttachments = 0                 # 0 = attachments off (default), at most 10\n# maxAttachmentBytes = 5242880       # decoded bytes per message, at most 20 MiB\n# allowedAttachmentTypes = [\"application/pdf\", \"text/csv\", \"text/plain\", \"image/png\", \"image/jpeg\"]\n# deniedAttachmentTypes = [\"text/html\", \"image/svg+xml\"]\n```"
+msgstr "```toml\n[core.serviceNotifications]\ntemplatesDir = \"service-templates\"   # obrigatório assim que algum serviço habilita notificações\n# senderTagMode = \"header\"           # header | plus\n# maxConnectionStringTtlInDays = 90\n# retentionDays = 90\n\n[api.services]\n\n[[service-01]]\nhost = \"service-01.internal:8080\"\nprotocol = \"http\"\n\n[service-01.notifications]\nsenderTag = \"service-01\"\ndisplayName = \"Service 01\"\nissuerRoles = [\"service-01-admin\"]\nrecipientPolicy = \"owner\"            # owner | tenantMembers | domains | any\ntemplates = [\"welcome\"]\nquotaPerHour = 100                   # compartilhada por todos os pods do gateway\nmaxRecipientsPerMessage = 10         # não pode exceder quotaPerHour\n# maxAttachments = 0                 # 0 = anexos desligados (padrão), no máximo 10\n# maxAttachmentBytes = 5242880       # bytes decodificados por mensagem, no máximo 20 MiB\n# allowedAttachmentTypes = [\"application/pdf\", \"text/csv\", \"text/plain\", \"image/png\", \"image/jpeg\"]\n# deniedAttachmentTypes = [\"text/html\", \"image/svg+xml\"]\n```"
 
 #: src/06-downstream-apis.md:355
 msgid "Templates live at `<templatesDir>/<senderTag>/<locale>/<name>.jinja` (body) and `<name>.subject`. Every declared template must exist for `en-us`. A missing or malformed template stops the gateway at boot."
@@ -6690,8 +6746,8 @@ msgid "\"pt-br\""
 msgstr "\"pt-br\""
 
 #: src/06-downstream-apis.md:376
-msgid "The body accepts only these four fields. The service cannot choose the sender, the reply address, the subject, headers or raw HTML."
-msgstr "O corpo aceita apenas esses quatro campos. O serviço não pode escolher o remetente, o endereço de resposta, o assunto, cabeçalhos nem HTML bruto."
+msgid "The body accepts only these four fields and `attachments`. The service cannot choose the sender, the reply address, the subject, headers or raw HTML."
+msgstr "O corpo aceita apenas esses quatro campos e `attachments`. O serviço não pode escolher o remetente, o endereço de resposta, o assunto, cabeçalhos nem HTML bruto."
 
 #: src/06-downstream-apis.md:378
 msgid "`variables` holds strings, numbers and booleans only, at most 8192 bytes as compact JSON."
@@ -6744,6 +6800,18 @@ msgstr "Nenhum dos dois provedores foi testado com `plus`. Na dúvida, mantenha 
 #: src/06-downstream-apis.md:416
 msgid "**Retention.** The dispatch trace (`notification_dispatch`) records who sent what to whom, without the template variables. Rows older than `retentionDays` are purged at most once an hour."
 msgstr "**Retenção.** O rastro de envio (`notification_dispatch`) registra quem enviou o quê para quem, sem as variáveis do template. Linhas mais antigas que `retentionDays` são removidas no máximo uma vez por hora."
+
+#: src/06-downstream-apis.md
+msgid "**Attachments rollout.** Set `maxAttachments` only after every gateway pod runs a version that supports attachments: an older pod refuses to boot with the attachment keys, and an older dispatcher sends a queued message without its files. Before rolling back, remove the attachment keys and wait until the queue holds no message with attachments."
+msgstr "**Rollout dos anexos.** Defina `maxAttachments` só depois que todos os pods do gateway rodarem uma versão com suporte a anexos: um pod antigo não sobe com as chaves de anexo, e um dispatcher antigo envia a mensagem da fila sem os arquivos. Antes de um rollback, remova as chaves de anexo e espere até a fila não ter nenhuma mensagem com anexos."
+
+#: src/06-downstream-apis.md
+msgid "**Attachments are off by default.** Turn them on only for services that need them, and prefer a narrow `recipientPolicy`: a leaked string of a service with `recipientPolicy = \"any\"` can send files from your domain to anyone. The type and name checks do not scan content: a malicious file of an allowed type (a crafted PDF, for example) still passes."
+msgstr "**Anexos vêm desligados.** Ligue-os só para os serviços que precisam, e prefira uma `recipientPolicy` restrita: uma string vazada de um serviço com `recipientPolicy = \"any\"` pode enviar arquivos do seu domínio para qualquer pessoa. As verificações de tipo e nome não inspecionam o conteúdo: um arquivo malicioso de um tipo permitido (um PDF adulterado, por exemplo) ainda passa."
+
+#: src/06-downstream-apis.md
+msgid "**Attachment storage.** Each recipient gets its own queued copy of the files, about 1.8 times their size. The gateway refuses a block whose `maxAttachmentBytes x maxRecipientsPerMessage` exceeds 50 MiB. Sent messages leave the queue; a message that fails for good stays without its attachments. Keep `claimBatchSize` low enough for the dispatcher to hold a batch of such messages in memory."
+msgstr "**Armazenamento dos anexos.** Cada destinatário recebe a própria cópia dos arquivos na fila, cerca de 1,8 vez o tamanho deles. O gateway recusa um bloco cujo `maxAttachmentBytes x maxRecipientsPerMessage` passe de 50 MiB. Mensagens enviadas saem da fila; uma mensagem que falha de vez fica sem os anexos. Mantenha `claimBatchSize` baixo o bastante para o dispatcher guardar em memória um lote dessas mensagens."
 
 #: src/06-downstream-apis.md:424
 msgid ""

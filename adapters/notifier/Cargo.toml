@@ -24,6 +24,7 @@ local-transport = ["lettre/file-transport", "dep:html2text"]
 [dependencies]
 
 async-trait.workspace = true
+base64.workspace = true
 chrono.workspace = true
 html2text = { workspace = true, optional = true }
 lazy_static.workspace = true
