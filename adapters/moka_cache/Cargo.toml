@@ -15,7 +15,7 @@ readme.workspace = true
 
 [dependencies]
 
-moka = { version = "0.12", features = ["future"] }
+moka = { workspace = true, features = ["future"] }
 
 async-trait.workspace = true
 shaku.workspace = true

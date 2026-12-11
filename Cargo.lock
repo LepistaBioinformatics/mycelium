@@ -492,6 +492,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "backon"
+version = "1.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa51bf3329e243b4ceebb25fddaa797b3e2d225c733b215548ffd1fa99294d5d"
+dependencies = [
+ "fastrand",
+]
+
+[[package]]
 name = "base32"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2590,6 +2599,7 @@ dependencies = [
  "serde_json",
  "shaku",
  "slugify",
+ "subtle",
  "tera",
  "time",
  "tokio",
@@ -2810,6 +2820,7 @@ version = "11.1.0-rc.3"
 dependencies = [
  "async-trait",
  "http 1.4.2",
+ "moka",
  "myc-core",
  "mycelium-base",
  "mycelium-config",
@@ -2878,9 +2889,13 @@ dependencies = [
  "diesel",
  "myc-core",
  "mycelium-base",
+ "mycelium-key-value",
+ "mycelium-memory-db",
+ "redis",
  "shaku",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -3682,8 +3697,10 @@ checksum = "09d8f99a4090c89cc489a94833c901ead69bfbf3877b4867d5482e321ee875bc"
 dependencies = [
  "arc-swap",
  "async-trait",
+ "backon",
  "bytes",
  "combine",
+ "futures",
  "futures-util",
  "itertools 0.13.0",
  "itoa",

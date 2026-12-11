@@ -360,4 +360,38 @@ mod tests {
         assert_eq!(config.core.service_notifications.retention_days, 90);
         assert!(config.core.service_notifications.templates_dir.is_some());
     }
+
+    // ? -----------------------------------------------------------------------
+    // ? Rate limiting examples
+    // ? -----------------------------------------------------------------------
+
+    #[test]
+    fn shipped_example_keeps_rate_limiting_off() {
+        let config =
+            ConfigHandler::init_from_file(example_path(EXAMPLE.0)).unwrap();
+
+        assert_eq!(
+            config.api.rate_limit,
+            myc_core::domain::dtos::rate_limit::rate_limit_settings::RateLimitSettings::default()
+        );
+    }
+
+    #[test]
+    fn example_with_rate_limit_uncommented_parses() {
+        let (name, _) = EXAMPLE;
+        let content = std::fs::read_to_string(example_path(name)).unwrap();
+        let content = uncomment_from(&content, "# [api.rateLimit]");
+
+        let path = std::env::temp_dir()
+            .join(format!("myc-ratelimit-{}-{name}", std::process::id()));
+        std::fs::write(&path, content).unwrap();
+
+        let config = ConfigHandler::init_from_file(path.clone());
+        let _ = std::fs::remove_file(&path);
+        let config = config.unwrap();
+
+        assert!(config.api.rate_limit.limits.max.is_some());
+        assert!(config.api.rate_limit.limits.default.is_some());
+        assert!(config.api.rate_limit.limits.per_client_ip.is_some());
+    }
 }

@@ -215,7 +215,9 @@ _Infrastructure_
 
 ### Features
 
-**Rate Limiting for Downstream APIs** - PLANNED
+**Rate Limiting for Downstream APIs** - DONE (issue #146, `[api.rateLimit]` in TOML)
+
+- Implemented in TOML rather than the gateway DB: the per-route and per-service limits live in the config file, validated at boot. Tenant-level overrides remain out of scope.
 
 - Per-route and per-tenant configurable quotas (req/min, req/day)
 - Quota config stored in gateway DB alongside route definitions
@@ -223,9 +225,9 @@ _Infrastructure_
 - HTTP 429 with `Retry-After` header on limit exceeded
 - Tenant-level override support (e.g., premium tenants get higher quotas)
 
-**Gateway-level Inbound Rate Limiting** - PLANNED
+**Gateway-level Inbound Rate Limiting** - DONE (`perClientIp` and `max` in `[api.rateLimit]`)
 
-- Per-IP and global limits to protect the gateway itself
+- Per-IP barrier counted before routing and login; global ceiling via `max`
 - Configurable via gateway settings
 
 ---

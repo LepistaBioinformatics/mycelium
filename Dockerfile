@@ -16,14 +16,14 @@ ENV VERSION=${VERSION}
 RUN echo "Building mycelium-api version: ${VERSION}"
 
 # ? Cargo features to build. Default reproduces the historical full-mode image
-# ? byte-for-byte (`full` + `rhai`). Override to build the
+# ? with rate limiting (`full` + `rhai` + `rate-limit`). Override to build the
 # ? Redis-free Postgres-only mode:
-# ?   docker build --build-arg CARGO_FEATURES=postgres-only,rhai .
+# ?   docker build --build-arg CARGO_FEATURES=postgres-only,rhai,rate-limit .
 # ? NOTE: `cargo install` from crates.io only works AFTER `mycelium-postgres-kv`
 # ? and the `postgres-only` feature are published. The first postgres-only image
 # ? (pre-publish) must be a source build instead:
-# ?   cargo build --release --no-default-features --features postgres-only,rhai -p mycelium-api
-ARG CARGO_FEATURES="full,rhai"
+# ?   cargo build --release --no-default-features --features postgres-only,rhai,rate-limit -p mycelium-api
+ARG CARGO_FEATURES="full,rhai,rate-limit"
 ENV CARGO_FEATURES=${CARGO_FEATURES}
 
 # ? If the VERSION is latest, instal using cargo install

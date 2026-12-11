@@ -116,3 +116,5 @@ tool name `customer-api__get__api_customers_id`.
 - The MCP endpoint itself does not require authentication to connect, but individual `tools/call`
   requests are forwarded with the caller's token — so unauthorized calls will be rejected with
   `401`/`403` by the downstream route's security group.
+
+- Tool calls count against the caller's rate limits with the caller's real IP, the same as a direct call to the route. See [Rate Limiting](./34-rate-limiting.md).

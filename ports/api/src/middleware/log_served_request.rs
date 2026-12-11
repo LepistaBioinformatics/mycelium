@@ -1,4 +1,6 @@
 use crate::models::requester_identity::RequesterIdentity;
+#[cfg(feature = "rate-limit")]
+use crate::rate_limit::RateLimitLogField;
 
 use actix_web::{
     body::MessageBody,
@@ -51,6 +53,15 @@ pub(crate) async fn log_served_request(
         .cloned()
         .unwrap_or_default();
 
+    #[cfg(feature = "rate-limit")]
+    let rate_limit = response
+        .request()
+        .extensions()
+        .get::<RateLimitLogField>()
+        .map_or("-", |field| field.0);
+    #[cfg(not(feature = "rate-limit"))]
+    let rate_limit = "-";
+
     tracing::info!(
         stage = "request.served",
         method = %method,
@@ -62,6 +73,7 @@ pub(crate) async fn log_served_request(
         requester.account_id =
             %requester.account_id.map(|id| id.to_string()).unwrap_or("-".into()),
         requester.email = requester.email.as_deref().unwrap_or("-"),
+        rate_limit = rate_limit,
         "Request served"
     );
 

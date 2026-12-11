@@ -298,13 +298,13 @@ pub fn load_settings() -> Result<Settings, MappedErrors> {
 
 **Fix**: Implement config reload endpoint for non-critical settings (log level, etc.)
 
-### 22. No Rate Limiting on Public Endpoints
+### 22. No Rate Limiting on Public Endpoints — RESOLVED
 **Severity**: MEDIUM
-**Evidence**: Gateway routing has no rate limiting observed
+**Evidence**: Gateway routing had no rate limiting
 
 **Risk**: DDoS vulnerable; can exhaust downstream services
 
-**Fix**: Add actix-web rate limiting middleware; configure per-IP/per-route limits
+**Resolution**: Per-route, per-service, per-IP barrier and global ceiling in `[api.rateLimit]` (GCRA, Redis / Postgres / memory by mode, failure modes, `RateLimit*` headers). See the book chapter *Rate Limiting*.
 
 ## Recommendations Summary
 

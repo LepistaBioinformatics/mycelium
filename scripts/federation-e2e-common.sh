@@ -56,7 +56,7 @@ build_binaries() {
     if [ -z "$API_BIN" ]; then
         log "building myc-api (postgres-only + federation)"
         cargo build -q --manifest-path "$REPO_ROOT/Cargo.toml" -p mycelium-api \
-            --no-default-features --features postgres-only,federation
+            --no-default-features --features postgres-only,federation,rate-limit
         API_BIN="$REPO_ROOT/target/debug/myc-api"
     fi
     if [ -z "$CLI_BIN" ]; then

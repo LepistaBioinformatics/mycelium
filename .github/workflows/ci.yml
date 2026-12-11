@@ -33,7 +33,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Build workspace
-        run: cargo build --workspace --locked --no-default-features --features full
+        run: cargo build --workspace --locked --no-default-features --features full,rate-limit
 
   standalone-build:
     name: Standalone Build
@@ -54,10 +54,10 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Build standalone binary
-        run: cargo build -p mycelium-api --no-default-features --features standalone --locked
+        run: cargo build -p mycelium-api --no-default-features --features standalone,rate-limit --locked
 
       - name: Test standalone port
-        run: cargo test --workspace --no-default-features --features standalone --locked
+        run: cargo test --workspace --no-default-features --features standalone,rate-limit --locked
 
   postgres-only-build:
     name: Postgres-only Build
@@ -78,10 +78,10 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Build postgres-only binary
-        run: cargo build -p mycelium-api --no-default-features --features postgres-only --locked
+        run: cargo build -p mycelium-api --no-default-features --features postgres-only,rate-limit --locked
 
       - name: Test postgres-only port
-        run: cargo test --workspace --no-default-features --features postgres-only --locked
+        run: cargo test --workspace --no-default-features --features postgres-only,rate-limit --locked
 
   test:
     name: Test
@@ -102,7 +102,79 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run tests
-        run: cargo test --workspace --all --locked --no-default-features --features full
+        run: cargo test --workspace --all --locked --no-default-features --features full,rate-limit
+
+  rate-limit-integration:
+    name: Rate limit (live Redis and Postgres)
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:6.2-alpine
+        ports:
+          - 6379:6379
+      postgres:
+        image: postgres:12
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Native build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libpq-dev libssl-dev pkg-config cmake nasm postgresql-client
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Apply the rate limit migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -v db_role=postgres \
+            -f adapters/diesel_postgres/sql/migrations/20261210_01_rate_limit_state.sql
+
+      - name: Run rate limit tests against Redis and Postgres
+        env:
+          MYC_TEST_REDIS_URL: redis://localhost:6379
+          MYC_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          MYC_TEST_REQUIRE_LIVE: "1"
+        run: |
+          cargo test --locked -p mycelium-key-value --test rate_limit_redis
+          cargo test --locked -p mycelium-postgres-kv --test rate_limit_postgres --test rate_limit_parity
+          cargo test --locked -p mycelium-memory-db -p mycelium-api rate_limit
+
+  rate-limit-feature-off:
+    name: Rate limit feature off (no-limits regression)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Native build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libpq-dev libssl-dev pkg-config cmake nasm
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Golden responses of the build without rate limiting
+        run: cargo test -p mycelium-api --no-default-features --features full --locked responses_without_limits
 
   fmt:
     name: Format Check
