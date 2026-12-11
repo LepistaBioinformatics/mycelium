@@ -284,6 +284,7 @@ mod tests {
             templates: templates.into_iter().map(str::to_string).collect(),
             quota_per_hour: 100,
             max_recipients_per_message: 10,
+            attachments: Default::default(),
         }
     }
 

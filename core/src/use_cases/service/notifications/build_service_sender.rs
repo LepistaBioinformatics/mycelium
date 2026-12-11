@@ -142,6 +142,7 @@ mod tests {
             templates: vec!["invoice-ready".to_string()],
             quota_per_hour: 100,
             max_recipients_per_message: 10,
+            attachments: Default::default(),
         }
     }
 

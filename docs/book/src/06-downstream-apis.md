@@ -350,6 +350,10 @@ recipientPolicy = "owner"            # owner | tenantMembers | domains | any
 templates = ["welcome"]
 quotaPerHour = 100                   # shared by every gateway pod
 maxRecipientsPerMessage = 10         # must not exceed quotaPerHour
+# maxAttachments = 0                 # 0 = attachments off (default), at most 10
+# maxAttachmentBytes = 5242880       # decoded bytes per message, at most 20 MiB
+# allowedAttachmentTypes = ["application/pdf", "text/csv", "text/plain", "image/png", "image/jpeg"]
+# deniedAttachmentTypes = ["text/html", "image/svg+xml"]
 ```
 
 Templates live at `<templatesDir>/<senderTag>/<locale>/<name>.jinja` (body) and
@@ -373,8 +377,9 @@ in the `x-mycelium-connection-string` header:
 { "to": ["user@example.com"], "template": "welcome", "variables": { "name": "Ana" }, "locale": "pt-br" }
 ```
 
-- The body accepts only these four fields. The service cannot choose the
-  sender, the reply address, the subject, headers or raw HTML.
+- The body accepts only these four fields and `attachments`. The service
+  cannot choose the sender, the reply address, the subject, headers or raw
+  HTML.
 - `variables` holds strings, numbers and booleans only, at most 8192 bytes as
   compact JSON.
 - Each `to` entry must be one bare address.
@@ -384,6 +389,31 @@ in the `x-mycelium-connection-string` header:
   tampered, expired, revoked or general string; `403` for a disabled service,
   an issuer no longer allowed or a recipient outside the policy; `422` for an
   invalid body; `429` with `Retry-After` when the hourly quota is spent.
+
+**Attachments.** A service whose block sets `maxAttachments` can attach files
+to every message of a send:
+
+```json
+{ "to": ["user@example.com"], "template": "report-ready", "variables": {}, "attachments": [{ "filename": "report.pdf", "contentType": "application/pdf", "content": "<base64>" }] }
+```
+
+- `content` is standard base64. The decoded files of one message must fit
+  `maxAttachmentBytes`, and there can be at most `maxAttachments` of them.
+- `contentType` is a bare `type/subtype`. It must match
+  `allowedAttachmentTypes` and must not match `deniedAttachmentTypes`; both
+  accept `type/subtype`, `type/*` and `*/*`, and the deny list wins.
+  `multipart/*` and `message/*` are always refused.
+- `filename` has 1 to 128 characters and an ASCII letters-and-digits
+  extension; it has no path, quote, control, bidirectional, invisible or
+  non-ASCII space character, and does not start with a dot or end with a dot
+  or a space. A well-known type must use its own extension (an
+  `application/pdf` file ends in `.pdf`); any other type cannot use an
+  executable or active extension (`.exe`, `.js`, `.html`, ...).
+- Any violation is `422` (`MYC00038`), and so is a body over the service
+  limit. The gateway reads the body only after it verifies the string, up to
+  256 KiB plus the base64 size of `maxAttachmentBytes` (256 KiB when
+  attachments are off).
+- Attachments do not change the quota: one message per recipient.
 
 > **The connection string is a long-lived secret.** Store it like a password
 > and never log it.
@@ -416,6 +446,22 @@ in the `x-mycelium-connection-string` header:
 - **Retention.** The dispatch trace (`notification_dispatch`) records who sent
   what to whom, without the template variables. Rows older than
   `retentionDays` are purged at most once an hour.
+- **Attachments rollout.** Set `maxAttachments` only after every gateway pod
+  runs a version that supports attachments: an older pod refuses to boot with
+  the attachment keys, and an older dispatcher sends a queued message without
+  its files. Before rolling back, remove the attachment keys and wait until
+  the queue holds no message with attachments.
+- **Attachments are off by default.** Turn them on only for services that
+  need them, and prefer a narrow `recipientPolicy`: a leaked string of a
+  service with `recipientPolicy = "any"` can send files from your domain to
+  anyone. The type and name checks do not scan content: a malicious file of
+  an allowed type (a crafted PDF, for example) still passes.
+- **Attachment storage.** Each recipient gets its own queued copy of the
+  files, about 1.8 times their size. The gateway refuses a block whose
+  `maxAttachmentBytes x maxRecipientsPerMessage` exceeds 50 MiB. Sent
+  messages leave the queue; a message that fails for good stays without its
+  attachments. Keep `claimBatchSize` low enough for the dispatcher to hold a
+  batch of such messages in memory.
 
 ---
 

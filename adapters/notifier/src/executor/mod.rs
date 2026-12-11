@@ -83,6 +83,12 @@ pub async fn consume_messages(
 
                 if _message.attempts >= 5 {
                     _message.status = MessageStatus::Failed;
+
+                    //
+                    // A failed message stays in the queue: do not keep the
+                    // attached files at rest with it.
+                    //
+                    _message.message.attachments.clear();
                 }
 
                 processed_messages_failed.push(_message.id);

@@ -509,3 +509,11 @@ methods = ["ALL"]
 #templates = ["welcome"]
 #quotaPerHour = 100
 #maxRecipientsPerMessage = 10
+## Attachments are off unless maxAttachments > 0 (at most 10 per message,
+## maxAttachmentBytes of decoded files, at most 20 MiB, and
+## maxAttachmentBytes x maxRecipientsPerMessage at most 50 MiB). A type must
+## match allowedAttachmentTypes and no deniedAttachmentTypes entry.
+#maxAttachments = 0
+#maxAttachmentBytes = 5242880
+#allowedAttachmentTypes = ["application/pdf", "text/csv", "text/plain", "image/png", "image/jpeg"]
+#deniedAttachmentTypes = ["text/html", "image/svg+xml"]

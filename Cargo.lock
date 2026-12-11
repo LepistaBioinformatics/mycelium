@@ -2839,6 +2839,7 @@ name = "mycelium-notifier"
 version = "11.1.0-rc.3"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "chrono",
  "html2text",
  "lazy_static",
