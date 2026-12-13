@@ -297,3 +297,21 @@ lazy_static! {
             None => panic!("PROFILE_FETCHING_URL not configured."),
         };
 }
+
+// ? ---------------------------------------------------------------------------
+// ? Rate limiting
+// ? ---------------------------------------------------------------------------
+
+/// Standard IETF draft header naming the policy of each applied limit.
+pub const RATE_LIMIT_POLICY_KEY: &str = "ratelimit-policy";
+
+/// Standard IETF draft header with the remaining quota of each applied limit.
+pub const RATE_LIMIT_KEY: &str = "ratelimit";
+
+/// Internal header carrying the real client IP from the gateway to its own
+/// MCP loopback. Stripped like every `x-mycelium-*` header before forwarding.
+pub const MCP_LOOPBACK_CLIENT_IP_KEY: &str = "x-mycelium-rate-limit-client-ip";
+
+/// Internal header carrying the per-boot proof that the loopback request came
+/// from this gateway's MCP handler. Never forwarded.
+pub const MCP_LOOPBACK_PROOF_KEY: &str = "x-mycelium-rate-limit-proof";

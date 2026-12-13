@@ -48,6 +48,7 @@ futures = "0.3"
 futures-util = "0.3"
 hex = "0.4.3"
 hmac = "0.12"
+moka = "0.12"
 # Used by the notifier's local-transport stub (standalone builds) to render
 # HTML emails as terminal-readable text; not compiled into full mode.
 html2text = "0.17"
@@ -101,7 +102,7 @@ rand = "0.8"
 # a TLS feature the client refuses every `rediss://` URL. native-tls (OpenSSL)
 # rather than the crate's rustls feature, which would enable a second rustls
 # crypto provider (`ring`) next to aws-lc-rs and panic at runtime.
-redis = { version = "0.27", features = ["tokio-comp", "tokio-native-tls-comp"] }
+redis = { version = "0.27", features = ["tokio-comp", "tokio-native-tls-comp", "connection-manager"] }
 regex = "1"
 # Use native-tls only to avoid unmaintained rustls-pemfile (RUSTSEC-2025-0134).
 reqwest = { version = "0.11", default-features = false, features = [

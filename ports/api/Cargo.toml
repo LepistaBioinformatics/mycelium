@@ -17,7 +17,12 @@ readme.workspace = true
 # ? ----------------------------------------------------------------------------
 
 [features]
-default = ["full"]
+default = ["full", "rate-limit"]
+
+# Rate limiting at the gateway (`[api.rateLimit]`, per-route and per-service
+# budgets). Without it the router never calls the limiter, and a configuration
+# that declares a limit stops the boot instead of being silently ignored.
+rate-limit = []
 
 # Full mode (PostgreSQL + Redis + SMTP).
 full = ["dep:mycelium-diesel", "dep:mycelium-key-value"]
@@ -68,6 +73,7 @@ bytes.workspace = true
 chrono.workspace = true
 futures.workspace = true
 hex.workspace = true
+subtle.workspace = true
 http.workspace = true
 ipnet.workspace = true
 jsonwebtoken.workspace = true

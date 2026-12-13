@@ -35,6 +35,8 @@ pub(super) fn inject_boot_state(
         .app_data(web::Data::new(auth_config.totp.to_owned()))
         .app_data(boot.staff_bootstrap_claimed.clone())
         .app_data(boot.license_verification.clone())
+        .app_data(web::Data::new(boot.rate_limit.gate.clone()))
+        .app_data(web::Data::new(boot.rate_limit.mcp_proof.clone()))
         //
         // Inject modules
         //

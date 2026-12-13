@@ -327,6 +327,30 @@ format = "ansi"
 target = "stdout"
 
 # ------------------------------------------------------------------------------
+# RATE LIMITING (postgres-only mode)
+#
+# Off unless a limit is declared. `max` is a ceiling for every limit (the
+# slower rate and the smaller burst win), `default` covers a service without
+# its own `rateLimit`, and `perClientIp` counts every call before routing and
+# login. A route may add its own `rateLimit` next to its service's budget, or
+# `"unlimited"` to stay out of the service budget. Set `mode = "shadow"` to
+# measure without rejecting anyone.
+#
+# Counts live in the `rate_limit_state` table in Postgres, shared by every replica. A restart keeps them.
+# ------------------------------------------------------------------------------
+
+# [api.rateLimit]
+# mode = "enforce"
+# max = { requests = 1000, periodSecs = 60 }
+# default = { requests = 300, periodSecs = 60 }
+# perClientIp = { requests = 600, periodSecs = 60 }
+# keyPrefix = "myc:rl"
+# ipv6PrefixLength = 64
+# headers = "draft"
+# failureMode = "open"
+# backendTimeoutMs = 100
+
+# ------------------------------------------------------------------------------
 # API GATEWAY ROUTE CONFIGURATION
 #
 # Optional. See config.full.example.toml for a complete reference example of
@@ -339,6 +363,7 @@ target = "stdout"
 #host = "127.0.0.1:8787"
 #protocol = "http"
 #healthCheckPath = "/health"
+#rateLimit = { requests = 300, periodSecs = 60 }
 #
 #[[service-01.path]]
 #group = "public"

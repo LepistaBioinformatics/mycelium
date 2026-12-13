@@ -1,6 +1,7 @@
 use super::{
     health_check_info::HealthStatus, http::Protocol, http_secret::HttpSecret,
-    route::Route, service_notification_config::ServiceNotificationConfig,
+    rate_limit::rate_limit_policy::RateLimitPolicy, route::Route,
+    service_notification_config::ServiceNotificationConfig,
 };
 
 use myc_config::secret_resolver::SecretResolver;
@@ -157,6 +158,18 @@ pub struct Service {
     /// The health check configuration for the service.
     ///
     pub health_check_path: String,
+
+    /// The service rate limit budget
+    ///
+    /// Covers every route of the service. Routes may add their own limit.
+    /// Without it the service uses `api.rateLimit.default`, if any.
+    ///
+    #[serde(
+        default,
+        rename = "rateLimit",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub rate_limit: Option<RateLimitPolicy>,
 
     /// The service discoverable
     ///

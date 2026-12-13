@@ -624,6 +624,30 @@ level = "mycelium_base=info,myc_api=info,myc_diesel=info,myc_config=info,myc_cor
 # target = { collector = { name = "mycelium-api", host = "localhost", protocol = "grpc", port = 4317 } }
 
 # ------------------------------------------------------------------------------
+# RATE LIMITING (full mode)
+#
+# Off unless a limit is declared. `max` is a ceiling for every limit (the
+# slower rate and the smaller burst win), `default` covers a service without
+# its own `rateLimit`, and `perClientIp` counts every call before routing and
+# login. A route may add its own `rateLimit` next to its service's budget, or
+# `"unlimited"` to stay out of the service budget. Set `mode = "shadow"` to
+# measure without rejecting anyone.
+#
+# Counts live in Redis, shared by every replica. A restart keeps them.
+# ------------------------------------------------------------------------------
+
+# [api.rateLimit]
+# mode = "enforce"
+# max = { requests = 1000, periodSecs = 60 }
+# default = { requests = 300, periodSecs = 60 }
+# perClientIp = { requests = 600, periodSecs = 60 }
+# keyPrefix = "myc:rl"
+# ipv6PrefixLength = 64
+# headers = "draft"
+# failureMode = "open"
+# backendTimeoutMs = 100
+
+# ------------------------------------------------------------------------------
 # API GATEWAY ROUTE CONFIGURATION
 #
 # Downstream routes are declared here, not via a REST call -- there is no
@@ -645,6 +669,7 @@ level = "mycelium_base=info,myc_api=info,myc_diesel=info,myc_config=info,myc_cor
 #protocol = "https"
 #discoverable = false
 #healthCheckPath = "/health"
+#rateLimit = { requests = 300, periodSecs = 60 }
 #
 #[[service-01.secret]]
 #name = "service-01-query-token"
@@ -686,6 +711,15 @@ level = "mycelium_base=info,myc_api=info,myc_diesel=info,myc_config=info,myc_cor
 #secretName = "service-01-authorization-header"
 #acceptInsecureRouting = true
 #methods = ["GET"]
+#
+## Rate limit on one route: it counts on top of the service budget, and
+## `"unlimited"` (instead of a table) keeps the route out of that budget. The
+## global `max` ceiling applies to both. See the book chapter "Rate Limiting".
+#[[service-01.path]]
+#group = "public"
+#path = "/export"
+#methods = ["GET"]
+#rateLimit = { requests = 100, periodSecs = 60, burst = 10 }
 #
 ## Retry transient downstream failures. Only idempotent methods (GET, HEAD,
 ## OPTIONS, PUT, DELETE, TRACE) are retried unless `retryNonIdempotent` is

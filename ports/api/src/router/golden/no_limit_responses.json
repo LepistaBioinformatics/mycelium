@@ -1,0 +1,114 @@
+[
+  {
+    "body": "",
+    "headers": [
+      [
+        "content-length",
+        "0"
+      ],
+      [
+        "content-type",
+        "application/octet-stream"
+      ]
+    ],
+    "label": "ok",
+    "status": 200
+  },
+  {
+    "body": "",
+    "headers": [
+      [
+        "content-length",
+        "0"
+      ],
+      [
+        "content-type",
+        "application/octet-stream"
+      ],
+      [
+        "ratelimit",
+        "\"downstream\";r=5"
+      ]
+    ],
+    "label": "merged",
+    "status": 200
+  },
+  {
+    "body": "",
+    "headers": [
+      [
+        "content-length",
+        "0"
+      ],
+      [
+        "content-type",
+        "application/octet-stream"
+      ]
+    ],
+    "label": "flaky",
+    "status": 503
+  },
+  {
+    "body": "{\"msg\":\"MethodNotAllowed\",\"status\":405,\"message\":\"Invalid HTTP method or not allowed for this route\"}",
+    "headers": [
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "label": "method_refused",
+    "status": 405
+  },
+  {
+    "body": "{\"msg\":\"BadRequest\",\"status\":400,\"message\":\"Request path does not match any service\"}",
+    "headers": [
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "label": "unknown_service",
+    "status": 400
+  },
+  {
+    "body": "{\"msg\":\"Unauthorized\",\"status\":401,\"message\":\"Unable to parse Authorization header\"}",
+    "headers": [
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "label": "protected_without_token",
+    "status": 401
+  },
+  {
+    "body": "",
+    "headers": [
+      [
+        "content-length",
+        "0"
+      ],
+      [
+        "content-type",
+        "application/octet-stream"
+      ]
+    ],
+    "label": "forwarded_for",
+    "status": 200
+  },
+  {
+    "body": "",
+    "headers": [
+      [
+        "content-length",
+        "0"
+      ],
+      [
+        "content-type",
+        "application/octet-stream"
+      ]
+    ],
+    "label": "internal_headers_from_a_remote_peer",
+    "status": 200
+  }
+]

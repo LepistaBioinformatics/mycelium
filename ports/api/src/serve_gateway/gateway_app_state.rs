@@ -5,7 +5,8 @@ use crate::{
     license_verification_policy::LicenseVerificationPolicy,
     middleware::StaffBootstrapClaimed, models::config_handler::ConfigHandler,
     openapi_processor::ServiceOpenApiSchema,
-    profile_signing::PreparedProfileSigning, webapp::ServedWebapp,
+    profile_signing::PreparedProfileSigning, rate_limit::PreparedRateLimiting,
+    webapp::ServedWebapp,
 };
 
 use actix_web::web;
@@ -39,6 +40,7 @@ pub(crate) struct GatewayAppState {
 #[derive(Clone)]
 pub(crate) struct BootPreparedState {
     pub(crate) profile_signing: PreparedProfileSigning,
+    pub(crate) rate_limit: PreparedRateLimiting,
     pub(crate) location_resolver: Arc<dyn LoginLocationResolving>,
     pub(crate) service_templates: web::Data<Option<ServiceTemplates>>,
     pub(crate) staff_bootstrap_claimed: web::Data<StaffBootstrapClaimed>,

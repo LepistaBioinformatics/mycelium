@@ -2,6 +2,7 @@ pub use super::identity_source::IdentitySource;
 
 use super::{
     http::HttpMethod, http_secret::HttpSecret,
+    rate_limit::route_rate_limit::RouteRateLimit,
     route_retry_policy::RouteRetryPolicy, security_group::SecurityGroup,
     service::Service,
 };
@@ -77,6 +78,15 @@ pub struct Route {
     /// request is sent once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry: Option<RouteRetryPolicy>,
+
+    /// Rate limit for this route (`"unlimited"` or a policy). Without it the
+    /// route only counts against its service's budget.
+    #[serde(
+        default,
+        rename = "rateLimit",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub rate_limit: Option<RouteRateLimit>,
 }
 
 impl Route {
@@ -118,6 +128,7 @@ impl Route {
             callbacks,
             identity_source,
             retry: None,
+            rate_limit: None,
         }
     }
 
@@ -322,6 +333,7 @@ mod tests {
             routes: vec![],
             health_status: HealthStatus::Unknown,
             health_check_path: "/health".to_string(),
+            rate_limit: None,
             discoverable: None,
             service_type: None,
             is_context_api: None,
@@ -345,6 +357,7 @@ mod tests {
             callbacks: None,
             identity_source: None,
             retry: None,
+            rate_limit: None,
         }
     }
 
@@ -593,6 +606,7 @@ mod tests {
             callbacks: None,
             identity_source: None,
             retry: None,
+            rate_limit: None,
         }
     }
 
@@ -607,6 +621,7 @@ mod tests {
             routes: vec![],
             health_status: HealthStatus::Unknown,
             health_check_path: "/health".to_string(),
+            rate_limit: None,
             discoverable: None,
             service_type: None,
             is_context_api: None,
@@ -779,5 +794,19 @@ mod tests {
         let resolved_secret = result.unwrap();
         assert!(resolved_secret.is_some());
         assert_eq!(resolved_secret.unwrap(), secret);
+    }
+
+    #[test]
+    fn an_invalid_route_rate_limit_fails_naming_the_field() {
+        let json = r#"{
+            "group": "public",
+            "path": "/x",
+            "methods": ["GET"],
+            "rateLimit": { "requests": 0, "periodSecs": 60 }
+        }"#;
+
+        let err = serde_json::from_str::<Route>(json).unwrap_err().to_string();
+
+        assert!(err.contains("rateLimit.requests"), "{err}");
     }
 }

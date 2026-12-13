@@ -372,6 +372,24 @@ pub enum NativeErrorCodes {
     /// is_native: true
     ///
     MYC00045,
+
+    ///
+    /// code: "MYC00046",
+    /// message: "Rate limit exceeded.",
+    /// details: "Dispatched by the gateway router when a caller exceeds a route, service, default, max or perClientIp rate limit. Returned with HTTP 429 and a `Retry-After` header (seconds, rounded up, never 0) plus the `RateLimit*` headers when `api.rateLimit.headers` is `draft`.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00046,
+
+    ///
+    /// code: "MYC00047",
+    /// message: "Rate limit backend unavailable.",
+    /// details: "Dispatched when `api.rateLimit.failureMode` is `closed` and the rate limit storage cannot answer in time. The request is not forwarded. Returned with HTTP 503.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00047,
 }
 
 impl NativeErrorCodes {
@@ -434,6 +452,8 @@ impl NativeErrorCodes {
             Self::MYC00043 => "MYC00043",
             Self::MYC00044 => "MYC00044",
             Self::MYC00045 => "MYC00045",
+            Self::MYC00046 => "MYC00046",
+            Self::MYC00047 => "MYC00047",
         }
     }
 
@@ -677,6 +697,18 @@ impl NativeErrorCodes {
                 "Invalid guest flag.".to_string(),
                 true,
             )?.with_details("Dispatched when a permit or deny flag sent for a guest of a subscription account does not match `^[a-z0-9][a-z0-9._:-]{0,63}$` (lowercase letters, digits, `.`, `_`, `:`, `-`; starting with a letter or digit; at most 64 characters). The message names the first invalid flag; nothing is stored.".to_string())),
+            Self::MYC00046 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                46,
+                "Rate limit exceeded.".to_string(),
+                true,
+            )?.with_details("Dispatched by the gateway router when a caller exceeds a route, service, default, max or perClientIp rate limit. Returned with HTTP 429 and a `Retry-After` header (seconds, rounded up, never 0) plus the `RateLimit*` headers when `api.rateLimit.headers` is `draft`.".to_string())),
+            Self::MYC00047 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                47,
+                "Rate limit backend unavailable.".to_string(),
+                true,
+            )?.with_details("Dispatched when `api.rateLimit.failureMode` is `closed` and the rate limit storage cannot answer in time. The request is not forwarded. Returned with HTTP 503.".to_string())),
         }
     }
 
