@@ -2493,7 +2493,7 @@ checksum = "e94e1e6445d314f972ff7395df2de295fe51b71821694f0b0e1e79c4f12c8577"
 
 [[package]]
 name = "myc-core"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "argon2",
  "async-trait",
@@ -2534,7 +2534,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-adapters-shared-lib"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "myc-core",
  "mycelium-base",
@@ -2547,7 +2547,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-api"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "actix-cors",
  "actix-files",
@@ -2642,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-base"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "regex",
  "serde",
@@ -2653,7 +2653,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-cli"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "clap",
  "env_logger 0.10.2",
@@ -2675,7 +2675,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-config"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "aws-lc-rs",
  "keyring",
@@ -2692,7 +2692,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-diesel"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2714,7 +2714,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-diesel-sqlite"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2735,7 +2735,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-federation-client"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "myc-core",
@@ -2750,7 +2750,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-geoip"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "maxminddb",
  "myc-core",
@@ -2760,7 +2760,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-http-tools"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "actix-web",
  "actix-web-httpauth",
@@ -2795,7 +2795,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-key-value"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "futures",
@@ -2816,7 +2816,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-memory-db"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "http 1.4.2",
@@ -2834,7 +2834,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-moka-cache"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "moka",
@@ -2847,9 +2847,10 @@ dependencies = [
 
 [[package]]
 name = "mycelium-notifier"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "chrono",
  "html2text",
  "lazy_static",
@@ -2871,7 +2872,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-openapi"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "mycelium-base",
  "serde",
@@ -2882,7 +2883,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-postgres-kv"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2900,7 +2901,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-service"
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "env_logger 0.10.2",

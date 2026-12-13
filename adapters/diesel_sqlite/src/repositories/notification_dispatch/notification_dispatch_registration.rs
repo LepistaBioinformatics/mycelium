@@ -169,6 +169,7 @@ mod tests {
                     subject: "Invoice ready".to_string(),
                     body: "<p>Hello</p>".to_string(),
                     headers: vec![],
+                    attachments: vec![],
                 });
                 let dispatch = NewNotificationDispatch {
                     id: message.id,

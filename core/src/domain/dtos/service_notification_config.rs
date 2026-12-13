@@ -1,3 +1,11 @@
+use super::{
+    mime_type_pattern::MimeTypePattern,
+    service_attachment_policy::{
+        default_allowed_attachment_types, default_denied_attachment_types,
+        default_max_attachment_bytes, ServiceAttachmentPolicy,
+    },
+};
+
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -42,6 +50,10 @@ pub enum RecipientPolicy {
 /// templates = ["invoice-ready"]
 /// quotaPerHour = 100
 /// maxRecipientsPerMessage = 10
+/// maxAttachments = 0                 # 0 = attachments off (default)
+/// maxAttachmentBytes = 5242880       # total decoded bytes per message
+/// allowedAttachmentTypes = ["application/pdf", "text/csv"]
+/// deniedAttachmentTypes = ["text/html"]
 /// ```
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", try_from = "ServiceNotificationConfigRaw")]
@@ -70,6 +82,10 @@ pub struct ServiceNotificationConfig {
     pub quota_per_hour: u32,
 
     pub max_recipients_per_message: u32,
+
+    /// Attachment settings, flat in the TOML block.
+    #[serde(flatten)]
+    pub attachments: ServiceAttachmentPolicy,
 }
 
 /// Raw config, validated into `ServiceNotificationConfig`.
@@ -89,6 +105,14 @@ struct ServiceNotificationConfigRaw {
     quota_per_hour: u32,
     #[serde(default = "default_max_recipients_per_message")]
     max_recipients_per_message: u32,
+    #[serde(default)]
+    max_attachments: u32,
+    #[serde(default = "default_max_attachment_bytes")]
+    max_attachment_bytes: u64,
+    #[serde(default = "default_allowed_attachment_types")]
+    allowed_attachment_types: Vec<MimeTypePattern>,
+    #[serde(default = "default_denied_attachment_types")]
+    denied_attachment_types: Vec<MimeTypePattern>,
 }
 
 fn default_quota_per_hour() -> u32 {
@@ -110,6 +134,15 @@ impl TryFrom<ServiceNotificationConfigRaw> for ServiceNotificationConfig {
         validate_lists(&config)?;
         validate_quotas(&config)?;
 
+        let attachments = ServiceAttachmentPolicy {
+            max_attachments: config.max_attachments,
+            max_attachment_bytes: config.max_attachment_bytes,
+            allowed_attachment_types: config.allowed_attachment_types,
+            denied_attachment_types: config.denied_attachment_types,
+        };
+
+        attachments.validate(config.max_recipients_per_message)?;
+
         Ok(Self {
             sender_tag: config.sender_tag,
             display_name: config.display_name,
@@ -120,6 +153,7 @@ impl TryFrom<ServiceNotificationConfigRaw> for ServiceNotificationConfig {
             templates: config.templates,
             quota_per_hour: config.quota_per_hour,
             max_recipients_per_message: config.max_recipients_per_message,
+            attachments,
         })
     }
 }
@@ -233,6 +267,47 @@ mod tests {
         assert_eq!(config.templates, vec!["invoice-ready".to_string()]);
         assert_eq!(config.quota_per_hour, 100);
         assert_eq!(config.max_recipients_per_message, 10);
+    }
+
+    #[test]
+    fn attachments_are_off_by_default() {
+        let config = parse(VALID).unwrap();
+
+        assert!(!config.attachments.enabled());
+        assert_eq!(config.attachments.max_attachment_bytes, 5 * 1024 * 1024);
+        assert!(config.attachments.accepts_type("application/pdf"));
+        assert!(!config.attachments.accepts_type("text/html"));
+    }
+
+    #[test]
+    fn attachment_settings_round_trip_through_json() {
+        let toml = format!(
+            "{VALID}\nmaxAttachments = 3\nmaxAttachmentBytes = 1024\n\
+             allowedAttachmentTypes = [\"application/*\"]\n\
+             deniedAttachmentTypes = []"
+        );
+        let config = parse(&toml).unwrap();
+
+        let json = serde_json::to_value(&config).unwrap();
+        let decoded: ServiceNotificationConfig =
+            serde_json::from_value(json.to_owned()).unwrap();
+
+        assert_eq!(json["maxAttachments"], 3);
+        assert_eq!(decoded, config);
+        assert!(decoded.attachments.accepts_type("application/zip"));
+    }
+
+    #[test]
+    fn rejects_invalid_attachment_settings() {
+        for extra in [
+            "maxAttachments = 11",
+            "maxAttachments = 1\nmaxAttachmentBytes = 0",
+            "maxAttachments = 1\nmaxAttachmentBytes = 20971520",
+            "allowedAttachmentTypes = [\"pdf\"]",
+            "deniedAttachmentTypes = [\"text/html; charset=utf-8\"]",
+        ] {
+            assert!(parse(&format!("{VALID}\n{extra}")).is_err(), "{extra}");
+        }
     }
 
     #[test]

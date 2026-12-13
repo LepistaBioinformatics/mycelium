@@ -1,4 +1,7 @@
-use super::build_lettre_header::build_lettre_header;
+use super::{
+    build_lettre_attachments::build_lettre_attachments,
+    build_lettre_header::build_lettre_header,
+};
 
 use lettre::{
     message::{header::ContentType, MessageBuilder},
@@ -49,14 +52,23 @@ pub(crate) fn build_lettre_message(
     let builder = LettreMessage::builder()
         .from(from_addr)
         .to(to_addr)
-        .subject(message.to_owned().subject)
-        .header(ContentType::TEXT_HTML);
+        .subject(message.to_owned().subject);
 
-    append_custom_headers(builder, &message.headers)?
-        .body(message.to_owned().body)
-        .map_err(|e| {
-            creation_err(format!("Could not build email message: {e}"))
-        })
+    let builder = append_custom_headers(builder, &message.headers)?;
+
+    let built = match message.attachments.is_empty() {
+        true => builder
+            .header(ContentType::TEXT_HTML)
+            .body(message.body.to_owned()),
+        false => builder.multipart(build_lettre_attachments(
+            &message.body,
+            &message.attachments,
+        )?),
+    };
+
+    built.map_err(|e| {
+        creation_err(format!("Could not build email message: {e}"))
+    })
 }
 
 /// Append the `Message` extra headers, refusing any that is not allowed.
@@ -72,7 +84,9 @@ fn append_custom_headers(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use myc_core::domain::dtos::email::Email;
+    use myc_core::domain::dtos::{
+        email::Email, email_attachment::EmailAttachment,
+    };
 
     fn message_with_headers(headers: Vec<(&str, &str)>) -> Message {
         Message {
@@ -88,6 +102,7 @@ mod tests {
                 .into_iter()
                 .map(|(name, value)| (name.to_string(), value.to_string()))
                 .collect(),
+            attachments: vec![],
         }
     }
 
@@ -164,6 +179,70 @@ mod tests {
 
         assert!(build_lettre_message(&in_value).is_err());
         assert!(build_lettre_message(&in_name).is_err());
+    }
+
+    fn pdf_attachment(filename: &str) -> EmailAttachment {
+        EmailAttachment {
+            filename: filename.to_string(),
+            content_type: "application/pdf".to_string(),
+            content: "JVBERi0xLjQ=".to_string(),
+        }
+    }
+
+    #[test]
+    fn message_without_attachments_is_a_single_html_part() {
+        let formatted = formatted(&message_with_headers(vec![]));
+
+        assert_eq!(formatted.matches("Content-Type:").count(), 1);
+        assert!(formatted.contains("Content-Type: text/html"));
+    }
+
+    #[test]
+    fn attachments_build_a_mixed_message_with_html_first() {
+        let mut message = message_with_headers(vec![(
+            "X-Mycelium-Source-Service",
+            "service-01",
+        )]);
+        message.attachments = vec![pdf_attachment("report.pdf")];
+
+        let formatted = formatted(&message);
+        let (head, body) = formatted.split_once("\r\n\r\n").unwrap();
+
+        assert_eq!(head.matches("Content-Type:").count(), 1, "{head}");
+        assert!(head.contains("Content-Type: multipart/mixed"), "{head}");
+        assert!(head.contains("X-Mycelium-Source-Service: service-01"));
+
+        let html = body.find("Content-Type: text/html").unwrap();
+        let pdf = body.find("Content-Type: application/pdf").unwrap();
+
+        assert!(html < pdf, "{body}");
+        assert!(body.contains("filename=\"report.pdf\""), "{body}");
+        assert!(body.contains("%PDF-1.4"), "{body}");
+    }
+
+    #[test]
+    fn non_ascii_file_name_is_encoded() {
+        let mut message = message_with_headers(vec![]);
+        message.attachments = vec![pdf_attachment("relatório.pdf")];
+
+        let formatted = formatted(&message);
+
+        assert!(formatted.contains("filename*"), "{formatted}");
+        assert!(!formatted.contains("relatório"), "{formatted}");
+    }
+
+    #[test]
+    fn invalid_queued_attachment_is_an_error() {
+        let mut bad_type = message_with_headers(vec![]);
+        bad_type.attachments = vec![pdf_attachment("report.pdf")];
+        bad_type.attachments[0].content_type = "not a type".to_string();
+
+        let mut bad_content = message_with_headers(vec![]);
+        bad_content.attachments = vec![pdf_attachment("report.pdf")];
+        bad_content.attachments[0].content = "%%%".to_string();
+
+        assert!(build_lettre_message(&bad_type).is_err());
+        assert!(build_lettre_message(&bad_content).is_err());
     }
 
     #[test]

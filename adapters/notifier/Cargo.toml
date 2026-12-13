@@ -2,7 +2,7 @@
 name = "mycelium-notifier"
 description = "Provide message adapters to the mycelium project."
 
-version = "11.1.0-rc.3"
+version = "11.1.0-rc.4"
 
 edition.workspace = true
 authors.workspace = true
@@ -24,6 +24,7 @@ local-transport = ["lettre/file-transport", "dep:html2text"]
 [dependencies]
 
 async-trait.workspace = true
+base64.workspace = true
 chrono.workspace = true
 html2text = { workspace = true, optional = true }
 lazy_static.workspace = true
