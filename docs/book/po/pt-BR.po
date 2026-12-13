@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Mycelium API Gateway Documentation\n"
-"POT-Creation-Date: 2026-12-11T06:41:44-03:00\n"
+"POT-Creation-Date: 2026-12-13T18:19:03-03:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3058,10 +3058,49 @@ msgstr ""
 "limiting.md)."
 
 #: src/26-postgres-only-mode.md:144
+msgid ""
+"When a limit is declared, the gateway looks for the table and the function "
+"at boot and refuses to start if either is missing. On a database created "
+"before this feature, apply the migration first."
+msgstr ""
+"Quando um limite é declarado, o gateway procura a tabela e a função na "
+"inicialização e se recusa a iniciar se alguma delas faltar. Em um banco "
+"criado antes desta funcionalidade, aplique a migração primeiro."
+
+#: src/26-postgres-only-mode.md:148
+msgid ""
+"Rate limit decisions use their own pool of 8 connections per replica, apart "
+"from the main pool, so a flood of decisions cannot take connections from the "
+"rest of the gateway. When all 8 are busy for longer than `backendTimeoutMs`, "
+"the decision counts as a store failure and follows `failureMode`. Count "
+"these connections in `max_connections`, and prefer full mode when the store "
+"cannot keep up (see `rate_limit.backend.duration`)."
+msgstr ""
+"As decisões da limitação de taxa usam um pool próprio de 8 conexões por "
+"réplica, separado do pool principal, de modo que uma enxurrada de decisões "
+"não tira conexões do restante do gateway. Quando as 8 ficam ocupadas por "
+"mais tempo que `backendTimeoutMs`, a decisão conta como falha do "
+"armazenamento e segue o `failureMode`. Inclua essas conexões no "
+"`max_connections` e prefira o modo full quando o armazenamento não der "
+"conta (veja `rate_limit.backend.duration`)."
+
+#: src/26-postgres-only-mode.md:155
+msgid ""
+"Every allowed request updates its row and the row's `expires_at`, which is "
+"indexed, so the table and its index grow dead tuples as fast as the traffic. "
+"Expired rows are deleted once a minute. On a busy gateway, make autovacuum "
+"visit the table more often:"
+msgstr ""
+"Toda requisição permitida atualiza sua linha e o `expires_at` da linha, que "
+"é indexado, então a tabela e seu índice acumulam tuplas mortas no ritmo do "
+"tráfego. As linhas expiradas são removidas uma vez por minuto. Em um "
+"gateway movimentado, faça o autovacuum visitar a tabela com mais frequência:"
+
+#: src/26-postgres-only-mode.md:167
 msgid "Known limitations / trade-offs"
 msgstr "Limitações conhecidas / trade-offs"
 
-#: src/26-postgres-only-mode.md:146
+#: src/26-postgres-only-mode.md:169
 msgid ""
 "**Cache reads/writes hit PostgreSQL.** Redis exists precisely to keep these "
 "off the hot database path; in postgres-only they add load to your primary "
@@ -3073,7 +3112,7 @@ msgstr ""
 "Aceitável para a maioria das cargas de trabalho, mas dimensione o banco de "
 "dados de acordo."
 
-#: src/26-postgres-only-mode.md:149
+#: src/26-postgres-only-mode.md:172
 msgid ""
 "**Failed-email retry latency equals `visibilityTimeoutSecs`.** Claim-safety "
 "and retry back-off are the same knob (both key off the `attempted` column), "
@@ -3084,7 +3123,7 @@ msgstr ""
 "retentativa são o mesmo ajuste (ambos dependem da coluna `attempted`), "
 "portanto não podem ser curtos de forma independente. Ajuste via `[queue]`."
 
-#: src/26-postgres-only-mode.md:152
+#: src/26-postgres-only-mode.md:175
 msgid ""
 "**No Vault requirement change.** Secrets resolve exactly as in full mode "
 "(operator-provided or Vault); postgres-only does **not** auto-generate "

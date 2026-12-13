@@ -1,11 +1,27 @@
 use diesel::{
     r2d2::{ConnectionManager, CustomizeConnection, Error as R2d2Error, Pool},
-    PgConnection, RunQueryDsl,
+    sql_types::Bool,
+    PgConnection, QueryableByName, RunQueryDsl,
 };
 use mycelium_base::utils::errors::{creation_err, MappedErrors};
 use std::time::Duration;
 
 const POOL_SIZE: u32 = 8;
+
+/// The migration that creates what `RATE_LIMIT_SCHEMA_SQL` looks for.
+const RATE_LIMIT_MIGRATION: &str = "20261210_01_rate_limit_state.sql";
+
+const RATE_LIMIT_SCHEMA_SQL: &str =
+    "SELECT to_regclass('rate_limit_state') IS NOT NULL \
+     AND to_regprocedure(\
+         'rate_limit_consume(text[], bigint[], bigint[], boolean[])'\
+     ) IS NOT NULL AS ready";
+
+#[derive(QueryableByName)]
+struct SchemaReadiness {
+    #[diesel(sql_type = Bool)]
+    ready: bool,
+}
 
 /// Dedicated pool for rate limit checks, apart from the main pool, so a
 /// rate limit burst never takes connections from the rest of the gateway.
@@ -45,19 +61,44 @@ pub fn build_rate_limit_pool(
         .build_unchecked(manager))
 }
 
-/// Opens one connection within `timeout`, so the boot fails fast when the
-/// database is unreachable, instead of failing on the first decision.
+/// Opens one connection within `timeout` and looks for the rate limit table
+/// and function, so the boot fails fast when the database is unreachable or
+/// the migration was not applied, instead of failing on every decision.
 pub async fn check_rate_limit_pool(
     pool: &RateLimitPool,
     timeout: Duration,
 ) -> Result<(), MappedErrors> {
     let pool = pool.clone();
-    tokio::task::spawn_blocking(move || pool.get_timeout(timeout).map(drop))
-        .await
-        .map_err(|err| {
-            creation_err(format!("Rate limit check task failed: {err}"))
-        })?
-        .map_err(|err| {
+    tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get_timeout(timeout).map_err(|err| {
             creation_err(format!("Rate limit database unreachable: {err}"))
-        })
+        })?;
+
+        check_rate_limit_schema(&mut conn)
+    })
+    .await
+    .map_err(|err| {
+        creation_err(format!("Rate limit check task failed: {err}"))
+    })?
+}
+
+/// Fails when `rate_limit_state` or `rate_limit_consume` is missing from the
+/// database this connection sees.
+pub fn check_rate_limit_schema(
+    conn: &mut PgConnection,
+) -> Result<(), MappedErrors> {
+    let readiness = diesel::sql_query(RATE_LIMIT_SCHEMA_SQL)
+        .get_result::<SchemaReadiness>(conn)
+        .map_err(|err| {
+            creation_err(format!("Rate limit schema check failed: {err}"))
+        })?;
+
+    match readiness.ready {
+        true => Ok(()),
+        false => creation_err(format!(
+            "Rate limit table or function not found: apply the migration \
+             {RATE_LIMIT_MIGRATION}"
+        ))
+        .as_error(),
+    }
 }

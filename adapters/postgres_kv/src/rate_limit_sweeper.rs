@@ -36,6 +36,11 @@ async fn run_rate_limit_sweeper(pool: RateLimitPool, interval_secs: u64) {
 
 /// Deletes expired rows ten thousand at a time, so no single statement holds
 /// the table for long.
+///
+/// A row locked by a decision in flight is skipped and left for the next
+/// sweep: the sweeper never waits on `rate_limit_consume`, so the two cannot
+/// deadlock. The expiry is tested again on delete, so a row is removed only
+/// while it is still expired.
 pub fn sweep_expired_rate_limit_rows(pool: &RateLimitPool) {
     let Ok(mut conn) = pool.get() else {
         tracing::error!("Failed to get DB connection for rate limit sweep");
@@ -46,10 +51,12 @@ pub fn sweep_expired_rate_limit_rows(pool: &RateLimitPool) {
         let batch = sql_query(
             "WITH doomed AS (\
                  SELECT ctid FROM rate_limit_state \
-                 WHERE expires_at <= now() LIMIT $1\
+                 WHERE expires_at <= now() LIMIT $1 \
+                 FOR UPDATE SKIP LOCKED\
              ), gone AS (\
                  DELETE FROM rate_limit_state \
-                 WHERE ctid IN (SELECT ctid FROM doomed) RETURNING 1\
+                 WHERE ctid IN (SELECT ctid FROM doomed) \
+                 AND expires_at <= now() RETURNING 1\
              ) SELECT COUNT(*)::bigint AS deleted FROM gone",
         )
         .bind::<BigInt, _>(SWEEP_BATCH_SIZE)

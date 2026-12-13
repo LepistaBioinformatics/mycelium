@@ -141,6 +141,29 @@ come with the base schema (`adapters/diesel_postgres/sql/up.sql`) and with the
 incremental migration `20261210_01_rate_limit_state.sql`. See
 [Rate Limiting](./34-rate-limiting.md).
 
+When a limit is declared, the gateway looks for the table and the function at
+boot and refuses to start if either is missing. On a database created before
+this feature, apply the migration first.
+
+Rate limit decisions use their own pool of 8 connections per replica, apart
+from the main pool, so a flood of decisions cannot take connections from the
+rest of the gateway. When all 8 are busy for longer than `backendTimeoutMs`,
+the decision counts as a store failure and follows `failureMode`. Count these
+connections in `max_connections`, and prefer full mode when the store cannot
+keep up (see `rate_limit.backend.duration`).
+
+Every allowed request updates its row and the row's `expires_at`, which is
+indexed, so the table and its index grow dead tuples as fast as the traffic.
+Expired rows are deleted once a minute. On a busy gateway, make autovacuum
+visit the table more often:
+
+```sql
+ALTER TABLE rate_limit_state SET (
+    autovacuum_vacuum_scale_factor = 0,
+    autovacuum_vacuum_threshold = 10000
+);
+```
+
 ## Known limitations / trade-offs
 
 - **Cache reads/writes hit PostgreSQL.** Redis exists precisely to keep these

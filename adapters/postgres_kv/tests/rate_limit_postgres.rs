@@ -7,7 +7,7 @@
 use diesel::{
     sql_query,
     sql_types::{BigInt, Text},
-    QueryableByName, RunQueryDsl,
+    Connection, QueryableByName, RunQueryDsl,
 };
 use myc_core::domain::{
     dtos::{
@@ -233,6 +233,41 @@ async fn sweeper_removes_only_expired_rows() {
 }
 
 #[tokio::test]
+async fn sweeper_skips_a_row_locked_by_a_decision() {
+    let Some(url) = database_url() else { return };
+    let db = pool(&url);
+    let locked = format!("{{sweep-test}}:locked:{}", Uuid::new_v4());
+    let free = format!("{{sweep-test}}:free:{}", Uuid::new_v4());
+    let mut conn = db.get().unwrap();
+    sql_query(
+        "INSERT INTO rate_limit_state (key, tat_us, expires_at) VALUES \
+         ($1, 1, now() - interval '1 hour'), ($2, 1, now() - interval '1 hour')",
+    )
+    .bind::<Text, _>(&locked)
+    .bind::<Text, _>(&free)
+    .execute(&mut conn)
+    .unwrap();
+    // Holds the row the way `rate_limit_consume` does while it decides.
+    conn.begin_test_transaction().unwrap();
+    sql_query("SELECT 1 FROM rate_limit_state WHERE key = $1 FOR UPDATE")
+        .bind::<Text, _>(&locked)
+        .execute(&mut conn)
+        .unwrap();
+    let started = std::time::Instant::now();
+
+    myc_postgres_kv::rate_limit_sweeper::sweep_expired_rate_limit_rows(&db);
+
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert_eq!(read_tat(&db, &free), None);
+    assert_eq!(read_tat(&db, &locked), Some(1));
+
+    drop(conn);
+    myc_postgres_kv::rate_limit_sweeper::sweep_expired_rate_limit_rows(&db);
+
+    assert_eq!(read_tat(&db, &locked), None);
+}
+
+#[tokio::test]
 async fn statement_timeout_caps_a_slow_query() {
     let Some(url) = database_url() else { return };
     // The statement timeout is twice the backend timeout: 1 s here.
@@ -274,6 +309,41 @@ async fn the_boot_check_fails_fast_when_the_database_is_unreachable() {
 
     assert!(checked.is_err());
     assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+#[tokio::test]
+async fn the_boot_check_passes_when_the_migration_is_applied() {
+    let Some(url) = database_url() else { return };
+
+    let checked = myc_postgres_kv::rate_limit_pool::check_rate_limit_pool(
+        &pool(&url),
+        Duration::from_secs(5),
+    )
+    .await;
+
+    assert!(checked.is_ok(), "{checked:?}");
+}
+
+#[tokio::test]
+async fn the_boot_check_names_the_migration_when_it_is_missing() {
+    let Some(url) = database_url() else { return };
+    let db = pool(&url);
+    let mut conn = db.get().unwrap();
+    // A search path without the table and the function stands in for a
+    // database where the migration was never applied.
+    conn.begin_test_transaction().unwrap();
+    sql_query("SET LOCAL search_path TO pg_catalog")
+        .execute(&mut conn)
+        .unwrap();
+
+    let checked =
+        myc_postgres_kv::rate_limit_pool::check_rate_limit_schema(&mut conn);
+
+    let message = checked.unwrap_err().to_string();
+    assert!(
+        message.contains("20261210_01_rate_limit_state.sql"),
+        "{message}"
+    );
 }
 
 /// One call to route `index` of a service with five routes: the route lock
