@@ -16,7 +16,9 @@ use crate::{
         },
     },
     models::AccountLifeCycle,
-    use_cases::role_scoped::beginner::user::ensure_principal_user_by_email,
+    use_cases::role_scoped::beginner::user::{
+        ensure_principal_user_by_email, resolve_second_factor_holder,
+    },
 };
 
 use mycelium_base::{
@@ -103,7 +105,9 @@ async fn pending_enrollment(
 }
 
 /// Re-read after `ensure_principal_user_by_email`, whose created or
-/// upgraded user may come back with the TOTP secret redacted.
+/// upgraded user may come back with the TOTP secret redacted. The secret
+/// is enrolled on the second factor holder: the account's principal when
+/// the address is a secondary one.
 async fn enrolling_user(
     email: Email,
     user_fetching_repo: Box<&dyn UserFetching>,
@@ -123,7 +127,8 @@ async fn enrolling_user(
         .await?
     {
         FetchResponseKind::Found(user) => Ok(EnsuredPrincipalUser {
-            user,
+            user: resolve_second_factor_holder(user, user_fetching_repo)
+                .await?,
             upgraded: ensured.upgraded,
         }),
         FetchResponseKind::NotFound(_) => use_case_err(format!(
@@ -497,6 +502,56 @@ mod tests {
 
         assert!(prepared.principal_upgraded);
         assert!(prepared.pending.is_some());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn enrollment_from_a_secondary_address_stores_on_the_principal(
+    ) -> Result<(), MappedErrors> {
+        let account_id = Uuid::new_v4();
+        let mut principal = principal_user();
+        principal.account = Some(mycelium_base::dtos::Parent::Id(account_id));
+        let principal_id = principal.id;
+        let mut secondary = User::new(
+            Some(Uuid::new_v4()),
+            "user-02".to_string(),
+            Email::from_string("user-02@example.com".to_string()).unwrap(),
+            None,
+            None,
+            true,
+            Local::now(),
+            None,
+            Some(mycelium_base::dtos::Parent::Id(account_id)),
+            None,
+        );
+        secondary.with_principal(false);
+
+        let mut users = user_repo(secondary);
+        users
+            .expect_get_not_redacted_principal_of_account()
+            .withf(move |id| *id == account_id)
+            .returning(move |_| {
+                Ok(FetchResponseKind::Found(principal.clone()))
+            });
+
+        let mut mfa_repo = MockUserUpdating::new();
+        mfa_repo
+            .expect_update_mfa()
+            .times(1)
+            .withf(move |id, _| Some(*id) == principal_id)
+            .returning(|_, _| Ok(UpdatingResponseKind::Updated(true)));
+
+        let pending = found(
+            prepare(
+                session_in(HostedLoginSecondFactorStage::Enrollment, None),
+                &users,
+                &mfa_repo,
+                &digest_repo(1, Arc::new(Mutex::new(None))),
+            )
+            .await?,
+        );
+
+        assert!(pending.otpauth_url.contains("user-01"));
         Ok(())
     }
 }

@@ -17,6 +17,7 @@ use crate::{
     },
     models::AccountLifeCycle,
     use_cases::{
+        role_scoped::beginner::user::resolve_second_factor_holder,
         shared::audit::emit_resource_audit_event,
         support::dispatch_notification,
     },
@@ -34,6 +35,10 @@ use mycelium_base::{
 /// audited and the target is notified by email; a failed notification is
 /// reported (`MYC00010`) after the reset is already applied, so retrying is
 /// safe.
+///
+/// The reset applies to the second factor holder: given a secondary address
+/// of an account, the account's TOTP (held by its principal) is reset and
+/// the principal address is notified.
 #[tracing::instrument(
     name = "reset_user_totp",
     fields(profile_id = %profile.acc_id),
@@ -52,11 +57,15 @@ pub async fn reset_user_totp(
     refuse_non_staff(&profile)?;
     refuse_self_reset(&profile, &target_email)?;
 
-    let target = fetch_target_user(&target_email, user_fetching_repo).await?;
-    let target_id = target.id.ok_or_else(|| {
+    let target =
+        fetch_target_user(&target_email, Box::new(*user_fetching_repo)).await?;
+    refuse_self_reset_by_id(&profile, &target)?;
+    let holder =
+        resolve_second_factor_holder(target, user_fetching_repo).await?;
+    refuse_self_reset_by_id(&profile, &holder)?;
+    let target_id = holder.id.ok_or_else(|| {
         use_case_err(format!("User has no id: {}", target_email.email()))
     })?;
-    refuse_self_reset_by_id(&profile, &target)?;
 
     user_updating_repo
         .update_mfa(
@@ -82,7 +91,7 @@ pub async fn reset_user_totp(
         vec![],
         "email/mfa-reset-by-staff",
         life_cycle_settings,
-        target_email,
+        holder.email,
         None,
         message_sending_repo,
         tenant_fetching_repo,
@@ -397,5 +406,57 @@ mod tests {
         };
 
         reset(staff, TARGET_EMAIL, &repos).await
+    }
+
+    #[tokio::test]
+    async fn staff_given_secondary_email_resets_the_account_principal(
+    ) -> Result<(), MappedErrors> {
+        const SECONDARY_EMAIL: &str = "user-02@example.com";
+        let account_id = Uuid::new_v4();
+        let principal_id = Uuid::new_v4();
+        let mut secondary = user(Uuid::new_v4(), SECONDARY_EMAIL);
+        secondary.account = Some(mycelium_base::dtos::Parent::Id(account_id));
+        let principal = user(principal_id, TARGET_EMAIL).with_principal(true);
+
+        let mut fetching = fetching_target(secondary);
+        fetching
+            .expect_get_not_redacted_principal_of_account()
+            .times(1)
+            .withf(move |id| *id == account_id)
+            .returning(move |_| {
+                Ok(FetchResponseKind::Found(principal.clone()))
+            });
+
+        let mut updating = MockUserUpdating::new();
+        updating
+            .expect_update_mfa()
+            .times(1)
+            .withf(move |id, mfa| {
+                *id == principal_id && mfa.totp == Totp::Disabled
+            })
+            .returning(|_, _| Ok(UpdatingResponseKind::Updated(true)));
+
+        let mut audit = MockResourceAuditLogRegistration::new();
+        audit
+            .expect_create()
+            .times(1)
+            .withf(move |event| event.resource_id == principal_id)
+            .returning(|_| Ok(()));
+
+        let mut messages = MockLocalMessageWrite::new();
+        messages
+            .expect_send()
+            .times(1)
+            .withf(|event| event.message.to.email() == TARGET_EMAIL)
+            .returning(|_| Ok(CreateResponseKind::Created(None)));
+
+        let repos = Repos {
+            fetching,
+            updating,
+            audit,
+            messages,
+        };
+
+        reset(profile(true, Uuid::new_v4()), SECONDARY_EMAIL, &repos).await
     }
 }

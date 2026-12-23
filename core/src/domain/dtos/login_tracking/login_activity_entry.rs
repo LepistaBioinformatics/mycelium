@@ -24,6 +24,11 @@ pub struct LoginActivityEntry {
 
     /// The device was not known for the user at login time
     pub is_new_device: bool,
+
+    /// The account address used to sign in; absent for logins recorded
+    /// before addresses were stored
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
 }
 
 impl From<LoginEvent> for LoginActivityEntry {
@@ -36,6 +41,7 @@ impl From<LoginEvent> for LoginActivityEntry {
             ip: event.ip,
             location: event.location,
             is_new_device: event.is_new_device,
+            email: event.email.map(|email| email.email()),
         }
     }
 }
@@ -47,8 +53,9 @@ impl From<LoginEvent> for LoginActivityEntry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::dtos::login_tracking::{
-        DeviceFingerprint, DeviceIdDigest, UserAgentText,
+    use crate::domain::dtos::{
+        email::Email,
+        login_tracking::{DeviceFingerprint, DeviceIdDigest, UserAgentText},
     };
     use uuid::Uuid;
 
@@ -71,6 +78,9 @@ mod tests {
             is_new_device: true,
             alert_sent: true,
             created_at: DateTime::<Utc>::UNIX_EPOCH,
+            email: Some(
+                Email::from_string("user-02@example.com".to_string()).unwrap(),
+            ),
         };
 
         let json =
@@ -82,12 +92,14 @@ mod tests {
         assert_eq!(json["os"], "linux");
         assert_eq!(json["ip"], "203.0.113.9");
         assert_eq!(json["isNewDevice"], true);
+        assert_eq!(json["email"], "user-02@example.com");
         assert_eq!(
             keys,
             [
                 "browser",
                 "channel",
                 "createdAt",
+                "email",
                 "ip",
                 "isNewDevice",
                 "location",

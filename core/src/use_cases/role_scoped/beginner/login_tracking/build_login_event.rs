@@ -1,14 +1,19 @@
-use crate::domain::dtos::login_tracking::{
-    DeviceFingerprint, DeviceNovelty, LoginChannel, LoginClientContext,
-    LoginEvent, LoginLocation,
+use crate::domain::dtos::{
+    email::Email,
+    login_tracking::{
+        DeviceFingerprint, DeviceNovelty, LoginChannel, LoginClientContext,
+        LoginEvent, LoginLocation,
+    },
 };
 
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-/// The login event to record, before any alert was sent
+/// The login event to record, before any alert was sent. `user_id` is the
+/// second factor holder; `email` the address that signed in.
 pub(super) fn build_login_event(
     user_id: Uuid,
+    email: Email,
     context: LoginClientContext,
     fingerprint: DeviceFingerprint,
     channel: LoginChannel,
@@ -28,5 +33,6 @@ pub(super) fn build_login_event(
         is_new_device: novelty == DeviceNovelty::New,
         alert_sent: false,
         created_at: now,
+        email: Some(email),
     }
 }

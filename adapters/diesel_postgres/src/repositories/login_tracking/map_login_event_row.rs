@@ -1,7 +1,10 @@
 use crate::models::login_event::LoginEventRow;
 
-use myc_core::domain::dtos::login_tracking::{
-    DeviceIdDigest, LoginEvent, LoginLocation, UserAgentText,
+use myc_core::domain::dtos::{
+    email::Email,
+    login_tracking::{
+        DeviceIdDigest, LoginEvent, LoginLocation, UserAgentText,
+    },
 };
 use mycelium_base::utils::errors::{fetching_err, MappedErrors};
 use std::net::IpAddr;
@@ -27,7 +30,7 @@ pub(super) fn login_event_to_row(event: LoginEvent) -> LoginEventRow {
         is_new_device: event.is_new_device,
         alert_sent: event.alert_sent,
         created_at: event.created_at,
-        email: None,
+        email: event.email.map(|email| email.email()),
     }
 }
 
@@ -49,7 +52,12 @@ pub(super) fn login_event_from_row(
         is_new_device: row.is_new_device,
         alert_sent: row.alert_sent,
         created_at: row.created_at,
+        email: parse_email(row.email)?,
     })
+}
+
+fn parse_email(email: Option<String>) -> Result<Option<Email>, MappedErrors> {
+    email.map(Email::from_string).transpose()
 }
 
 fn parse_ip(ip: Option<String>) -> Result<Option<IpAddr>, MappedErrors> {

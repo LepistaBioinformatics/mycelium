@@ -306,4 +306,40 @@ mod tests {
 
         Ok(())
     }
+
+    #[tokio::test]
+    async fn round_trips_the_address_used() -> Result<(), MappedErrors> {
+        let db = setup_temp_db();
+        let user_id = {
+            let mut conn = db.provider.get_pool().get().unwrap();
+            insert_user(&mut conn)
+        };
+        let registration = LoginEventRegistrationSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+        let fetching = LoginEventFetchingSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+        let mut with_email =
+            event(user_id, chrome_windows(), "203.0.113.9", false, at(10));
+        with_email.email =
+            Some(myc_core::domain::dtos::email::Email::from_string(
+                "user-02@example.com".to_string(),
+            )?);
+        let without_email =
+            event(user_id, chrome_windows(), "203.0.113.9", false, at(0));
+
+        registration.create(with_email.clone()).await?;
+        registration.create(without_email.clone()).await?;
+
+        let FetchManyResponseKind::FoundPaginated { records, .. } =
+            fetching.list_by_user(user_id, 10, 0).await?
+        else {
+            panic!("expected a paginated result");
+        };
+
+        assert_eq!(records, vec![with_email, without_email]);
+
+        Ok(())
+    }
 }

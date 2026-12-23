@@ -1,4 +1,4 @@
-use super::{fetch_registered_user, notify_totp_change};
+use super::{fetch_second_factor_holder, notify_totp_change};
 use crate::{
     domain::{
         dtos::email::Email,
@@ -26,7 +26,7 @@ pub async fn totp_start_activation(
     tenant_fetching_repo: Box<&dyn TenantFetching>,
     encryption_key_fetching_repo: Box<&dyn EncryptionKeyFetching>,
 ) -> Result<(Option<String>, Option<String>), MappedErrors> {
-    let user = fetch_registered_user(&email, user_fetching_repo).await?;
+    let user = fetch_second_factor_holder(&email, user_fetching_repo).await?;
 
     let pending = provision_pending_totp(
         &user,
@@ -39,7 +39,7 @@ pub async fn totp_start_activation(
 
     notify_totp_change(
         "email/mfa-activation-start",
-        email,
+        user.email.clone(),
         life_cycle_settings,
         message_sending_repo,
         tenant_fetching_repo,

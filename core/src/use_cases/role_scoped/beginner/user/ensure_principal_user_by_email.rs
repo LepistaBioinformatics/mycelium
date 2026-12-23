@@ -1,3 +1,4 @@
+use super::find_principal_of_secondary_user;
 use crate::domain::{
     dtos::{
         email::Email,
@@ -23,6 +24,11 @@ use mycelium_base::{
 /// inactive by the removed email-confirmation flow are activated here). A
 /// missing user is created as a minimal active principal user.
 ///
+/// A secondary user (non-principal on an account that has a principal) is
+/// one address of that account: it is returned unchanged, never promoted.
+/// A non-principal user on an account without principal is a legacy,
+/// not-yet-activated principal and is upgraded.
+///
 /// Only the upgrade reports `upgraded`: a created user has no account yet,
 /// so no profile of it can be cached.
 #[tracing::instrument(name = "ensure_principal_user_by_email", skip_all)]
@@ -41,14 +47,32 @@ pub async fn ensure_principal_user_by_email(
         {
             Ok(unchanged(user))
         }
-        FetchResponseKind::Found(user) => Ok(EnsuredPrincipalUser {
-            user: upgrade_to_active_principal(user, user_updating_repo).await?,
-            upgraded: true,
-        }),
+        FetchResponseKind::Found(user) => {
+            ensure_found_user(user, user_fetching_repo, user_updating_repo)
+                .await
+        }
         FetchResponseKind::NotFound(_) => Ok(unchanged(
             create_principal_user(email, user_registration_repo).await?,
         )),
     }
+}
+
+async fn ensure_found_user(
+    user: User,
+    user_fetching_repo: Box<&dyn UserFetching>,
+    user_updating_repo: Box<&dyn UserUpdating>,
+) -> Result<EnsuredPrincipalUser, MappedErrors> {
+    if find_principal_of_secondary_user(&user, user_fetching_repo)
+        .await?
+        .is_some()
+    {
+        return Ok(unchanged(user));
+    }
+
+    Ok(EnsuredPrincipalUser {
+        user: upgrade_to_active_principal(user, user_updating_repo).await?,
+        upgraded: true,
+    })
 }
 
 fn unchanged(user: User) -> EnsuredPrincipalUser {
@@ -399,6 +423,83 @@ mod tests {
         assert!(ensured.user.is_active);
         assert!(ensured.user.is_principal());
         assert!(!ensured.upgraded);
+
+        Ok(())
+    }
+
+    fn account_user(account_id: Uuid) -> User {
+        let email =
+            Email::from_string("user-02@example.com".to_string()).unwrap();
+        User::new(
+            Some(Uuid::new_v4()),
+            email.email(),
+            email,
+            None,
+            None,
+            true,
+            Local::now(),
+            None,
+            Some(mycelium_base::dtos::Parent::Id(account_id)),
+            Some(Provider::Internal),
+        )
+    }
+
+    fn account_fetching(
+        user: User,
+        principal: Option<User>,
+    ) -> crate::domain::entities::MockUserFetching {
+        let mut repo = crate::domain::entities::MockUserFetching::new();
+        repo.expect_get_not_redacted_user_by_email()
+            .returning(move |_| Ok(FetchResponseKind::Found(user.clone())));
+        repo.expect_get_not_redacted_principal_of_account()
+            .times(1)
+            .returning(move |_| {
+                Ok(match principal.clone() {
+                    Some(user) => FetchResponseKind::Found(user),
+                    None => FetchResponseKind::NotFound(None),
+                })
+            });
+        repo
+    }
+
+    #[tokio::test]
+    async fn secondary_user_is_returned_unchanged() -> Result<(), MappedErrors>
+    {
+        let account_id = Uuid::new_v4();
+        let secondary = account_user(account_id);
+        let principal = account_user(account_id).with_principal(true);
+
+        let ensured = ensure_principal_user_by_email(
+            secondary.email.clone(),
+            Box::new(&account_fetching(secondary.clone(), Some(principal))),
+            Box::new(&EchoUserRegistration),
+            Box::new(&UnimplementedUserUpdating),
+        )
+        .await?;
+
+        assert_eq!(ensured.user.id, secondary.id);
+        assert!(!ensured.user.is_principal());
+        assert!(!ensured.upgraded);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn legacy_non_principal_without_account_principal_is_upgraded(
+    ) -> Result<(), MappedErrors> {
+        let legacy = account_user(Uuid::new_v4());
+
+        let ensured = ensure_principal_user_by_email(
+            legacy.email.clone(),
+            Box::new(&account_fetching(legacy.clone(), None)),
+            Box::new(&EchoUserRegistration),
+            Box::new(&EchoUserUpdating),
+        )
+        .await?;
+
+        assert_eq!(ensured.user.id, legacy.id);
+        assert!(ensured.user.is_principal());
+        assert!(ensured.upgraded);
 
         Ok(())
     }

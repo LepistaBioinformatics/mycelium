@@ -13,6 +13,12 @@
 <tr>
   <td style="padding-bottom: 20px;">
     <table width="100%" cellpadding="0" cellspacing="0" border="0">
+{% if signed_in_email is defined %}
+      <tr>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">Address used</td>
+        <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{{ signed_in_email }}</td>
+      </tr>
+{% endif %}
       <tr>
         <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #777777; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top;">When</td>
         <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 6px 0;">{{ login_time }}</td>

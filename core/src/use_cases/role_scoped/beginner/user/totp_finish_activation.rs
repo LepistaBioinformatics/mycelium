@@ -1,5 +1,5 @@
 use super::{
-    fetch_registered_user, notify_totp_change, refuse_invalid_totp_code,
+    fetch_second_factor_holder, notify_totp_change, refuse_invalid_totp_code,
 };
 use crate::{
     domain::{
@@ -27,7 +27,7 @@ pub async fn totp_finish_activation(
     tenant_fetching_repo: Box<&dyn TenantFetching>,
     encryption_key_fetching_repo: Box<&dyn EncryptionKeyFetching>,
 ) -> Result<(), MappedErrors> {
-    let user = fetch_registered_user(&email, user_fetching_repo).await?;
+    let user = fetch_second_factor_holder(&email, user_fetching_repo).await?;
 
     refuse_verified_totp(&user)?;
     let step = refuse_invalid_totp_code(
@@ -50,7 +50,7 @@ pub async fn totp_finish_activation(
 
     notify_totp_change(
         "email/mfa-activation-validated",
-        email,
+        user.email.clone(),
         life_cycle_settings,
         message_sending_repo,
         tenant_fetching_repo,

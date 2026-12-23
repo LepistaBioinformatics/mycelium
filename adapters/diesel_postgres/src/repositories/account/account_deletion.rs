@@ -4,6 +4,7 @@ use crate::{
     schema::{
         account as account_model, account_tag as account_tag_model,
         guest_user_on_account as guest_user_on_account_model,
+        login_event as login_event_model,
         manager_account_on_tenant as manager_account_on_tenant_model,
         user as user_model,
     },
@@ -275,9 +276,25 @@ fn anonymize_users(
         .select(user_model::id)
         .load::<Uuid>(conn)?;
 
-    for user_id in user_ids {
-        anonymize_user(conn, user_id, now)?;
+    for user_id in &user_ids {
+        anonymize_user(conn, *user_id, now)?;
     }
+
+    forget_login_event_addresses(conn, &user_ids)
+}
+
+/// Login events of the account stay as anonymous history: the address used
+/// to sign in is cleared with the users
+fn forget_login_event_addresses(
+    conn: &mut PgConnection,
+    user_ids: &[Uuid],
+) -> Result<(), InternalError> {
+    diesel::update(
+        login_event_model::table
+            .filter(login_event_model::user_id.eq_any(user_ids)),
+    )
+    .set(login_event_model::email.eq(None::<String>))
+    .execute(conn)?;
 
     Ok(())
 }

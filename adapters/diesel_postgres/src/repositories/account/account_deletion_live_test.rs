@@ -28,7 +28,7 @@ const SCHEMA: &str = "myc_account_deletion_test";
 /// The tables the soft delete writes, as `up.sql` creates them.
 const TABLES: &str = r#"
     DROP TABLE IF EXISTS account, "user", account_tag,
-        guest_user_on_account, manager_account_on_tenant;
+        guest_user_on_account, manager_account_on_tenant, login_event;
     CREATE TABLE account (
         id UUID DEFAULT gen_random_uuid(),
         name VARCHAR(256) NOT NULL,
@@ -81,6 +81,11 @@ const TABLES: &str = r#"
         account_id UUID NOT NULL,
         created TIMESTAMPTZ DEFAULT now(),
         updated TIMESTAMPTZ DEFAULT NULL
+    );
+    CREATE TABLE login_event (
+        id UUID DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL,
+        email TEXT
     );"#;
 
 static PREPARE: Once = Once::new();
@@ -162,6 +167,14 @@ fn seed_account(pool: &DbPool, users: usize) -> Uuid {
         .execute(conn)
         .unwrap();
     }
+
+    sql_query(
+        r#"INSERT INTO login_event (user_id, email)
+           SELECT id, email FROM "user" WHERE account_id = $1"#,
+    )
+    .bind::<SqlUuid, _>(account_id)
+    .execute(conn)
+    .unwrap();
 
     account_id
 }
@@ -269,6 +282,27 @@ async fn soft_deletes_an_account_with_every_user_of_its_emails() {
         assert_eq!(user.username, user.expected);
         assert_eq!(user.email, user.expected);
     }
+
+    assert_eq!(login_event_addresses_left(&pool, account_id), 0);
+}
+
+#[derive(QueryableByName)]
+struct Count {
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    count: i64,
+}
+
+/// Login events of the account's users that still carry an address
+fn login_event_addresses_left(pool: &DbPool, account_id: Uuid) -> i64 {
+    sql_query(
+        r#"SELECT count(*) AS count FROM login_event
+           WHERE email IS NOT NULL AND user_id IN
+               (SELECT id FROM "user" WHERE account_id = $1)"#,
+    )
+    .bind::<SqlUuid, _>(account_id)
+    .get_result::<Count>(&mut pool.get().unwrap())
+    .unwrap()
+    .count
 }
 
 #[tokio::test]

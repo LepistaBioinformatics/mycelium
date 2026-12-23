@@ -4,6 +4,7 @@ use crate::{
     schema::{
         account as account_model, account_tag as account_tag_model,
         guest_user_on_account as guest_user_on_account_model,
+        login_event as login_event_model,
         manager_account_on_tenant as manager_account_on_tenant_model,
         user as user_model,
     },
@@ -276,9 +277,25 @@ fn anonymize_users(
         .select(user_model::id)
         .load::<String>(conn)?;
 
-    for user_id in user_ids {
-        anonymize_user(conn, &user_id)?;
+    for user_id in &user_ids {
+        anonymize_user(conn, user_id)?;
     }
+
+    forget_login_event_addresses(conn, &user_ids)
+}
+
+/// Login events of the account stay as anonymous history: the address used
+/// to sign in is cleared with the users
+fn forget_login_event_addresses(
+    conn: &mut SqliteConnection,
+    user_ids: &[String],
+) -> Result<(), InternalError> {
+    diesel::update(
+        login_event_model::table
+            .filter(login_event_model::user_id.eq_any(user_ids)),
+    )
+    .set(login_event_model::email.eq(None::<String>))
+    .execute(conn)?;
 
     Ok(())
 }
@@ -362,6 +379,22 @@ mod tests {
             seed_user(conn, "user-02@example.com", &account_id_text),
         ];
 
+        for user_id in &user_ids {
+            diesel::insert_into(login_event_model::table)
+                .values((
+                    login_event_model::id.eq(Uuid::new_v4().to_string()),
+                    login_event_model::user_id.eq(user_id),
+                    login_event_model::fingerprint.eq("fingerprint-01"),
+                    login_event_model::channel.eq("hosted_login"),
+                    login_event_model::is_new_device.eq(false),
+                    login_event_model::alert_sent.eq(false),
+                    login_event_model::created_at.eq("2026-12-23T00:00:00"),
+                    login_event_model::email.eq("user-01@example.com"),
+                ))
+                .execute(conn)
+                .unwrap();
+        }
+
         let response = AccountDeletionSqlDbRepository {
             db_config: db.provider.clone(),
         }
@@ -373,6 +406,14 @@ mod tests {
         .await?;
 
         assert!(matches!(response, DeletionResponseKind::Deleted));
+
+        let addresses_left = login_event_model::table
+            .filter(login_event_model::email.is_not_null())
+            .count()
+            .get_result::<i64>(conn)
+            .unwrap();
+
+        assert_eq!(addresses_left, 0);
 
         for user_id in user_ids {
             let (email, is_active) = user::table
