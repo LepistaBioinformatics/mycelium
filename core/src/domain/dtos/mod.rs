@@ -9,6 +9,8 @@ pub mod error_code_filters;
 pub mod federation;
 pub mod guest_flags_change;
 pub mod guest_flags_change_request;
+pub mod guest_flags_diff;
+pub mod guest_flags_transition;
 pub mod guest_flags_update;
 pub mod guest_role;
 pub mod guest_user;

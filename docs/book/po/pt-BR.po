@@ -7551,6 +7551,19 @@ msgstr ""
 
 #: src/15-account-types.md:257
 msgid ""
+"A flag update that changes the lists is recorded in the resource audit log "
+"as one `updated` event of the account, with the guest's user id, the role id "
+"and the flags added and removed of each kind. The guest's email is not "
+"recorded. An update that changes nothing records nothing."
+msgstr ""
+"Uma atualização de flags que altera as listas é registrada no log de "
+"auditoria de recursos como um evento `updated` da conta, com o id de usuário "
+"do convidado, o id do papel e as flags adicionadas e removidas de cada tipo. "
+"O email do convidado não é registrado. Uma atualização que não altera nada "
+"não registra nada."
+
+#: src/15-account-types.md:261
+msgid ""
 "Flags reach downstream services in `x-mycelium-profile`, as the "
 "`permitFlags` and `denyFlags` of each license record in `licensedResources`. "
 "The SDKs filter on them with `has_permit_flags` / `has_not_deny_flags` "
@@ -7563,11 +7576,11 @@ msgstr ""
 "`has_not_deny_flags` (Python), `hasPermitFlags` / `hasNotDenyFlags` "
 "(JavaScript) e `HasPermitFlags` / `HasNotDenyFlags` (Go)."
 
-#: src/15-account-types.md:262
+#: src/15-account-types.md:266
 msgid "Pending invitations and license verification"
 msgstr "Convites pendentes e verificação de licença"
 
-#: src/15-account-types.md:264
+#: src/15-account-types.md:268
 msgid ""
 "An invitation creates the guest's license right away, marked as not yet "
 "accepted. By default such a pending license already grants access, exactly "
@@ -7577,19 +7590,19 @@ msgstr ""
 "aceita. Por padrão, essa licença pendente já concede acesso, exatamente como "
 "uma aceita. O staff pode passar a exigir convites aceitos:"
 
-#: src/15-account-types.md:271
+#: src/15-account-types.md:275
 msgid "\"staff.instance.setLicenseVerification\""
 msgstr "\"staff.instance.setLicenseVerification\""
 
-#: src/15-account-types.md:272
+#: src/15-account-types.md:276
 msgid "\"requireVerifiedLicenses\""
 msgstr "\"requireVerifiedLicenses\""
 
-#: src/15-account-types.md:277
+#: src/15-account-types.md:281
 msgid "When the policy is on:"
 msgstr "Com a política ativada:"
 
-#: src/15-account-types.md:279
+#: src/15-account-types.md:283
 msgid ""
 "a pending license grants nothing on REST, JSON-RPC, MCP, downstream routes "
 "or to federation peers; a user whose only licenses are pending gets `403` "
@@ -7599,7 +7612,7 @@ msgstr ""
 "downstream nem para peers de federação; um usuário cujas licenças são todas "
 "pendentes recebe `403`, como um usuário sem licença;"
 
-#: src/15-account-types.md:281
+#: src/15-account-types.md:285
 msgid ""
 "pending licenses are removed from `x-mycelium-profile`, so downstream "
 "services never see them;"
@@ -7607,7 +7620,7 @@ msgstr ""
 "licenças pendentes são removidas de `x-mycelium-profile`, de modo que os "
 "serviços downstream nunca as veem;"
 
-#: src/15-account-types.md:282
+#: src/15-account-types.md:286
 msgid ""
 "`beginners.profile.get` still lists pending invitations, and accepting an "
 "invitation still works."
@@ -7615,7 +7628,7 @@ msgstr ""
 "`beginners.profile.get` continua listando os convites pendentes, e aceitar "
 "um convite continua funcionando."
 
-#: src/15-account-types.md:285
+#: src/15-account-types.md:289
 msgid ""
 "`staff.instance.getLicenseVerification` returns `{ requireVerifiedLicenses, "
 "updated, updatedBy }` (`updated` and `updatedBy` are absent while nothing "
@@ -7631,7 +7644,7 @@ msgstr ""
 "instância que recebeu a chamada o aplica na hora; todas as outras instâncias "
 "o adotam em até 30 segundos, sem reinício."
 
-#: src/15-account-types.md:290
+#: src/15-account-types.md:294
 msgid ""
 "The policy is **off** by default, and the gateway logs a deprecation warning "
 "at boot while it is off. The next major release turns it on by default; "
@@ -7642,11 +7655,11 @@ msgstr ""
 "versão major a ativa por padrão; ative-a agora se seus clientes já esperam "
 "que os convites sejam aceitos."
 
-#: src/15-account-types.md:294
+#: src/15-account-types.md:298
 msgid "Upgrading: guest flag columns"
 msgstr "Atualização: colunas de flags de convidado"
 
-#: src/15-account-types.md:296
+#: src/15-account-types.md:300
 msgid ""
 "Before this release, writing guest flags on PostgreSQL failed: the "
 "`permit_flags` and `deny_flags` columns of `guest_user_on_account` were "
@@ -7660,7 +7673,7 @@ msgstr ""
 "da tabela (o superusuário que executou o `up.sql`), com o mesmo `db_role` "
 "usado na instalação (padrão `service-role-mycelium`):"
 
-#: src/15-account-types.md:307
+#: src/15-account-types.md:311
 msgid ""
 "It converts both columns to `TEXT[]`, keeping existing values, and recreates "
 "the `licensed_resources` view with its grant. It is safe to run twice. Fresh "
@@ -7671,11 +7684,11 @@ msgstr ""
 "executada duas vezes com segurança. Instalações novas a recebem do `up.sql`; "
 "o SQLite (modo standalone) não exige nenhuma ação."
 
-#: src/15-account-types.md:313
+#: src/15-account-types.md:317
 msgid "Administrative roles (SystemActor)"
 msgstr "Papéis administrativos (SystemActor)"
 
-#: src/15-account-types.md:315
+#: src/15-account-types.md:319
 msgid ""
 "Every administrative route and JSON-RPC namespace is guarded by a role. In "
 "REST, the role appears as the path segment immediately after `/_adm/`."
@@ -7683,124 +7696,124 @@ msgstr ""
 "Cada rota administrativa e namespace JSON-RPC é protegido por um papel. No "
 "REST, o papel aparece como o segmento de caminho imediatamente após `/_adm/`."
 
-#: src/15-account-types.md:318
+#: src/15-account-types.md:322
 msgid "Role (`SystemActor`)"
 msgstr "Papel (`SystemActor`)"
 
-#: src/15-account-types.md:318
+#: src/15-account-types.md:322
 msgid "URL path"
 msgstr "Caminho URL"
 
-#: src/15-account-types.md:318
+#: src/15-account-types.md:322
 msgid "Typical scope"
 msgstr "Escopo típico"
 
-#: src/15-account-types.md:320
+#: src/15-account-types.md:324
 msgid "`Beginners`"
 msgstr "`Beginners`"
 
-#: src/15-account-types.md:320
+#: src/15-account-types.md:324
 msgid "`/_adm/beginners/`"
 msgstr "`/_adm/beginners/`"
 
-#: src/15-account-types.md:320
+#: src/15-account-types.md:324
 msgid "Any authenticated user — own profile, tokens, invitations"
 msgstr "Qualquer usuário autenticado — perfil próprio, tokens, convites"
 
-#: src/15-account-types.md:321
+#: src/15-account-types.md:325
 msgid "`SubscriptionsManager`"
 msgstr "`SubscriptionsManager`"
 
-#: src/15-account-types.md:321
+#: src/15-account-types.md:325
 msgid "`/_adm/subscriptions-manager/`"
 msgstr "`/_adm/subscriptions-manager/`"
 
-#: src/15-account-types.md:321
+#: src/15-account-types.md:325
 msgid "Invite guests, manage subscription accounts within a tenant"
 msgstr ""
 "Convidar convidados, gerenciar contas de assinatura dentro de um tenant"
 
-#: src/15-account-types.md:322
+#: src/15-account-types.md:326
 msgid "`UsersManager`"
 msgstr "`UsersManager`"
 
-#: src/15-account-types.md:322
+#: src/15-account-types.md:326
 msgid "`/_adm/users-manager/`"
 msgstr "`/_adm/users-manager/`"
 
-#: src/15-account-types.md:322
+#: src/15-account-types.md:326
 msgid "Approve, activate, archive, suspend user accounts (platform)"
 msgstr "Aprovar, ativar, arquivar, suspender contas de usuário (plataforma)"
 
-#: src/15-account-types.md:323
+#: src/15-account-types.md:327
 msgid "`AccountManager`"
 msgstr "`AccountManager`"
 
-#: src/15-account-types.md:323
+#: src/15-account-types.md:327
 msgid "`/_adm/account-manager/`"
 msgstr "`/_adm/account-manager/`"
 
-#: src/15-account-types.md:323
+#: src/15-account-types.md:327
 msgid "Invite guests to child accounts"
 msgstr "Convidar convidados para contas filhas"
 
-#: src/15-account-types.md:324
+#: src/15-account-types.md:328
 msgid "`GuestsManager`"
 msgstr "`GuestsManager`"
 
-#: src/15-account-types.md:324
+#: src/15-account-types.md:328
 msgid "`/_adm/guests-manager/`"
 msgstr "`/_adm/guests-manager/`"
 
-#: src/15-account-types.md:324
+#: src/15-account-types.md:328
 msgid "Create, update, delete guest roles"
 msgstr "Criar, atualizar, excluir papéis de convidado"
 
-#: src/15-account-types.md:325
+#: src/15-account-types.md:329
 msgid "`GatewayManager`"
 msgstr "`GatewayManager`"
 
-#: src/15-account-types.md:325
+#: src/15-account-types.md:329
 msgid "`/_adm/gateway-manager/`"
 msgstr "`/_adm/gateway-manager/`"
 
-#: src/15-account-types.md:325
+#: src/15-account-types.md:329
 msgid "Read-only inspection of routes and services"
 msgstr "Inspeção somente leitura de rotas e serviços"
 
-#: src/15-account-types.md:326
+#: src/15-account-types.md:330
 msgid "`SystemManager`"
 msgstr "`SystemManager`"
 
-#: src/15-account-types.md:326
+#: src/15-account-types.md:330
 msgid "`/_adm/system-manager/`"
 msgstr "`/_adm/system-manager/`"
 
-#: src/15-account-types.md:326
+#: src/15-account-types.md:330
 msgid "Error codes, outbound webhooks (platform-wide)"
 msgstr "Códigos de erro, webhooks de saída (em toda a plataforma)"
 
-#: src/15-account-types.md:327
+#: src/15-account-types.md:331
 msgid "`TenantOwner`"
 msgstr "`TenantOwner`"
 
-#: src/15-account-types.md:327
+#: src/15-account-types.md:331
 msgid "`/_adm/tenant-owner/`"
 msgstr "`/_adm/tenant-owner/`"
 
-#: src/15-account-types.md:327
+#: src/15-account-types.md:331
 msgid "Ownership-level operations on a specific tenant"
 msgstr "Operações de nível de proprietário em um tenant específico"
 
-#: src/15-account-types.md:328
+#: src/15-account-types.md:332
 msgid "`/_adm/tenant-manager/`"
 msgstr "`/_adm/tenant-manager/`"
 
-#: src/15-account-types.md:328
+#: src/15-account-types.md:332
 msgid "Delegated management within a specific tenant"
 msgstr "Gerenciamento delegado dentro de um tenant específico"
 
-#: src/15-account-types.md:330
+#: src/15-account-types.md:334
 msgid ""
 "`Staff` and `Manager` accounts additionally access the `managers.*` JSON-RPC "
 "namespace and REST paths under `/_adm/managers/`, which sit above the per-"
@@ -7810,7 +7823,7 @@ msgstr ""
 "e os caminhos REST em `/_adm/managers/`, que ficam acima da hierarquia de "
 "papéis por tenant."
 
-#: src/15-account-types.md:333
+#: src/15-account-types.md:337
 msgid ""
 "`Beginners` is not an administrative role — it is the namespace for self-"
 "service operations any authenticated user may perform."
@@ -7818,15 +7831,15 @@ msgstr ""
 "`Beginners` não é um papel administrativo — é o namespace para operações de "
 "autoatendimento que qualquer usuário autenticado pode realizar."
 
-#: src/15-account-types.md:338
+#: src/15-account-types.md:342
 msgid "Role hierarchy"
 msgstr "Hierarquia de papéis"
 
-#: src/15-account-types.md:373
+#: src/15-account-types.md:377
 msgid "How roles are enforced"
 msgstr "Como os papéis são aplicados"
 
-#: src/15-account-types.md:375
+#: src/15-account-types.md:379
 msgid ""
 "When a request arrives at an admin route (e.g. `POST /_adm/tenant-"
 "owner/...`), Mycelium:"
@@ -7834,11 +7847,11 @@ msgstr ""
 "Quando uma requisição chega a uma rota administrativa (ex.: `POST /_adm/"
 "tenant-owner/...`), o Mycelium:"
 
-#: src/15-account-types.md:377
+#: src/15-account-types.md:381
 msgid "Validates the token (JWT or connection string)."
 msgstr "Valida o token (JWT ou string de conexão)."
 
-#: src/15-account-types.md:378
+#: src/15-account-types.md:382
 msgid ""
 "Resolves the caller's profile, which includes their account type, tenant "
 "memberships, and guest roles."
@@ -7846,7 +7859,7 @@ msgstr ""
 "Resolve o perfil do chamador, que inclui o tipo de conta, associações de "
 "tenant e papéis de convidado."
 
-#: src/15-account-types.md:380
+#: src/15-account-types.md:384
 msgid ""
 "Checks whether the resolved profile satisfies the required `SystemActor` for "
 "that route."
@@ -7854,14 +7867,14 @@ msgstr ""
 "Verifica se o perfil resolvido satisfaz o `SystemActor` necessário para essa "
 "rota."
 
-#: src/15-account-types.md:381
+#: src/15-account-types.md:385
 msgid ""
 "For tenant-scoped operations, also checks the `x-mycelium-tenant-id` header."
 msgstr ""
 "Para operações com escopo por tenant, também verifica o cabeçalho `x-"
 "mycelium-tenant-id`."
 
-#: src/15-account-types.md:382
+#: src/15-account-types.md:386
 msgid ""
 "Returns `403` if the role or permission is missing; forwards to the use-case "
 "layer on match."
@@ -7869,11 +7882,11 @@ msgstr ""
 "Retorna `403` se o papel ou a permissão estiver ausente; encaminha para a "
 "camada de caso de uso em caso de correspondência."
 
-#: src/15-account-types.md:386
+#: src/15-account-types.md:390
 msgid "First staff account"
 msgstr "Primeira conta staff"
 
-#: src/15-account-types.md:388
+#: src/15-account-types.md:392
 msgid ""
 "The first `Staff` account in a fresh installation is claimed once, through a "
 "page served by the gateway. It replaces the former CLI command `myc-cli "
@@ -7883,7 +7896,7 @@ msgstr ""
 "vez, por uma página servida pelo gateway. Ela substitui o antigo comando de "
 "CLI `myc-cli accounts create-seed-account`, removido na 10.0.0."
 
-#: src/15-account-types.md:392
+#: src/15-account-types.md:396
 msgid ""
 "Set `core.accountLifeCycle.staffBootstrapSecret` in the configuration. While "
 "it is set and the instance is unclaimed, nobody can sign in."
@@ -7892,7 +7905,7 @@ msgstr ""
 "Enquanto ele estiver definido e a instância não for reivindicada, ninguém "
 "consegue entrar."
 
-#: src/15-account-types.md:394
+#: src/15-account-types.md:398
 msgid ""
 "Open `/_adm/instance/bootstrap`, enter the secret and the administrator's "
 "email, and request a code."
@@ -7900,7 +7913,7 @@ msgstr ""
 "Abra `/_adm/instance/bootstrap`, informe o segredo e o e-mail do "
 "administrador e solicite um código."
 
-#: src/15-account-types.md:396
+#: src/15-account-types.md:400
 msgid ""
 "Enter the 6-digit code sent to that email. The account is claimed as "
 "`Staff`. No session is issued (`200 {}`)."
@@ -7908,7 +7921,7 @@ msgstr ""
 "Digite o código de 6 dígitos enviado a esse e-mail. A conta é reivindicada "
 "como `Staff`. Nenhuma sessão é emitida (`200 {}`)."
 
-#: src/15-account-types.md:398
+#: src/15-account-types.md:402
 msgid ""
 "Sign in through the hosted login. When `[auth.totp] requiredFor` covers "
 "staff, this first login asks the administrator to enroll an authenticator "
@@ -7918,7 +7931,7 @@ msgstr ""
 "esse primeiro login pede que o administrador cadastre um aplicativo "
 "autenticador."
 
-#: src/15-account-types.md:401
+#: src/15-account-types.md:405
 msgid ""
 "See [Authentication Flows](./11-authentication-flows.md) for the login flow."
 msgstr ""

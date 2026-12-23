@@ -15,6 +15,7 @@ use diesel::prelude::*;
 use myc_core::domain::{
     dtos::{
         email::Email, guest_flags_change::GuestFlagsChange,
+        guest_flags_transition::GuestFlagsTransition,
         guest_user_on_account::GuestUserOnAccount,
         native_error_codes::NativeErrorCodes,
     },
@@ -149,7 +150,7 @@ impl GuestUserOnAccountUpdating for GuestUserOnAccountUpdatingSqlDbRepository {
         guest_user_id: Uuid,
         account_id: Uuid,
         change: GuestFlagsChange,
-    ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors> {
+    ) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors> {
         let conn = &mut self.db_config.get_pool().get().map_err(|e| {
             updating_err(format!("Failed to get DB connection: {}", e))
                 .with_code(NativeErrorCodes::MYC00001)
@@ -167,14 +168,17 @@ impl GuestUserOnAccountUpdating for GuestUserOnAccountUpdatingSqlDbRepository {
                 guest_user_id, account_id
             ))
             .as_error(),
-            Some(GuestFlagsRow::Written(model)) => Ok(
-                UpdatingResponseKind::Updated(guest_on_account_from_model(
-                    model,
-                )?),
-            ),
+            Some(GuestFlagsRow::Written { previous, updated }) => {
+                Ok(UpdatingResponseKind::Updated(GuestFlagsTransition {
+                    previous,
+                    guest: guest_on_account_from_model(updated)?,
+                }))
+            }
             Some(GuestFlagsRow::Unchanged(model)) => {
                 Ok(UpdatingResponseKind::NotUpdated(
-                    guest_on_account_from_model(model)?,
+                    GuestFlagsTransition::unchanged(
+                        guest_on_account_from_model(model)?,
+                    ),
                     "Guest flags unchanged".to_string(),
                 ))
             }

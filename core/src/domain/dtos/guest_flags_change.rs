@@ -1,5 +1,7 @@
+use serde::Serialize;
+
 /// The permit and deny flags of a guest on an account
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
 pub struct GuestFlags {
     /// The permit flags
     pub permit: Vec<String>,

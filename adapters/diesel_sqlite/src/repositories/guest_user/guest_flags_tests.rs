@@ -16,6 +16,7 @@ use myc_core::domain::{
     dtos::{
         email::Email,
         guest_flags_change::{GuestFlags, GuestFlagsChange},
+        guest_flags_transition::GuestFlagsTransition,
         guest_role::{GuestRole, Permission},
         guest_user::GuestUser,
         guest_user_on_account::GuestUserOnAccount,
@@ -271,7 +272,7 @@ async fn change_flags(
     guests: &Guests,
     guest_user_id: Uuid,
     change: GuestFlagsChange,
-) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors> {
+) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors> {
     GuestUserOnAccountUpdatingSqlDbRepository {
         db_config: guests.db.provider.clone(),
     }
@@ -393,9 +394,14 @@ async fn replace_stores_the_lists_and_an_empty_list_as_null(
     )
     .await?;
 
-    let UpdatingResponseKind::Updated(updated) = response else {
+    let UpdatingResponseKind::Updated(GuestFlagsTransition {
+        previous,
+        guest: updated,
+    }) = response
+    else {
         panic!("expected the flags to be updated");
     };
+    assert_eq!(previous, GuestFlags::default());
     assert_eq!(updated.permit_flags, strings(&["alpha", "beta"]));
     assert_eq!(updated.deny_flags, strings(&["gamma"]));
 
@@ -428,12 +434,20 @@ async fn removing_an_absent_flag_writes_nothing() -> Result<(), MappedErrors> {
     )
     .await?;
 
-    let UpdatingResponseKind::NotUpdated(current, _) = response else {
+    let UpdatingResponseKind::NotUpdated(
+        GuestFlagsTransition {
+            previous,
+            guest: current,
+        },
+        _,
+    ) = response
+    else {
         panic!("expected the flags to be unchanged");
     };
     assert_eq!(current.guest_user_id, guests.guest_01_id);
     assert_eq!(current.permit_flags, strings(&["alpha"]));
     assert_eq!(current.deny_flags, strings(&["beta"]));
+    assert_eq!(previous, guest_flags(&["alpha"], &["beta"]));
     assert_eq!(flag_writes(&guests), 0);
 
     Ok(())
@@ -457,9 +471,17 @@ async fn partial_remove_keeps_the_other_flags() -> Result<(), MappedErrors> {
     )
     .await?;
 
-    let UpdatingResponseKind::Updated(updated) = response else {
+    let UpdatingResponseKind::Updated(GuestFlagsTransition {
+        previous,
+        guest: updated,
+    }) = response
+    else {
         panic!("expected the flags to be updated");
     };
+    assert_eq!(
+        previous,
+        guest_flags(&["alpha", "beta", "gamma"], &["delta"])
+    );
     assert_eq!(updated.permit_flags, strings(&["alpha", "gamma"]));
     assert!(updated.deny_flags.is_empty());
     assert_eq!(

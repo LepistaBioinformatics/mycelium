@@ -1,4 +1,5 @@
 use super::{
+    record_guest_flags_change::record_guest_flags_change,
     select_guest_on_account::select_guest_on_account,
     validate_guest_flags_change::validate_guest_flags_change,
 };
@@ -7,13 +8,14 @@ use crate::domain::{
     dtos::{
         account::VerboseStatus, account_type::AccountType, email::Email,
         guest_flags_change_request::GuestFlagsChangeRequest,
+        guest_flags_transition::GuestFlagsTransition,
         guest_flags_update::GuestFlagsUpdate, guest_role::Permission,
-        guest_user_on_account::GuestUserOnAccount,
         native_error_codes::NativeErrorCodes, profile::Profile,
     },
     entities::{
         AccountFetching, GuestUserOnAccountFetching,
         GuestUserOnAccountUpdating, ProfileSubjectsFetching,
+        ResourceAuditLogRegistration,
     },
 };
 
@@ -45,6 +47,10 @@ use uuid::Uuid;
 /// A change that leaves the lists as they are succeeds with `changed` false
 /// and the current lists; nothing is written.
 ///
+/// A written change records one `updated` event in the account's audit
+/// trail, with the guest's user id, the role id and the flags added and
+/// removed per kind. A change that writes nothing records nothing.
+///
 /// The result carries the updated guest's email, the one subject whose
 /// profile the update affects: the request's email, or, without it, the
 /// stored email of the guest the role resolved to.
@@ -65,6 +71,7 @@ pub async fn update_flags_from_subscription_account(
     guest_user_on_account_fetching_repo: Box<&dyn GuestUserOnAccountFetching>,
     guest_user_on_account_updating_repo: Box<&dyn GuestUserOnAccountUpdating>,
     profile_subjects_fetching_repo: Box<&dyn ProfileSubjectsFetching>,
+    audit_repo: Box<&dyn ResourceAuditLogRegistration>,
 ) -> Result<GuestFlagsUpdate, MappedErrors> {
     // ? -----------------------------------------------------------------------
     // ? Check if the current account has sufficient privileges
@@ -206,6 +213,17 @@ pub async fn update_flags_from_subscription_account(
         )
         .await?;
 
+    if let UpdatingResponseKind::Updated(ref transition) = response {
+        record_guest_flags_change(
+            audit_repo,
+            profile.acc_id,
+            tenant_id,
+            guest_role_id,
+            transition,
+        )
+        .await;
+    }
+
     Ok(into_guest_flags_update(response, guest_email))
 }
 
@@ -230,17 +248,17 @@ async fn email_of_guest(
 }
 
 fn into_guest_flags_update(
-    response: UpdatingResponseKind<GuestUserOnAccount>,
+    response: UpdatingResponseKind<GuestFlagsTransition>,
     guest_email: String,
 ) -> GuestFlagsUpdate {
     match response {
-        UpdatingResponseKind::Updated(guest) => GuestFlagsUpdate {
-            guest,
+        UpdatingResponseKind::Updated(transition) => GuestFlagsUpdate {
+            guest: transition.guest,
             guest_email,
             changed: true,
         },
-        UpdatingResponseKind::NotUpdated(guest, _) => GuestFlagsUpdate {
-            guest,
+        UpdatingResponseKind::NotUpdated(transition, _) => GuestFlagsUpdate {
+            guest: transition.guest,
             guest_email,
             changed: false,
         },
@@ -264,13 +282,18 @@ mod tests {
                 GuestFlagsChangeRequest, RequestedGuestFlags,
             },
             guest_role::Permission,
+            guest_user_on_account::GuestUserOnAccount,
             profile::{LicensedResource, LicensedResources, Profile},
             related_accounts::RelatedAccounts,
+            resource_audit_log::{
+                NewResourceAuditLogEvent, ResourceAuditEventKind,
+                ResourceAuditResourceType,
+            },
             telegram::TelegramUserId,
         },
         entities::{
             AccountFetching, GuestUserOnAccountFetching,
-            ProfileSubjectsFetching,
+            ProfileSubjectsFetching, ResourceAuditLogRegistration,
         },
     };
 
@@ -734,9 +757,42 @@ mod tests {
             _: Uuid,
             _: Uuid,
             _: GuestFlagsChange,
-        ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors>
+        ) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors>
         {
             panic!("no repository call expected")
+        }
+    }
+
+    #[async_trait]
+    impl ResourceAuditLogRegistration for UnreachableRepositories {
+        async fn create(
+            &self,
+            _: NewResourceAuditLogEvent,
+        ) -> Result<(), MappedErrors> {
+            panic!("no audit event expected")
+        }
+    }
+
+    /// Keeps the audit events the use case records
+    #[derive(Default)]
+    struct RecordedAuditEvents {
+        events: Mutex<Vec<NewResourceAuditLogEvent>>,
+    }
+
+    impl RecordedAuditEvents {
+        fn events(&self) -> Vec<NewResourceAuditLogEvent> {
+            self.events.lock().unwrap().clone()
+        }
+    }
+
+    #[async_trait]
+    impl ResourceAuditLogRegistration for RecordedAuditEvents {
+        async fn create(
+            &self,
+            event: NewResourceAuditLogEvent,
+        ) -> Result<(), MappedErrors> {
+            self.events.lock().unwrap().push(event);
+            Ok(())
         }
     }
 
@@ -797,7 +853,7 @@ mod tests {
             guest_user_id: Uuid,
             account_id: Uuid,
             change: GuestFlagsChange,
-        ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors>
+        ) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors>
         {
             if self.should_fail {
                 return use_case_err("Update failed".to_string()).as_error();
@@ -819,12 +875,15 @@ mod tests {
 
             if flags == self.current_flags {
                 return Ok(UpdatingResponseKind::NotUpdated(
-                    record,
+                    GuestFlagsTransition::unchanged(record),
                     "unchanged".to_string(),
                 ));
             }
 
-            Ok(UpdatingResponseKind::Updated(record))
+            Ok(UpdatingResponseKind::Updated(GuestFlagsTransition {
+                previous: self.current_flags.clone(),
+                guest: record,
+            }))
         }
     }
 
@@ -900,6 +959,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -953,6 +1014,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1005,6 +1068,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1057,6 +1122,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1105,6 +1172,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1157,6 +1226,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1227,6 +1298,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1292,6 +1365,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1361,6 +1436,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1477,6 +1554,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1535,6 +1614,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1598,6 +1679,8 @@ mod tests {
             guest_user_updating_repo,
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
@@ -1652,6 +1735,8 @@ mod tests {
             Box::new(guest_fetching as &dyn GuestUserOnAccountFetching),
             Box::new(&guest_updating as &dyn GuestUserOnAccountUpdating),
             Box::new(subjects as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await
     }
@@ -1808,6 +1893,8 @@ mod tests {
             Box::new(&guest_updating as &dyn GuestUserOnAccountUpdating),
             Box::new(&MockProfileSubjectsFetching::missing()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(&RecordedAuditEvents::default()
+                as &dyn ResourceAuditLogRegistration),
         )
         .await
         .unwrap_err();
@@ -1840,6 +1927,7 @@ mod tests {
                 Box::new(&repositories as &dyn GuestUserOnAccountFetching),
                 Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
                 Box::new(&repositories as &dyn ProfileSubjectsFetching),
+                Box::new(&repositories as &dyn ResourceAuditLogRegistration),
             )
             .await
             .unwrap_err();
@@ -1873,6 +1961,7 @@ mod tests {
             Box::new(&repositories as &dyn GuestUserOnAccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
             Box::new(&repositories as &dyn ProfileSubjectsFetching),
+            Box::new(&repositories as &dyn ResourceAuditLogRegistration),
         )
         .await
         .unwrap_err();
@@ -1886,6 +1975,9 @@ mod tests {
     // ? -----------------------------------------------------------------------
 
     struct SingleGuestUpdate {
+        actor_id: Uuid,
+        tenant_id: Uuid,
+        guest_role_id: Uuid,
         guest_user_id: Uuid,
         account_id: Uuid,
         result: Result<GuestFlagsUpdate, MappedErrors>,
@@ -1894,10 +1986,15 @@ mod tests {
     async fn update_single_guest(
         guest_updating: &MockGuestUserOnAccountUpdating,
         flags_change_request: GuestFlagsChangeRequest,
+        audit: &RecordedAuditEvents,
     ) -> SingleGuestUpdate {
         let tenant_id = Uuid::new_v4();
         let account_id = Uuid::new_v4();
         let guest_user_id = Uuid::new_v4();
+        let guest_role_id = Uuid::new_v4();
+        let mut profile = subscriptions_manager_on(tenant_id, account_id);
+        profile.acc_id = Uuid::new_v4();
+        let actor_id = profile.acc_id;
 
         let account_fetching =
             MockAccountFetching::with_account(create_subscription_account(
@@ -1915,9 +2012,9 @@ mod tests {
         );
 
         let result = update_flags_from_subscription_account(
-            subscriptions_manager_on(tenant_id, account_id),
+            profile,
             tenant_id,
-            Uuid::new_v4(),
+            guest_role_id,
             account_id,
             None,
             flags_change_request,
@@ -1926,10 +2023,14 @@ mod tests {
             Box::new(guest_updating as &dyn GuestUserOnAccountUpdating),
             Box::new(&MockProfileSubjectsFetching::new()
                 as &dyn ProfileSubjectsFetching),
+            Box::new(audit as &dyn ResourceAuditLogRegistration),
         )
         .await;
 
         SingleGuestUpdate {
+            actor_id,
+            tenant_id,
+            guest_role_id,
             guest_user_id,
             account_id,
             result,
@@ -1960,6 +2061,7 @@ mod tests {
         let update = update_single_guest(
             &guest_updating,
             adding_permit_flags(&["gamma", "alpha"]),
+            &RecordedAuditEvents::default(),
         )
         .await;
         let response = update.result?;
@@ -2001,16 +2103,83 @@ mod tests {
             ..Default::default()
         };
 
+        let audit = RecordedAuditEvents::default();
+
         let response =
-            update_single_guest(&guest_updating, removing_absent_flag)
+            update_single_guest(&guest_updating, removing_absent_flag, &audit)
                 .await
                 .result?;
 
         assert!(!response.changed);
         assert_eq!(response.guest.permit_flags, vec!["alpha"]);
         assert!(response.guest.deny_flags.is_empty());
+        assert!(audit.events().is_empty());
 
         Ok(())
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? Audit trail
+    // ? -----------------------------------------------------------------------
+
+    #[tokio::test]
+    async fn test_update_flags_records_one_audit_event_with_the_diff(
+    ) -> Result<(), MappedErrors> {
+        let guest_updating =
+            MockGuestUserOnAccountUpdating::with_current_flags(GuestFlags {
+                permit: vec!["alpha".to_string(), "beta".to_string()],
+                deny: vec!["gamma".to_string()],
+            });
+        let audit = RecordedAuditEvents::default();
+
+        let update = update_single_guest(
+            &guest_updating,
+            replacing(
+                vec!["beta".to_string(), "delta".to_string()],
+                vec!["alpha".to_string()],
+            ),
+            &audit,
+        )
+        .await;
+        update.result?;
+
+        let events = audit.events();
+        assert_eq!(events.len(), 1);
+
+        let event = &events[0];
+        assert_eq!(event.resource_type, ResourceAuditResourceType::Account);
+        assert_eq!(event.resource_id, update.account_id);
+        assert_eq!(event.tenant_id, Some(update.tenant_id));
+        assert_eq!(event.event, ResourceAuditEventKind::Updated);
+        assert_eq!(event.performed_by.id, Some(update.actor_id));
+        assert_ne!(update.actor_id, update.account_id);
+        assert_eq!(
+            event.metadata,
+            serde_json::json!({
+                "action": "update_guest_flags",
+                "guestUserId": update.guest_user_id,
+                "guestRoleId": update.guest_role_id,
+                "added": { "permit": ["delta"], "deny": ["alpha"] },
+                "removed": { "permit": ["alpha"], "deny": ["gamma"] },
+            })
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_records_no_audit_event_on_a_failed_write() {
+        let audit = RecordedAuditEvents::default();
+
+        let update = update_single_guest(
+            &MockGuestUserOnAccountUpdating::with_error(),
+            adding_permit_flags(&["alpha"]),
+            &audit,
+        )
+        .await;
+
+        assert!(update.result.is_err());
+        assert!(audit.events().is_empty());
     }
 
     #[tokio::test]
@@ -2033,6 +2202,7 @@ mod tests {
             Box::new(&repositories as &dyn GuestUserOnAccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
             Box::new(&repositories as &dyn ProfileSubjectsFetching),
+            Box::new(&repositories as &dyn ResourceAuditLogRegistration),
         )
         .await
         .unwrap_err();
@@ -2067,6 +2237,7 @@ mod tests {
             Box::new(&repositories as &dyn GuestUserOnAccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
             Box::new(&repositories as &dyn ProfileSubjectsFetching),
+            Box::new(&repositories as &dyn ResourceAuditLogRegistration),
         )
         .await
         .unwrap_err();
