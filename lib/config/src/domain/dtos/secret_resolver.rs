@@ -124,8 +124,8 @@ impl<T: FromStr + Debug + Clone> SecretResolver<T> {
                 Ok(value) => match value.parse::<T>() {
                     Ok(res) => Ok(res),
                     Err(_) => execution_err(format!(
-                        "Could not parse environment variable {env} as the \
-                         expected value"
+                        "Could not parse environment variable {env} as {}",
+                        std::any::type_name::<T>()
                     ))
                     .as_error(),
                 },
@@ -165,8 +165,8 @@ impl<T: FromStr + Debug + Clone> SecretResolver<T> {
                 Ok(value) => match value.parse::<T>() {
                     Ok(res) => Ok(res),
                     Err(_) => execution_err(format!(
-                        "Could not parse environment variable {env} as the \
-                         expected value"
+                        "Could not parse environment variable {env} as {}",
+                        std::any::type_name::<T>()
                     ))
                     .as_error(),
                 },
@@ -297,7 +297,8 @@ impl<T: FromStr + Debug + Clone> SecretResolver<T> {
 fn parse_secret_file<T: FromStr>(path: &str) -> Result<T, MappedErrors> {
     read_secret_file(path)?.parse::<T>().or_else(|_| {
         execution_err(format!(
-            "Could not parse secret file {path} as the expected value"
+            "Could not parse secret file {path} as {}",
+            std::any::type_name::<T>()
         ))
         .as_error()
     })
@@ -371,6 +372,10 @@ mod tests {
         let json = serde_json::to_string(&settings.secret).unwrap();
 
         assert_eq!(json, r#"{"file":"/run/secrets/secret"}"#);
+        assert_eq!(
+            serde_json::from_str::<SecretResolver<String>>(&json).unwrap(),
+            settings.secret
+        );
     }
 
     #[tokio::test]
@@ -402,6 +407,7 @@ mod tests {
 
         let err = env.get_or_error().unwrap_err().to_string();
         assert!(err.contains("MYC_TEST_SECRET_RESOLVER_PORT"));
+        assert!(err.contains("u16"));
         assert!(!err.contains("not-a-port-02"));
     }
 }

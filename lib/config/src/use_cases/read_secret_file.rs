@@ -1,6 +1,6 @@
 use mycelium_base::utils::errors::{execution_err, MappedErrors};
 use std::{
-    fs::File,
+    fs::{File, Metadata},
     io::{ErrorKind, Read},
     path::{Path, PathBuf},
 };
@@ -16,54 +16,80 @@ const CREDENTIALS_DIRECTORY: &str = "CREDENTIALS_DIRECTORY";
 /// A relative path is resolved against `$CREDENTIALS_DIRECTORY`. Only a
 /// regular file (symlinks followed) of at most 64 KiB, in UTF-8, is accepted;
 /// one trailing line ending is trimmed. An empty or blank secret (for example
-/// a file caught mid-write) is refused. Errors name the path and the cause,
-/// never the content.
+/// a file caught mid-write) is refused. Errors name the path (and the
+/// resolved path, for a relative one) and the cause, never the content.
 pub(crate) fn read_secret_file(path: &str) -> Result<String, MappedErrors> {
+    if path.is_empty() {
+        return secret_file_error(path, "the path is empty".to_string());
+    }
+
     let resolved = resolve_secret_file_path(path)?;
+    let label = label_secret_file(path, &resolved);
 
-    let metadata = std::fs::metadata(&resolved)
-        .or_else(|err| secret_file_error(path, describe_io_error(&err)))?;
-
-    if !metadata.is_file() {
-        return secret_file_error(path, "not a regular file".to_string());
-    }
-
-    if metadata.len() > MAX_SECRET_FILE_BYTES {
-        return secret_file_error(path, too_large());
-    }
-
-    let bytes = read_at_most_the_limit(path, &resolved)?;
+    let bytes = read_small_regular_file(&label, &resolved)?;
 
     let content = String::from_utf8(bytes)
-        .or_else(|_| secret_file_error(path, "not UTF-8".to_string()))?;
+        .or_else(|_| secret_file_error(&label, "not UTF-8".to_string()))?;
 
-    let secret = trim_one_line_ending(content);
+    let secret = trim_one_line_ending(&content);
 
     if secret.trim().is_empty() {
-        return secret_file_error(path, "empty".to_string());
+        return secret_file_error(&label, "empty".to_string());
     }
 
-    Ok(secret)
+    Ok(secret.to_string())
 }
 
-fn read_at_most_the_limit(
-    path: &str,
+/// The configured path, plus the resolved one when they differ
+fn label_secret_file(path: &str, resolved: &Path) -> String {
+    match resolved == Path::new(path) {
+        true => path.to_string(),
+        false => format!("{path} ({})", resolved.display()),
+    }
+}
+
+fn read_small_regular_file(
+    label: &str,
     resolved: &Path,
 ) -> Result<Vec<u8>, MappedErrors> {
-    let mut bytes = Vec::new();
+    // Checked before opening: opening a FIFO would block
+    let metadata = std::fs::metadata(resolved).or_else(io_error(label))?;
+    ensure_small_regular_file(label, &metadata)?;
 
-    File::open(resolved)
-        .and_then(|file| {
-            file.take(MAX_SECRET_FILE_BYTES + 1).read_to_end(&mut bytes)
-        })
-        .or_else(|err| secret_file_error(path, describe_io_error(&err)))?;
+    let file = File::open(resolved).or_else(io_error(label))?;
+
+    // Checked again on the open file: the path may have been swapped
+    ensure_small_regular_file(
+        label,
+        &file.metadata().or_else(io_error(label))?,
+    )?;
+
+    let mut bytes = Vec::new();
+    file.take(MAX_SECRET_FILE_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .or_else(io_error(label))?;
 
     // The file may have grown between the size check and the read
     if bytes.len() as u64 > MAX_SECRET_FILE_BYTES {
-        return secret_file_error(path, too_large());
+        return secret_file_error(label, too_large());
     }
 
     Ok(bytes)
+}
+
+fn ensure_small_regular_file(
+    label: &str,
+    metadata: &Metadata,
+) -> Result<(), MappedErrors> {
+    if !metadata.is_file() {
+        return secret_file_error(label, "not a regular file".to_string());
+    }
+
+    if metadata.len() > MAX_SECRET_FILE_BYTES {
+        return secret_file_error(label, too_large());
+    }
+
+    Ok(())
 }
 
 fn resolve_secret_file_path(path: &str) -> Result<PathBuf, MappedErrors> {
@@ -73,8 +99,8 @@ fn resolve_secret_file_path(path: &str) -> Result<PathBuf, MappedErrors> {
         return Ok(path_buf.to_path_buf());
     }
 
-    match std::env::var(CREDENTIALS_DIRECTORY) {
-        Ok(directory) if !directory.is_empty() => {
+    match std::env::var_os(CREDENTIALS_DIRECTORY) {
+        Some(directory) if !directory.is_empty() => {
             Ok(Path::new(&directory).join(path_buf))
         }
         _ => secret_file_error(
@@ -87,15 +113,17 @@ fn resolve_secret_file_path(path: &str) -> Result<PathBuf, MappedErrors> {
     }
 }
 
-fn trim_one_line_ending(mut content: String) -> String {
-    let ending = match () {
-        _ if content.ends_with("\r\n") => 2,
-        _ if content.ends_with('\n') => 1,
-        _ => 0,
-    };
-
-    content.truncate(content.len() - ending);
+fn trim_one_line_ending(content: &str) -> &str {
     content
+        .strip_suffix("\r\n")
+        .or_else(|| content.strip_suffix('\n'))
+        .unwrap_or(content)
+}
+
+fn io_error<T>(
+    label: &str,
+) -> impl FnOnce(std::io::Error) -> Result<T, MappedErrors> + '_ {
+    move |err| secret_file_error(label, describe_io_error(&err))
 }
 
 fn describe_io_error(err: &std::io::Error) -> String {
@@ -110,8 +138,8 @@ fn too_large() -> String {
     format!("larger than {MAX_SECRET_FILE_BYTES} bytes")
 }
 
-fn secret_file_error<T>(path: &str, cause: String) -> Result<T, MappedErrors> {
-    execution_err(format!("Could not read secret file {path}: {cause}"))
+fn secret_file_error<T>(label: &str, cause: String) -> Result<T, MappedErrors> {
+    execution_err(format!("Could not read secret file {label}: {cause}"))
         .as_error()
 }
 
@@ -213,6 +241,30 @@ mod tests {
         let path = write(&dir, "latin1", b"s\xe9cret-05");
         let err = message(read_secret_file(&path));
         assert!(err.contains("not UTF-8") && !err.contains("cret-05"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn follows_a_symlink_swapped_to_a_new_target() {
+        // The Kubernetes `..data` layout: the mounted name is a symlink
+        let dir = scratch_dir();
+        let first = write(&dir, "first", b"secret-06");
+        let second = write(&dir, "second", b"secret-07");
+        let link = dir.join("link");
+
+        std::os::unix::fs::symlink(&first, &link).unwrap();
+        let link_path = link.to_str().unwrap();
+        assert_eq!(read_secret_file(link_path).unwrap(), "secret-06");
+
+        let staged = dir.join("staged");
+        std::os::unix::fs::symlink(&second, &staged).unwrap();
+        std::fs::rename(&staged, &link).unwrap();
+        assert_eq!(read_secret_file(link_path).unwrap(), "secret-07");
+    }
+
+    #[test]
+    fn refuses_an_empty_path() {
+        assert!(message(read_secret_file("")).contains("the path is empty"));
     }
 
     #[test]
