@@ -6096,11 +6096,12 @@ msgstr "`HttpOnly` e `SameSite=Lax`, restrito ao caminho do login hospedado;"
 
 #: src/31-login-tracking.md:22
 msgid ""
-"`Secure` when `core.accountLifeCycle.domainUrl` starts with `https://` (the "
-"same rule as the hosted-login session cookie);"
+"always `Secure`, like the hosted-login session cookie (browsers still send it "
+"to `http://localhost`, but not to plain `http://` on any other host);"
 msgstr ""
-"`Secure` quando `core.accountLifeCycle.domainUrl` começa com `https://` (a "
-"mesma regra do cookie de sessão do login hospedado);"
+"sempre `Secure`, como o cookie de sessão do login hospedado (o navegador "
+"ainda o envia para `http://localhost`, mas não para `http://` puro em "
+"nenhum outro host);"
 
 #: src/31-login-tracking.md:24
 msgid "kept for `deviceCookieLifetimeDays` (default 400) through `Max-Age`."

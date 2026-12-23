@@ -13,13 +13,12 @@ const DEVICE_COOKIE: &str = "myc_device";
 /// `Max-Age`.
 pub(super) fn device_cookie(
     device_id: &DeviceId,
-    secure: bool,
     lifetime_days: u32,
 ) -> Cookie<'static> {
     Cookie::build(DEVICE_COOKIE, device_id.as_str().to_owned())
         .path(HOSTED_LOGIN_PATH)
         .http_only(true)
-        .secure(secure)
+        .secure(true)
         .same_site(SameSite::Lax)
         .max_age(Duration::days(i64::from(lifetime_days)))
         .finish()
@@ -41,7 +40,7 @@ mod tests {
     fn cookie_is_http_only_lax_scoped_and_long_lived() {
         let device_id = DeviceId::generate();
 
-        let cookie = device_cookie(&device_id, true, 400);
+        let cookie = device_cookie(&device_id, 400);
 
         assert_eq!(cookie.name(), DEVICE_COOKIE);
         assert_eq!(cookie.value(), device_id.as_str());
@@ -50,13 +49,6 @@ mod tests {
         assert_eq!(cookie.secure(), Some(true));
         assert_eq!(cookie.same_site(), Some(SameSite::Lax));
         assert_eq!(cookie.max_age(), Some(Duration::days(400)));
-    }
-
-    #[test]
-    fn cookie_is_not_secure_on_plain_http() {
-        let cookie = device_cookie(&DeviceId::generate(), false, 400);
-
-        assert_eq!(cookie.secure(), Some(false));
     }
 
     #[test]
