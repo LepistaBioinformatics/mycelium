@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0] - 2026-12-23
+
+### 🚀 Features
+
+- *(router)* Rate limit by route and service
+- *(guests)* Partial flag updates and per-user profile cache eviction
+- *(audit)* Record guest flag updates in the resource audit log
+- *(guests)* Optional flagsEtag / ifMatch precondition on flag updates
+
+### 🐛 Bug Fixes
+
+- *(guests)* Map MYC00045 to invalid params and correct flag-update docs
+- *(login)* Evict the cached profile when a login activates the user
+- *(federation)* Revoke and evict only the guest whose flags changed
+- *(openrpc)* Correct the spec defects exposed by the generated snapshot
+- *(security)* Always set Secure on hosted login cookies; stop printing secrets in tests
+- *(webhooks)* Accept only literal secret tokens (GHSA-m7jm-697v-3345)
+
 ## [11.1.0-rc.4] - 2026-12-11
 
 ### 🚀 Features
@@ -11,6 +29,10 @@ All notable changes to this project will be documented in this file.
 ### 🐛 Bug Fixes
 
 - *(notifications)* Refuse invisible characters in attachment names
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.4
 
 ## [11.1.0-rc.3] - 2026-12-10
 

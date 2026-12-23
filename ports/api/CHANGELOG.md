@@ -2,11 +2,45 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0] - 2026-12-23
+
+### 🚀 Features
+
+- *(router)* Rate limit by route and service
+- *(guests)* Partial flag updates and per-user profile cache eviction
+- *(audit)* Record guest flag updates in the resource audit log
+- *(guests)* Optional flagsEtag / ifMatch precondition on flag updates
+- *(observability)* OTel counters for the profile cache and its evictions
+- *(config)* File-based secrets; no secret values in errors or Debug
+
+### 🐛 Bug Fixes
+
+- *(guests)* Map MYC00045 to invalid params and correct flag-update docs
+- *(login)* Evict the cached profile when a login activates the user
+- *(federation)* Revoke and evict only the guest whose flags changed
+- *(profile-cache)* Evict the new owner's profile when a tenant is created
+- *(openrpc)* Correct the spec defects exposed by the generated snapshot
+- *(audit)* Accept every resource type in audit.resourceTrail.fetch
+- *(rpc)* Beginners.meta.delete returns null like the other delete methods
+- *(security)* Always set Secure on hosted login cookies; stop printing secrets in tests
+- *(webhooks)* Accept only literal secret tokens (GHSA-m7jm-697v-3345)
+
+### 🧪 Testing
+
+- *(openrpc)* Regenerate schema.json and check it against the generated spec
+- *(openrpc)* Fail loudly on snapshot rewrite and report any spec difference
+- *(profile-cache)* Classify every mutation for profile cache eviction
+- *(hosted-login)* Assert Max-Age=0 and HttpOnly on the removal cookie
+
 ## [11.1.0-rc.4] - 2026-12-11
 
 ### 🚀 Features
 
 - *(notifications)* Support file attachments on service emails
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.4
 
 ## [11.1.0-rc.3] - 2026-12-10
 

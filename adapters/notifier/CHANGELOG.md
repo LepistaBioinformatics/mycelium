@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 
 - *(notifier)* Add attachments to local-transport message fixtures
 
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.4
+
 ## [11.1.0-rc.3] - 2026-12-10
 
 ### 🚀 Features

@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0] - 2026-12-23
+
+### 🚀 Features
+
+- *(router)* Rate limit by route and service
+
+## [11.1.0-rc.4] - 2026-12-11
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.4
+
 ## [11.1.0-rc.3] - 2026-12-10
 
 ### ⚙️ Miscellaneous Tasks
