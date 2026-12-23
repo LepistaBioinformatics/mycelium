@@ -1,6 +1,7 @@
 //! Live Postgres tests of the guest flags (#264): written through the
 //! repositories, read back as plain strings through `licensed_resources`, by
-//! email and in the per-account listing
+//! email and in the per-account listing; changed in place under a row lock
+//! (#281)
 
 use super::{
     GuestUserFetchingSqlDbRepository,
@@ -18,10 +19,14 @@ use diesel::{
     r2d2::{ConnectionManager, Pool},
     sql_query,
     sql_types::{Text, Uuid as SqlUuid},
-    PgConnection, RunQueryDsl,
+    PgConnection, QueryableByName, RunQueryDsl,
 };
 use myc_core::domain::{
-    dtos::{email::Email, guest_user_on_account::GuestUserOnAccount},
+    dtos::{
+        email::Email,
+        guest_flags_change::{GuestFlags, GuestFlagsChange},
+        guest_user_on_account::GuestUserOnAccount,
+    },
     entities::{
         GuestUserFetching, GuestUserOnAccountFetching,
         GuestUserOnAccountUpdating, LicensedResourcesFetching,
@@ -367,4 +372,202 @@ async fn lists_guests_with_their_flags_on_the_account() {
         )
     );
     assert_eq!(flags_of(guest_02_id), (Some(vec![]), Some(vec![])));
+}
+
+// ? ----------------------------------------------------------------------------
+// ? Flags changed in place (#281)
+// ? ----------------------------------------------------------------------------
+
+fn guest_flags(permit: &[&str], deny: &[&str]) -> GuestFlags {
+    GuestFlags {
+        permit: strings(permit),
+        deny: strings(deny),
+    }
+}
+
+fn partial(
+    add: (&[&str], &[&str]),
+    remove: (&[&str], &[&str]),
+) -> GuestFlagsChange {
+    GuestFlagsChange::Partial {
+        add: guest_flags(add.0, add.1),
+        remove: guest_flags(remove.0, remove.1),
+    }
+}
+
+async fn change_flags(
+    guests: &Guests,
+    guest_user_id: Uuid,
+    change: GuestFlagsChange,
+) -> UpdatingResponseKind<GuestUserOnAccount> {
+    GuestUserOnAccountUpdatingSqlDbRepository {
+        db_config: guests.db.clone(),
+    }
+    .change_flags(guest_user_id, guests.account_id, change)
+    .await
+    .unwrap()
+}
+
+#[derive(QueryableByName)]
+struct RowVersion {
+    #[diesel(sql_type = Text)]
+    xmin: String,
+}
+
+/// The row's `xmin`, which changes on every write of the row
+fn row_version(guests: &Guests, guest_user_id: Uuid) -> String {
+    sql_query(
+        "SELECT xmin::text AS xmin FROM guest_user_on_account \
+         WHERE guest_user_id = $1 AND account_id = $2",
+    )
+    .bind::<SqlUuid, _>(guest_user_id)
+    .bind::<SqlUuid, _>(guests.account_id)
+    .get_result::<RowVersion>(&mut guests.db.get_pool().get().unwrap())
+    .unwrap()
+    .xmin
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn concurrent_partial_adds_never_lose_a_flag() {
+    let Some(db) = live_pool() else { return };
+    let guests = Arc::new(seed_guests(db));
+    let (guest_01_id, guest_01_email) = guests.guest_01.clone();
+    let expected: Vec<String> =
+        (0..50).map(|index| format!("flag-{index:02}")).collect();
+
+    let tasks: Vec<_> = expected
+        .iter()
+        .cloned()
+        .map(|flag| {
+            let guests = guests.clone();
+
+            tokio::spawn(async move {
+                change_flags(
+                    &guests,
+                    guest_01_id,
+                    partial((&[flag.as_str()], &[]), (&[], &[])),
+                )
+                .await
+            })
+        })
+        .collect();
+
+    for task in tasks {
+        let response = task.await.unwrap();
+        assert!(matches!(response, UpdatingResponseKind::Updated(..)));
+    }
+
+    let (permit_flags, deny_flags) =
+        licensed_flags(&guests, &guest_01_email).await;
+    let mut permit_flags = permit_flags.unwrap();
+    permit_flags.sort();
+
+    assert_eq!(permit_flags, expected);
+    assert_eq!(deny_flags, None);
+}
+
+#[tokio::test]
+async fn replace_stores_the_lists_and_an_empty_list_as_null() {
+    let Some(db) = live_pool() else { return };
+    let guests = seed_guests(db);
+    let (guest_01_id, guest_01_email) = guests.guest_01.clone();
+
+    let response = change_flags(
+        &guests,
+        guest_01_id,
+        GuestFlagsChange::Replace(guest_flags(&["alpha", "beta"], &["gamma"])),
+    )
+    .await;
+
+    let UpdatingResponseKind::Updated(updated) = response else {
+        panic!("expected the flags to be updated");
+    };
+    assert_eq!(updated.permit_flags, strings(&["alpha", "beta"]));
+    assert_eq!(updated.deny_flags, strings(&["gamma"]));
+
+    let response = change_flags(
+        &guests,
+        guest_01_id,
+        GuestFlagsChange::Replace(guest_flags(&["alpha"], &[])),
+    )
+    .await;
+
+    assert!(matches!(response, UpdatingResponseKind::Updated(..)));
+    assert_eq!(
+        licensed_flags(&guests, &guest_01_email).await,
+        (Some(strings(&["alpha"])), None)
+    );
+}
+
+#[tokio::test]
+async fn removing_an_absent_flag_writes_nothing() {
+    let Some(db) = live_pool() else { return };
+    let guests = seed_guests(db);
+    let (guest_01_id, _) = guests.guest_01.clone();
+    set_flags(&guests, guest_01_id, &["alpha"], &["beta"]).await;
+    let version = row_version(&guests, guest_01_id);
+
+    let response = change_flags(
+        &guests,
+        guest_01_id,
+        partial((&[], &[]), (&["absent"], &["absent"])),
+    )
+    .await;
+
+    let UpdatingResponseKind::NotUpdated(current, _) = response else {
+        panic!("expected the flags to be unchanged");
+    };
+    assert_eq!(current.guest_user_id, guest_01_id);
+    assert_eq!(current.permit_flags, strings(&["alpha"]));
+    assert_eq!(current.deny_flags, strings(&["beta"]));
+    assert_eq!(row_version(&guests, guest_01_id), version);
+}
+
+#[tokio::test]
+async fn partial_remove_keeps_the_other_flags() {
+    let Some(db) = live_pool() else { return };
+    let guests = seed_guests(db);
+    let (guest_01_id, guest_01_email) = guests.guest_01.clone();
+    set_flags(
+        &guests,
+        guest_01_id,
+        &["alpha", "beta", "gamma"],
+        &["delta"],
+    )
+    .await;
+
+    let response = change_flags(
+        &guests,
+        guest_01_id,
+        partial((&[], &[]), (&["beta"], &["delta"])),
+    )
+    .await;
+
+    let UpdatingResponseKind::Updated(updated) = response else {
+        panic!("expected the flags to be updated");
+    };
+    assert_eq!(updated.permit_flags, strings(&["alpha", "gamma"]));
+    assert!(updated.deny_flags.is_empty());
+    assert_eq!(
+        licensed_flags(&guests, &guest_01_email).await,
+        (Some(strings(&["alpha", "gamma"])), None)
+    );
+}
+
+#[tokio::test]
+async fn changing_an_unknown_guest_is_an_error() {
+    let Some(db) = live_pool() else { return };
+    let guests = seed_guests(db);
+
+    let response = GuestUserOnAccountUpdatingSqlDbRepository {
+        db_config: guests.db.clone(),
+    }
+    .change_flags(
+        Uuid::new_v4(),
+        guests.account_id,
+        partial((&["alpha"], &[]), (&[], &[])),
+    )
+    .await;
+
+    assert!(response.is_err());
 }

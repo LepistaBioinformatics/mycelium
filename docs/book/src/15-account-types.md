@@ -198,11 +198,61 @@ subscriptions manager sets them with `subscriptionsManager.guests.updateFlagsFro
 - `email` picks one guest of the role on the account. It may be omitted only when the role has
   a single guest there; with several guests the call is refused with `MYC00018`, asking for
   `email`. An unknown `email` is refused with `MYC00018` too.
-- The call replaces both lists. An omitted list is stored as empty.
+- With `permitFlags` / `denyFlags` (the replacing form) the call replaces both lists. An omitted
+  list is stored as empty.
 - Every flag must match `^[a-z0-9][a-z0-9._:-]{0,63}$`. Otherwise the whole call is refused with
   `MYC00045` (HTTP `400` on REST) and nothing is stored.
 - `subscriptionsManager.guests.listGuestOnSubscriptionAccount` returns each guest's
   `permitFlags` and `denyFlags` for that account (empty lists when none).
+
+#### Adding and removing single flags
+
+To change one flag without reading the lists first, send the partial form instead:
+`addPermitFlags`, `removePermitFlags`, `addDenyFlags` and `removeDenyFlags`, each optional:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "subscriptionsManager.guests.updateFlagsFromSubscriptionAccount",
+  "params": {
+    "tenantId": "...",
+    "accountId": "...",
+    "roleId": "...",
+    "email": "guest-01@example.com",
+    "addPermitFlags": ["feature-03"],
+    "removeDenyFlags": ["feature-02"]
+  },
+  "id": 1
+}
+```
+
+The same body on REST (`PATCH /_adm/subscriptions-manager/guests/accounts/{account_id}/roles/{role_id}`,
+tenant in `x-mycelium-tenant-id`):
+
+```json
+{
+  "email": "guest-01@example.com",
+  "addDenyFlags": ["beta-export"],
+  "removePermitFlags": ["feature-01"]
+}
+```
+
+- The lists are applied to the guest's current flags. A flag already present is not added again,
+  and removing an absent flag does nothing. Existing order is kept; new flags are appended in
+  request order, without duplicates.
+- Concurrent partial updates do not lose each other's changes: the merge runs under a lock on
+  the guest's row.
+- The call is refused with `MYC00048` (HTTP `400`, JSON-RPC `-32602`) when it mixes
+  `permitFlags` / `denyFlags` with a partial list, names the same flag in the add and the remove
+  list of one kind, or sends more than 256 items in one partial list.
+- Added flags must match the flag pattern above (`MYC00045`). Removed flags are matched as
+  given, with any value of 1 to 256 characters accepted, so flags stored before the pattern
+  existed can still be removed.
+- The response is the guest with its lists after the change, also when nothing changed. A call
+  that changes nothing stores nothing.
+
+A successful flag update, in either form, evicts the guest's cached profile, so the guest's next
+request carries the new flags (see [Profile cache](./04-configuration.md#profile-cache)).
 
 Flags reach downstream services in `x-mycelium-profile`, as the `permitFlags` and `denyFlags`
 of each license record in `licensedResources`. The SDKs filter on them with

@@ -3,7 +3,9 @@ use crate::{
     rest::shared::PaginationParams,
 };
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{get, patch, post, web, HttpResponse, Responder};
 use myc_core::{
     domain::{
@@ -548,8 +550,12 @@ pub async fn update_account_name_and_flags_url(
     body: web::Json<UpdateSubscriptionAccountNameAndFlagsBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let account_id = path.into_inner();
+
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), account_id).await;
 
     match update_account_name_and_flags(
         profile.to_profile(),
@@ -567,7 +573,10 @@ pub async fn update_account_name_and_flags_url(
     )
     .await
     {
-        Ok(res) => updating_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            updating_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }

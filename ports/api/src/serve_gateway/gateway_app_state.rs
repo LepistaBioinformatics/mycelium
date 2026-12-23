@@ -5,6 +5,7 @@ use crate::{
     license_verification_policy::LicenseVerificationPolicy,
     middleware::StaffBootstrapClaimed, models::config_handler::ConfigHandler,
     openapi_processor::ServiceOpenApiSchema,
+    profile_cache::ProfileCacheEviction,
     profile_signing::PreparedProfileSigning, rate_limit::PreparedRateLimiting,
     webapp::ServedWebapp,
 };
@@ -22,8 +23,8 @@ use std::sync::Arc;
 ///
 /// Cloned once per worker. The `web::Data` and `Arc` members are shared
 /// between workers (one staff bootstrap flag, one license verification
-/// policy, one refresh throttle, one location resolver for the whole
-/// process); everything else is cloned.
+/// policy, one profile cache, one refresh throttle, one location resolver
+/// for the whole process); everything else is cloned.
 ///
 #[derive(Clone)]
 pub(crate) struct GatewayAppState {
@@ -45,6 +46,7 @@ pub(crate) struct BootPreparedState {
     pub(crate) service_templates: web::Data<Option<ServiceTemplates>>,
     pub(crate) staff_bootstrap_claimed: web::Data<StaffBootstrapClaimed>,
     pub(crate) license_verification: web::Data<LicenseVerificationPolicy>,
+    pub(crate) profile_cache_eviction: web::Data<ProfileCacheEviction>,
 }
 
 /// What the gateway serves besides the APIs: documentation and the webapp

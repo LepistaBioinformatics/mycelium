@@ -1,3 +1,7 @@
+use super::{
+    change_guest_flags::{change_guest_flags, GuestFlagsRow},
+    guest_on_account_from_model::guest_on_account_from_model,
+};
 use crate::{
     config::SqliteDbPoolProvider,
     models::guest_user_on_account::GuestUserOnAccount as GuestUserOnAccountModel,
@@ -9,7 +13,8 @@ use async_trait::async_trait;
 use diesel::prelude::*;
 use myc_core::domain::{
     dtos::{
-        email::Email, guest_user_on_account::GuestUserOnAccount,
+        email::Email, guest_flags_change::GuestFlagsChange,
+        guest_user_on_account::GuestUserOnAccount,
         native_error_codes::NativeErrorCodes,
     },
     entities::GuestUserOnAccountUpdating,
@@ -155,30 +160,48 @@ impl GuestUserOnAccountUpdating for GuestUserOnAccountUpdatingSqlDbRepository {
             }
         })?;
 
-        // Map model back to DTO
-        let dto = GuestUserOnAccount {
-            guest_user_id: uuid_from_text(&updated.guest_user_id).unwrap(),
-            account_id: uuid_from_text(&updated.account_id).unwrap(),
-            created: crate::types::naive_timestamp_from_text(&updated.created)
-                .unwrap()
-                .and_local_timezone(chrono::Local)
-                .unwrap(),
-            permit_flags: updated
-                .permit_flags
-                .map(|f| decode_string_array(&f))
-                .unwrap_or_default(),
-            deny_flags: updated
-                .deny_flags
-                .map(|f| decode_string_array(&f))
-                .unwrap_or_default(),
-        };
-
-        Ok(UpdatingResponseKind::Updated(dto))
+        Ok(UpdatingResponseKind::Updated(guest_on_account_from_model(
+            updated,
+        )?))
     }
-}
 
-fn decode_string_array(value: &str) -> Vec<String> {
-    crate::types::string_array_from_text(value).unwrap()
+    #[tracing::instrument(name = "change_flags", skip_all)]
+    async fn change_flags(
+        &self,
+        guest_user_id: Uuid,
+        account_id: Uuid,
+        change: GuestFlagsChange,
+    ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors> {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            updating_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        let response =
+            change_guest_flags(conn, guest_user_id, account_id, &change)
+                .map_err(|e| {
+                    updating_err(format!("Failed to change guest flags: {}", e))
+                })?;
+
+        match response {
+            None => updating_err(format!(
+                "Guest user on account not found: guest_user_id={}, account_id={}",
+                guest_user_id, account_id
+            ))
+            .as_error(),
+            Some(GuestFlagsRow::Written(model)) => Ok(
+                UpdatingResponseKind::Updated(guest_on_account_from_model(
+                    model,
+                )?),
+            ),
+            Some(GuestFlagsRow::Unchanged(model)) => {
+                Ok(UpdatingResponseKind::NotUpdated(
+                    guest_on_account_from_model(model)?,
+                    "Guest flags unchanged".to_string(),
+                ))
+            }
+        }
+    }
 }
 
 #[cfg(test)]

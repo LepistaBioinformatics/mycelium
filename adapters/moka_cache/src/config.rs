@@ -50,4 +50,15 @@ impl Expiry<String, (String, Duration)> for PerKeyExpiry {
     ) -> Option<Duration> {
         Some(value.1)
     }
+
+    /// An overwrite restarts the key's TTL, as Redis `SET ... EX` does
+    fn expire_after_update(
+        &self,
+        _key: &String,
+        value: &(String, Duration),
+        _updated_at: std::time::Instant,
+        _duration_until_expiry: Option<Duration>,
+    ) -> Option<Duration> {
+        Some(value.1)
+    }
 }

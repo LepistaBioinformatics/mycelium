@@ -2,7 +2,7 @@ use crate::{
     models::config::DbPoolProvider,
     schema::{
         guest_user as guest_model, guest_user_on_account as guest_on_model,
-        user as user_model,
+        owner_on_tenant as owner_model, user as user_model,
     },
 };
 
@@ -11,20 +11,20 @@ use diesel::{
     prelude::*,
     r2d2::{ConnectionManager, PooledConnection},
 };
-use myc_core::domain::entities::RevocationSubjectsFetching;
+use myc_core::domain::entities::ProfileSubjectsFetching;
 use mycelium_base::utils::errors::{fetching_err, MappedErrors};
 use shaku::Component;
 use std::sync::Arc;
 use uuid::Uuid;
 
 #[derive(Component)]
-#[shaku(interface = RevocationSubjectsFetching)]
-pub struct RevocationSubjectsFetchingSqlDbRepository {
+#[shaku(interface = ProfileSubjectsFetching)]
+pub struct ProfileSubjectsFetchingSqlDbRepository {
     #[shaku(inject)]
     pub db_config: Arc<dyn DbPoolProvider>,
 }
 
-impl RevocationSubjectsFetchingSqlDbRepository {
+impl ProfileSubjectsFetchingSqlDbRepository {
     fn connection(
         &self,
     ) -> Result<PooledConnection<ConnectionManager<PgConnection>>, MappedErrors>
@@ -36,12 +36,12 @@ impl RevocationSubjectsFetchingSqlDbRepository {
 }
 
 fn read_err(e: diesel::result::Error) -> MappedErrors {
-    fetching_err(format!("Failed to read revocation subjects: {e}"))
+    fetching_err(format!("Failed to read profile subjects: {e}"))
 }
 
 #[async_trait]
-impl RevocationSubjectsFetching for RevocationSubjectsFetchingSqlDbRepository {
-    #[tracing::instrument(name = "revocation_emails_of_account", skip_all)]
+impl ProfileSubjectsFetching for ProfileSubjectsFetchingSqlDbRepository {
+    #[tracing::instrument(name = "profile_subjects_of_account", skip_all)]
     async fn emails_of_account(
         &self,
         account_id: Uuid,
@@ -67,7 +67,7 @@ impl RevocationSubjectsFetching for RevocationSubjectsFetchingSqlDbRepository {
         Ok(emails)
     }
 
-    #[tracing::instrument(name = "revocation_emails_of_guest_role", skip_all)]
+    #[tracing::instrument(name = "profile_subjects_of_guest_role", skip_all)]
     async fn emails_of_guest_role(
         &self,
         guest_role_id: Uuid,
@@ -77,6 +77,34 @@ impl RevocationSubjectsFetching for RevocationSubjectsFetchingSqlDbRepository {
             .select(guest_model::email)
             .distinct()
             .load::<String>(&mut *self.connection()?)
+            .map_err(read_err)
+    }
+
+    #[tracing::instrument(name = "profile_subjects_of_tenant_owners", skip_all)]
+    async fn emails_of_tenant_owners(
+        &self,
+        tenant_id: Uuid,
+    ) -> Result<Vec<String>, MappedErrors> {
+        owner_model::table
+            .inner_join(user_model::table)
+            .filter(owner_model::tenant_id.eq(tenant_id))
+            .select(user_model::email)
+            .distinct()
+            .order_by(user_model::email)
+            .load::<String>(&mut *self.connection()?)
+            .map_err(read_err)
+    }
+
+    #[tracing::instrument(name = "profile_subject_of_user", skip_all)]
+    async fn email_of_user(
+        &self,
+        user_id: Uuid,
+    ) -> Result<Option<String>, MappedErrors> {
+        user_model::table
+            .filter(user_model::id.eq(user_id))
+            .select(user_model::email)
+            .first::<String>(&mut *self.connection()?)
+            .optional()
             .map_err(read_err)
     }
 }

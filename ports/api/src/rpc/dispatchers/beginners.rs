@@ -24,7 +24,8 @@ use super::super::{
     types::{self, JsonRpcError},
 };
 use super::authenticated_email::authenticated_email;
-use crate::revoke_federated_access::FederatedAccessRevocation;
+use crate::affected_profiles::AffectedProfiles;
+use crate::profile_cache::ProfileCacheEviction;
 use crate::{
     dtos::MyceliumProfileData,
     middleware::{
@@ -103,6 +104,7 @@ fn telegram_init_data_error_to_jsonrpc_error(
 pub async fn dispatch_beginners(
     profile: &MyceliumProfileData,
     app_module: &web::Data<SqlAppModule>,
+    eviction: Option<&ProfileCacheEviction>,
     req: Option<&HttpRequest>,
     life_cycle_settings: Option<&web::Data<AccountLifeCycle>>,
     method: &str,
@@ -188,6 +190,11 @@ pub async fn dispatch_beginners(
                 );
                 return Err(forbidden_owner_only());
             }
+            let affected = AffectedProfiles::of_account(
+                app_module.get_ref(),
+                profile.acc_id,
+            )
+            .await;
             let result = update_own_account_name(
                 profile.to_profile(),
                 p.name,
@@ -197,6 +204,7 @@ pub async fn dispatch_beginners(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             updating_response_kind_to_result(result)
         }
         method_names::BEGINNERS_ACCOUNTS_DELETE => {
@@ -210,7 +218,7 @@ pub async fn dispatch_beginners(
                 );
                 return Err(forbidden_owner_only());
             }
-            let revocation = FederatedAccessRevocation::of_account(
+            let affected = AffectedProfiles::of_account(
                 app_module.get_ref(),
                 profile.acc_id,
             )
@@ -223,7 +231,10 @@ pub async fn dispatch_beginners(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict_if_registered(eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             delete_response_kind_to_result(result)
         }
         method_names::BEGINNERS_GUESTS_ACCEPT_INVITATION => {
@@ -231,6 +242,7 @@ pub async fn dispatch_beginners(
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
             let permission = Permission::from_i32(p.permission);
+            let affected = AffectedProfiles::of_owners(&profile.owners);
             let result = accept_invitation(
                 profile.to_profile(),
                 p.account_id,
@@ -240,6 +252,7 @@ pub async fn dispatch_beginners(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             updating_response_kind_to_result(result)
         }
         method_names::BEGINNERS_META_CREATE => {

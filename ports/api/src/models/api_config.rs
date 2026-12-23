@@ -109,9 +109,14 @@ pub struct CacheConfig {
 
     /// Profile TTL
     ///
-    /// The time to live for the profile cache. Kept short: nothing evicts a
-    /// cached profile when an invitation, tenant ownership or account change
-    /// alters it, so this bounds how long a user sees the old profile.
+    /// The time to live for the profile cache: the upper bound on how long a
+    /// user sees an old profile. Profile-affecting mutations made through the
+    /// gateway evict the user's cached profiles at once, through a per-user
+    /// generation counter: guest invitation, acceptance and revocation; guest
+    /// flag and guest role permission changes; tenant owner changes, tenant
+    /// rename and delete; account status changes, rename and delete; and
+    /// privilege upgrades and downgrades. Changes made directly in the
+    /// database still wait for this TTL.
     pub profile_ttl: Option<u64>,
 }
 

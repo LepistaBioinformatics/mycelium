@@ -1933,7 +1933,7 @@
             ]
         },
         {
-            "description": "Updates permit/deny flags for a guest user on a subscription account.",
+            "description": "Updates the permit and deny flags of a guest on a subscription account. Send either the replacing lists (permitFlags, denyFlags; an omitted list is replaced by an empty one) or the partial lists (addPermitFlags, removePermitFlags, addDenyFlags, removeDenyFlags; merged into the current lists, and removing a flag the guest does not have is ignored), never both. Errors under -32602: MYC00048 (replacing and partial lists mixed, a list with more than 256 items, a flag both added and removed in the same kind, or a flag to remove that is empty or longer than 256 characters), MYC00045 (an added or replacing flag outside the guest flag alphabet).",
             "errors": [
                 {
                     "code": -32602,
@@ -1957,7 +1957,30 @@
                                 "properties": {},
                                 "type": "string"
                             },
+                            "addDenyFlags": {
+                                "description": "Deny flags to add to the current ones",
+                                "items": {
+                                    "properties": {},
+                                    "type": "string"
+                                },
+                                "maxItems": 256,
+                                "nullable": true,
+                                "properties": {},
+                                "type": "array"
+                            },
+                            "addPermitFlags": {
+                                "description": "Permit flags to add to the current ones",
+                                "items": {
+                                    "properties": {},
+                                    "type": "string"
+                                },
+                                "maxItems": 256,
+                                "nullable": true,
+                                "properties": {},
+                                "type": "array"
+                            },
                             "denyFlags": {
+                                "description": "Deny flags replacing the current ones; cannot be combined with the partial lists",
                                 "items": {
                                     "properties": {},
                                     "type": "string"
@@ -1973,10 +1996,33 @@
                                 "type": "string"
                             },
                             "permitFlags": {
+                                "description": "Permit flags replacing the current ones; cannot be combined with the partial lists",
                                 "items": {
                                     "properties": {},
                                     "type": "string"
                                 },
+                                "nullable": true,
+                                "properties": {},
+                                "type": "array"
+                            },
+                            "removeDenyFlags": {
+                                "description": "Deny flags to remove from the current ones; absent flags are ignored",
+                                "items": {
+                                    "properties": {},
+                                    "type": "string"
+                                },
+                                "maxItems": 256,
+                                "nullable": true,
+                                "properties": {},
+                                "type": "array"
+                            },
+                            "removePermitFlags": {
+                                "description": "Permit flags to remove from the current ones; absent flags are ignored",
+                                "items": {
+                                    "properties": {},
+                                    "type": "string"
+                                },
+                                "maxItems": 256,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "array"
@@ -2003,7 +2049,7 @@
                 }
             ],
             "result": {
-                "description": "Updated guest user (UpdatingResponseKind)",
+                "description": "The guest with its flag lists after the change, also when the change was a no-op",
                 "name": "result",
                 "schema": {
                     "properties": {},

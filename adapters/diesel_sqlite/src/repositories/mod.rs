@@ -14,6 +14,7 @@ pub mod login_tracking;
 pub mod message;
 pub mod notification_dispatch;
 pub mod profile;
+pub mod profile_subjects;
 pub mod resource_audit_log;
 pub mod tenant;
 pub mod tenant_tag;
@@ -37,6 +38,7 @@ use message::*;
 use notification_dispatch::*;
 use optional_written_by_parser::*;
 use profile::*;
+use profile_subjects::*;
 use resource_audit_log::*;
 use tenant::*;
 use tenant_tag::*;
@@ -87,6 +89,7 @@ module! {
             KnownDeviceFetchingSqlDbRepository,
             KnownDeviceRegistrationSqlDbRepository,
             ProfileFetchingSqlDbRepository,
+            ProfileSubjectsFetchingSqlDbRepository,
             LicensedResourcesFetchingSqlDbRepository,
             LocalMessageReadSqlDbRepository,
             LocalMessageWriteSqlDbRepository,

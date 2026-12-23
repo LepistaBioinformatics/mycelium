@@ -22,8 +22,9 @@ use super::super::{
     },
     types::{self, JsonRpcError},
 };
+use crate::affected_profiles::AffectedProfiles;
 use crate::dtos::MyceliumProfileData;
-use crate::revoke_federated_access::FederatedAccessRevocation;
+use crate::profile_cache::ProfileCacheEviction;
 
 use crate::models::active_backend_modules::SqlAppModule;
 use actix_web::web;
@@ -159,6 +160,7 @@ fn role_params_to_permissioned_roles(
 pub async fn dispatch_subscriptions_manager(
     profile: &MyceliumProfileData,
     app_module: &web::Data<SqlAppModule>,
+    eviction: Option<&ProfileCacheEviction>,
     life_cycle_settings: Option<&web::Data<AccountLifeCycle>>,
     method: &str,
     params: Option<serde_json::Value>,
@@ -248,6 +250,9 @@ pub async fn dispatch_subscriptions_manager(
             let p: UpdateAccountNameAndFlagsParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
+            let affected =
+                AffectedProfiles::of_account(app_module.get_ref(), p.account_id)
+                    .await;
             let result = update_account_name_and_flags(
                 profile.to_profile(),
                 p.account_id,
@@ -264,6 +269,7 @@ pub async fn dispatch_subscriptions_manager(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             updating_response_kind_to_result(result)
         }
         method_names::SUBSCRIPTIONS_MANAGER_ACCOUNTS_PROPAGATE_SUBSCRIPTION_ACCOUNT => {
@@ -313,6 +319,7 @@ pub async fn dispatch_subscriptions_manager(
                     .map_err(|e| invalid_params(e.to_string()))?;
             let email =
                 Email::from_string(p.email.clone()).map_err(|e| invalid_params(e.to_string()))?;
+            let affected = AffectedProfiles::of_email(p.email.clone());
             let result = guest_user_to_subscription_account(
                 profile.to_profile(),
                 p.tenant_id,
@@ -328,6 +335,7 @@ pub async fn dispatch_subscriptions_manager(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             get_or_create_response_kind_to_result(result)
         }
         method_names::SUBSCRIPTIONS_MANAGER_GUESTS_UPDATE_FLAGS_FROM_SUBSCRIPTION_ACCOUNT => {
@@ -336,34 +344,47 @@ pub async fn dispatch_subscriptions_manager(
                     .map_err(|e| invalid_params(e.to_string()))?;
             let guest_email =
                 p.guest_email().map_err(|e| invalid_params(e.to_string()))?;
-            let permit_flags = p.permit_flags.unwrap_or_default();
-            let deny_flags = p.deny_flags.unwrap_or_default();
+            let flags_change_request = p.flags_change_request();
             let revocation =
-                FederatedAccessRevocation::of_account(app_module.get_ref(), p.account_id)
+                AffectedProfiles::of_account(app_module.get_ref(), p.account_id)
                     .await;
-            let result = update_flags_from_subscription_account(
+            let update = update_flags_from_subscription_account(
                 profile.to_profile(),
                 p.tenant_id,
                 p.role_id,
                 p.account_id,
                 guest_email,
-                permit_flags,
-                deny_flags,
+                flags_change_request,
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
-            revocation.queue(app_module.get_ref()).await;
-            updating_response_kind_to_result(result)
+            if update.changed {
+                AffectedProfiles::of_flags_update(
+                    app_module.get_ref(),
+                    p.email.clone(),
+                    p.role_id,
+                )
+                .await
+                .evict_if_registered(eviction)
+                .await;
+                revocation
+                    .queue_federated_revocation(app_module.get_ref())
+                    .await;
+            }
+            serde_json::to_value(update.guest).map_err(|e| JsonRpcError {
+                code: types::codes::INTERNAL_ERROR,
+                message: e.to_string(),
+                data: None,
+            })
         }
         method_names::SUBSCRIPTIONS_MANAGER_GUESTS_REVOKE_USER_GUEST_TO_SUBSCRIPTION_ACCOUNT => {
             let p: RevokeUserGuestToSubscriptionAccountParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let revocation =
-                FederatedAccessRevocation::of_email(p.email.clone());
+            let affected = AffectedProfiles::of_email(p.email.clone());
             let result = revoke_user_guest_to_subscription_account(
                 profile.to_profile(),
                 p.tenant_id,
@@ -374,7 +395,8 @@ pub async fn dispatch_subscriptions_manager(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict_if_registered(eviction).await;
+            affected.queue_federated_revocation(app_module.get_ref()).await;
             delete_response_kind_to_result(result)
         }
         method_names::SUBSCRIPTIONS_MANAGER_GUESTS_LIST_GUEST_ON_SUBSCRIPTION_ACCOUNT => {

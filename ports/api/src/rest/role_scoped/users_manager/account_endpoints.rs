@@ -1,7 +1,8 @@
 use crate::dtos::MyceliumProfileData;
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
-use crate::revoke_federated_access::FederatedAccessRevocation;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{patch, web, Responder};
 use myc_core::use_cases::role_scoped::users_manager::account::{
     change_account_activation_status, change_account_approval_status,
@@ -81,7 +82,11 @@ pub async fn approve_account_url(
     path: web::Path<Uuid>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), *path).await;
+
     match change_account_approval_status(
         profile.to_profile(),
         path.to_owned(),
@@ -92,7 +97,10 @@ pub async fn approve_account_url(
     )
     .await
     {
-        Ok(res) => updating_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            updating_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
@@ -140,12 +148,11 @@ pub async fn disapprove_account_url(
     path: web::Path<Uuid>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
-    let revocation = FederatedAccessRevocation::of_account(
-        app_module.get_ref(),
-        path.to_owned(),
-    )
-    .await;
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), path.to_owned())
+            .await;
 
     match change_account_approval_status(
         profile.to_profile(),
@@ -158,7 +165,10 @@ pub async fn disapprove_account_url(
     .await
     {
         Ok(res) => {
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict(&eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             updating_response_kind(res)
         }
         Err(err) => handle_mapped_error(err),
@@ -208,7 +218,11 @@ pub async fn activate_account_url(
     path: web::Path<Uuid>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), *path).await;
+
     match change_account_activation_status(
         profile.to_profile(),
         path.to_owned(),
@@ -219,7 +233,10 @@ pub async fn activate_account_url(
     )
     .await
     {
-        Ok(res) => updating_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            updating_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
@@ -267,12 +284,11 @@ pub async fn deactivate_account_url(
     path: web::Path<Uuid>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
-    let revocation = FederatedAccessRevocation::of_account(
-        app_module.get_ref(),
-        path.to_owned(),
-    )
-    .await;
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), path.to_owned())
+            .await;
 
     match change_account_activation_status(
         profile.to_profile(),
@@ -285,7 +301,10 @@ pub async fn deactivate_account_url(
     .await
     {
         Ok(res) => {
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict(&eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             updating_response_kind(res)
         }
         Err(err) => handle_mapped_error(err),
@@ -334,12 +353,11 @@ pub async fn archive_account_url(
     path: web::Path<Uuid>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
-    let revocation = FederatedAccessRevocation::of_account(
-        app_module.get_ref(),
-        path.to_owned(),
-    )
-    .await;
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), path.to_owned())
+            .await;
 
     match change_account_archival_status(
         profile.to_profile(),
@@ -352,7 +370,10 @@ pub async fn archive_account_url(
     .await
     {
         Ok(res) => {
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict(&eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             updating_response_kind(res)
         }
         Err(err) => handle_mapped_error(err),
@@ -401,7 +422,11 @@ pub async fn unarchive_account_url(
     path: web::Path<Uuid>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), *path).await;
+
     match change_account_archival_status(
         profile.to_profile(),
         path.to_owned(),
@@ -412,7 +437,10 @@ pub async fn unarchive_account_url(
     )
     .await
     {
-        Ok(res) => updating_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            updating_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }

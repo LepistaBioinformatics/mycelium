@@ -290,7 +290,7 @@ allowedOrigins = ["http://localhost:3000", "https://app.example.com"]
 [api.cache]
 jwksTtl = 3600     # cache OAuth2 public keys for 1 hour
 emailTtl = 120     # cache resolved emails for 2 minutes
-profileTtl = 120   # cache resolved profiles for 2 minutes
+profileTtl = 120   # cache resolved profiles for at most 2 minutes
 ```
 
 | Field | Description |
@@ -314,6 +314,32 @@ trustedProxyHeader = "x-forwarded-for"
 
 The client IP resolved this way is shown in login history and new-device emails. See
 [Login Tracking → Client IP behind a proxy](./31-login-tracking.md#client-ip-behind-a-proxy).
+
+#### Profile cache
+
+`profileTtl` (seconds, default `60`) is an upper bound: the longest a user can see an old
+profile. A profile-affecting change made through the gateway evicts that user's cached profiles
+at once:
+
+- guest invitation (subscription, subscription-manager and children accounts), acceptance and
+  revocation;
+- guest flag updates and guest role permission changes;
+- tenant owner include/exclude, tenant rename and delete;
+- account approve/disapprove, activate/deactivate, archive/unarchive, rename and delete;
+- upgrade and downgrade of account privileges.
+
+The user's next request, through any gateway instance that shares the KV store (Redis in full
+mode, the Postgres KV in postgres-only mode, the in-process cache in standalone mode), carries
+the new profile. Eviction bumps a per-user generation counter, so no keys are scanned. The
+counter lives `max(24h, 2 × profileTtl)`.
+
+- Changes made directly in the database are not seen by the gateway and still wait for
+  `profileTtl`.
+- If the KV store fails during an eviction, the change still succeeds, the failure is logged,
+  and `profileTtl` is the bound.
+- Profile cache keys live under a `v2` namespace. During a rolling upgrade, instances on an
+  older version keep using their own keys, which they do not evict and which expire after
+  `profileTtl`.
 
 ---
 

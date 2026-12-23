@@ -1,5 +1,6 @@
 use crate::domain::dtos::{
-    email::Email, guest_user_on_account::GuestUserOnAccount,
+    email::Email, guest_flags_change::GuestFlagsChange,
+    guest_user_on_account::GuestUserOnAccount,
 };
 
 use async_trait::async_trait;
@@ -29,5 +30,20 @@ pub trait GuestUserOnAccountUpdating: Interface + Send + Sync {
     async fn update(
         &self,
         guest_user_on_account: GuestUserOnAccount,
+    ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors>;
+
+    /// Apply a flags change to the guest of `account_id`
+    ///
+    /// The adapter locks the guest's row, applies
+    /// `GuestFlagsChange::apply_to` to the stored lists and writes the result
+    /// only when it differs, so concurrent partial changes never lose a flag.
+    /// Returns `Updated(record)` when the lists changed and were written, and
+    /// `NotUpdated(record, msg)` when nothing changed: `record` holds the
+    /// current lists and nothing is written.
+    async fn change_flags(
+        &self,
+        guest_user_id: Uuid,
+        account_id: Uuid,
+        change: GuestFlagsChange,
     ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors>;
 }

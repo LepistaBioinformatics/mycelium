@@ -1,6 +1,8 @@
 use crate::dtos::MyceliumProfileData;
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{patch, web, Responder};
 use myc_core::use_cases::role_scoped::tenant_owner::{
     update_tenant_archiving_status, update_tenant_name_and_description,
@@ -85,7 +87,11 @@ pub async fn update_tenant_name_and_description_url(
     body: web::Json<UpdateTenantNameAndDescriptionBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    let affected =
+        AffectedProfiles::of_tenant_owners(app_module.get_ref(), *path).await;
+
     match update_tenant_name_and_description(
         profile.to_profile(),
         path.into_inner(),
@@ -97,7 +103,10 @@ pub async fn update_tenant_name_and_description_url(
     )
     .await
     {
-        Ok(res) => updating_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            updating_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }

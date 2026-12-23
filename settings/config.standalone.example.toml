@@ -413,6 +413,8 @@ allowedOrigins = ["http://localhost:8080"]
 # jwksTtl = 43200    # 12 hours
 # emailTtl = 600     # 10 minutes
 # profileTtl = 60    # 1 minute -- how long a changed profile can stay stale
+#                    # (upper bound: profile changes made through the
+#                    # gateway evict cached profiles at once)
 
 # ------------------------------------------------------------------------------
 # LOGGING SETTINGS

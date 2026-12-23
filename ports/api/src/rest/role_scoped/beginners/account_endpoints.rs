@@ -6,8 +6,9 @@ use crate::{
     },
 };
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
-use crate::revoke_federated_access::FederatedAccessRevocation;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{
     delete, error::ResponseError, get, patch, post, web, HttpRequest,
     HttpResponse, Responder,
@@ -246,6 +247,7 @@ pub async fn update_own_account_name_url(
     body: web::Json<UpdateOwnAccountNameAccountBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let profile = profile.to_profile();
 
@@ -264,6 +266,10 @@ pub async fn update_own_account_name_url(
         ));
     }
 
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), profile.acc_id)
+            .await;
+
     match update_own_account_name(
         profile,
         body.name.to_owned(),
@@ -273,7 +279,10 @@ pub async fn update_own_account_name_url(
     )
     .await
     {
-        Ok(res) => updating_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            updating_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
@@ -298,6 +307,7 @@ pub async fn delete_my_account_url(
     path: web::Path<Uuid>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     if path.to_owned() != profile.acc_id {
         warn!("No account owner trying to perform account deleting.");
@@ -314,11 +324,9 @@ pub async fn delete_my_account_url(
         ));
     }
 
-    let revocation = FederatedAccessRevocation::of_account(
-        app_module.get_ref(),
-        profile.acc_id,
-    )
-    .await;
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), profile.acc_id)
+            .await;
 
     match delete_my_account(
         profile.to_profile(),
@@ -329,7 +337,10 @@ pub async fn delete_my_account_url(
     .await
     {
         Ok(res) => {
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict(&eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             delete_response_kind(res)
         }
         Err(err) => handle_mapped_error(err),

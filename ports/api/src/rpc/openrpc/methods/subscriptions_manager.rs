@@ -126,10 +126,10 @@ pub fn methods() -> Vec<serde_json::Value> {
         serde_json::json!({
             "name": method_names::SUBSCRIPTIONS_MANAGER_GUESTS_UPDATE_FLAGS_FROM_SUBSCRIPTION_ACCOUNT,
             "summary": "Update flags from subscription account",
-            "description": "Updates permit/deny flags for a guest user on a subscription account.",
+            "description": "Updates the permit and deny flags of a guest on a subscription account. Send either the replacing lists (permitFlags, denyFlags; an omitted list is replaced by an empty one) or the partial lists (addPermitFlags, removePermitFlags, addDenyFlags, removeDenyFlags; merged into the current lists, and removing a flag the guest does not have is ignored), never both. Errors under -32602: MYC00048 (replacing and partial lists mixed, a list with more than 256 items, a flag both added and removed in the same kind, or a flag to remove that is empty or longer than 256 characters), MYC00045 (an added or replacing flag outside the guest flag alphabet).",
             "tags": [{ "name": "subscriptionsManager" }, { "name": "guests" }],
             "params": [{ "name": "params", "required": true, "schema": update_flags_from_subscription_account_schema }],
-            "result": { "name": "result", "description": "Updated guest user (UpdatingResponseKind)", "schema": { "type": "object" } },
+            "result": { "name": "result", "description": "The guest with its flag lists after the change, also when the change was a no-op", "schema": { "type": "object" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
@@ -230,5 +230,45 @@ mod tests {
                 .any(|field| field == "email"),
             "{method}"
         );
+    }
+
+    #[test]
+    fn openrpc_spec_documents_the_flag_lists_of_update_flags() {
+        let spec = generate_openrpc_spec(&OpenRpcSpecConfig::default());
+
+        let method = spec["methods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|method| {
+                method["name"]
+                    == method_names::SUBSCRIPTIONS_MANAGER_GUESTS_UPDATE_FLAGS_FROM_SUBSCRIPTION_ACCOUNT
+            })
+            .expect("method missing from the OpenRPC spec");
+
+        let schema = &method["params"][0]["schema"];
+        let required = schema["required"].as_array().unwrap();
+
+        for field in [
+            "permitFlags",
+            "denyFlags",
+            "addPermitFlags",
+            "removePermitFlags",
+            "addDenyFlags",
+            "removeDenyFlags",
+        ] {
+            let property = &schema["properties"][field];
+
+            let max_items = match field {
+                "permitFlags" | "denyFlags" => serde_json::Value::Null,
+                _ => serde_json::json!(256),
+            };
+
+            assert_eq!(property["type"], "array", "{field}");
+            assert_eq!(property["maxItems"], max_items, "{field}");
+            assert!(!required.iter().any(|name| name == field), "{field}");
+        }
+
+        assert!(method["description"].as_str().unwrap().contains("MYC00048"));
     }
 }

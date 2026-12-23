@@ -1,7 +1,8 @@
 use crate::dtos::{MyceliumProfileData, TenantData};
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
-use crate::revoke_federated_access::FederatedAccessRevocation;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{delete, post, web, Responder};
 use myc_core::use_cases::role_scoped::tenant_manager::{
     create_subscription_manager_account, delete_subscription_account,
@@ -136,12 +137,12 @@ pub async fn delete_subscription_account_url(
     path: web::Path<Uuid>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let account_id = path.into_inner();
 
-    let revocation =
-        FederatedAccessRevocation::of_account(app_module.get_ref(), account_id)
-            .await;
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), account_id).await;
 
     match delete_subscription_account(
         profile.to_profile(),
@@ -154,7 +155,10 @@ pub async fn delete_subscription_account_url(
     .await
     {
         Ok(res) => {
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict(&eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             delete_response_kind(res)
         }
         Err(err) => handle_mapped_error(err),

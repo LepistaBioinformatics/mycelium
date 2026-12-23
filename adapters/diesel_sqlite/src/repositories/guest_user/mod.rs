@@ -1,5 +1,7 @@
 mod shared;
 
+mod change_guest_flags;
+mod guest_on_account_from_model;
 mod guest_user_deletion;
 mod guest_user_fetching;
 mod guest_user_on_account_fetching;

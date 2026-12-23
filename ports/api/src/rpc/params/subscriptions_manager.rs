@@ -1,4 +1,9 @@
-use myc_core::domain::dtos::email::Email;
+use myc_core::domain::dtos::{
+    email::Email,
+    guest_flags_change_request::{
+        GuestFlagsChangeRequest, RequestedGuestFlags,
+    },
+};
 use mycelium_base::utils::errors::MappedErrors;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -127,14 +132,58 @@ pub struct UpdateFlagsFromSubscriptionAccountParams {
         description = "Email of the guest to update; required when several guests share the role on the account"
     )]
     pub email: Option<String>,
+    #[schemars(
+        description = "Permit flags replacing the current ones; cannot be combined with the partial lists"
+    )]
     pub permit_flags: Option<Vec<String>>,
+    #[schemars(
+        description = "Deny flags replacing the current ones; cannot be combined with the partial lists"
+    )]
     pub deny_flags: Option<Vec<String>>,
+    #[schemars(
+        description = "Permit flags to add to the current ones",
+        length(max = 256)
+    )]
+    pub add_permit_flags: Option<Vec<String>>,
+    #[schemars(
+        description = "Permit flags to remove from the current ones; absent flags are ignored",
+        length(max = 256)
+    )]
+    pub remove_permit_flags: Option<Vec<String>>,
+    #[schemars(
+        description = "Deny flags to add to the current ones",
+        length(max = 256)
+    )]
+    pub add_deny_flags: Option<Vec<String>>,
+    #[schemars(
+        description = "Deny flags to remove from the current ones; absent flags are ignored",
+        length(max = 256)
+    )]
+    pub remove_deny_flags: Option<Vec<String>>,
 }
 
 impl UpdateFlagsFromSubscriptionAccountParams {
     /// The guest email, parsed when given
     pub fn guest_email(&self) -> Result<Option<Email>, MappedErrors> {
         self.email.to_owned().map(Email::from_string).transpose()
+    }
+
+    /// The replacing and partial lists, as sent
+    pub fn flags_change_request(&self) -> GuestFlagsChangeRequest {
+        GuestFlagsChangeRequest {
+            replace: RequestedGuestFlags {
+                permit: self.permit_flags.to_owned(),
+                deny: self.deny_flags.to_owned(),
+            },
+            add: RequestedGuestFlags {
+                permit: self.add_permit_flags.to_owned(),
+                deny: self.add_deny_flags.to_owned(),
+            },
+            remove: RequestedGuestFlags {
+                permit: self.remove_permit_flags.to_owned(),
+                deny: self.remove_deny_flags.to_owned(),
+            },
+        }
     }
 }
 
@@ -253,5 +302,71 @@ mod tests {
         let params = update_flags_params(Some("not-an-email"));
 
         assert!(params.guest_email().is_err());
+    }
+
+    fn update_flags_params_of(
+        flags: serde_json::Value,
+    ) -> UpdateFlagsFromSubscriptionAccountParams {
+        let mut value = serde_json::json!({
+            "tenantId": Uuid::new_v4(),
+            "accountId": Uuid::new_v4(),
+            "roleId": Uuid::new_v4(),
+        });
+
+        for (key, list) in flags.as_object().unwrap() {
+            value[key] = list.to_owned();
+        }
+
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn update_flags_params_parse_the_partial_lists() {
+        let params = update_flags_params_of(serde_json::json!({
+            "addPermitFlags": ["feature-01"],
+            "removePermitFlags": ["feature-02"],
+            "addDenyFlags": ["feature-03"],
+            "removeDenyFlags": ["feature-04"],
+        }));
+
+        let request = params.flags_change_request();
+
+        assert!(request.is_partial());
+        assert_eq!(request.replace, RequestedGuestFlags::default());
+        assert_eq!(request.add.permit, Some(vec!["feature-01".to_string()]));
+        assert_eq!(request.remove.permit, Some(vec!["feature-02".to_string()]));
+        assert_eq!(request.add.deny, Some(vec!["feature-03".to_string()]));
+        assert_eq!(request.remove.deny, Some(vec!["feature-04".to_string()]));
+    }
+
+    #[test]
+    fn update_flags_params_keep_absent_and_empty_lists_apart() {
+        let params = update_flags_params_of(serde_json::json!({
+            "addPermitFlags": [],
+        }));
+
+        let request = params.flags_change_request();
+
+        assert_eq!(request.add.permit, Some(vec![]));
+        assert!(request.add.deny.is_none());
+        assert!(request.remove.permit.is_none());
+        assert!(request.remove.deny.is_none());
+        assert!(request.is_partial());
+    }
+
+    #[test]
+    fn update_flags_params_build_a_replacing_request() {
+        let params = update_flags_params(None);
+
+        let request = params.flags_change_request();
+
+        assert!(!request.is_partial());
+        assert_eq!(
+            request,
+            GuestFlagsChangeRequest::replacing(
+                Some(vec!["feature-01".to_string()]),
+                None
+            )
+        );
     }
 }
