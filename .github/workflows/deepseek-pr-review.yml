@@ -17,20 +17,57 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get PR diff
+      # The diff is built with git, not `gh pr diff`: the API behind the latter
+      # refuses pull requests above 300 files. Generated and bulk files are
+      # left out, and what remains is capped, because the whole request has
+      # to fit the model's context. The `--stat` of the full change is always
+      # sent, so the model knows what it was not shown.
+      - name: Build the diff to review
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MAX_DIFF_BYTES: "150000"
         run: |
-          gh pr diff "$PR_NUMBER" > pr.diff
+          set -euo pipefail
 
+          range="${BASE_SHA}...${HEAD_SHA}"
+          excluded=(
+            ':(exclude)Cargo.lock'
+            ':(exclude,glob)**/Cargo.lock'
+            ':(exclude,glob)**/go.sum'
+            ':(exclude,glob)**/*.po'
+            ':(exclude,glob)**/*.pot'
+            ':(exclude,glob)**/test/mock/**'
+            ':(exclude,glob)**/testdata/**'
+            ':(exclude,glob)**/*.snap'
+          )
+
+          git diff --stat=200 "$range" > pr.stat
+          git diff "$range" -- . "${excluded[@]}" > pr.full.diff
+
+          full_bytes=$(wc -c < pr.full.diff)
+          head -c "$MAX_DIFF_BYTES" pr.full.diff > pr.diff
+
+          : > pr.note
+          if [ "$full_bytes" -gt "$MAX_DIFF_BYTES" ]; then
+            echo "The diff is ${full_bytes} bytes; only the first ${MAX_DIFF_BYTES} are shown below. Review what is shown and say that the rest was not reviewed." > pr.note
+          fi
+
+          echo "diff: ${full_bytes} bytes, sent: $(wc -c < pr.diff) bytes"
+
+      # Everything large travels through files (`--rawfile`, `--data-binary @`):
+      # a diff passed as a command-line argument fails with "Argument list too
+      # long" once it passes the kernel's per-argument limit (128 KiB).
       - name: Review with DeepSeek
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
-          DIFF=$(cat pr.diff)
-          PAYLOAD=$(jq -n \
-            --arg diff "$DIFF" \
+          set -euo pipefail
+
+          jq -n \
+            --rawfile diff pr.diff \
+            --rawfile stat pr.stat \
+            --rawfile note pr.note \
             '{
               model: "deepseek-reasoner",
               max_tokens: 8192,
@@ -41,23 +78,40 @@ jobs:
                 },
                 {
                   role: "user",
-                  content: ("Review this PR diff:\n\n```diff\n" + $diff + "\n```")
+                  content: (
+                    "Files changed by this PR (lock files, translation catalogs and test fixtures are listed here but left out of the diff):\n\n```\n" + $stat + "```\n\n"
+                    + $note
+                    + "\nReview this PR diff:\n\n```diff\n" + $diff + "\n```"
+                  )
                 }
               ]
-            }')
+            }' > payload.json
 
-          RESPONSE=$(curl -s https://api.deepseek.com/v1/chat/completions \
+          http_status=$(curl -sS -o response.json -w '%{http_code}' \
+            --max-time 600 \
+            https://api.deepseek.com/v1/chat/completions \
             -H "Authorization: Bearer $DEEPSEEK_API_KEY" \
             -H "Content-Type: application/json" \
-            -d "$PAYLOAD")
+            --data-binary @payload.json) || http_status="000"
 
-          REVIEW=$(echo "$RESPONSE" | jq -r '.choices[0].message.content // "DeepSeek returned no content."')
+          # A review that could not be produced is reported as such, with the
+          # API's own message, instead of an empty comment.
+          review=$(jq -r '.choices[0].message.content // empty' response.json 2>/dev/null || true)
+          if [ -z "$review" ]; then
+            reason=$(jq -r '.error.message // empty' response.json 2>/dev/null || true)
+            review="DeepSeek did not return a review (HTTP ${http_status}${reason:+: ${reason}})."
+          fi
 
           {
             echo "## DeepSeek Code Review"
             echo ""
-            echo "$REVIEW"
-          } > review_comment.md
+            cat pr.note
+            echo ""
+            printf '%s\n' "$review"
+          } > review_comment.full.md
+
+          # A pull request comment holds at most 65536 characters.
+          head -c 60000 review_comment.full.md > review_comment.md
 
       - name: Post review comment
         env:

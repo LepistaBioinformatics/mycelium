@@ -11,7 +11,9 @@ use super::super::{
     },
     types::{self, JsonRpcError},
 };
+use crate::affected_profiles::AffectedProfiles;
 use crate::dtos::MyceliumProfileData;
+use crate::profile_cache::ProfileCacheEviction;
 
 use crate::models::active_backend_modules::SqlAppModule;
 use actix_web::web;
@@ -28,6 +30,7 @@ use shaku::HasComponent;
 pub async fn dispatch_account_manager(
     profile: &MyceliumProfileData,
     app_module: &web::Data<SqlAppModule>,
+    eviction: Option<&ProfileCacheEviction>,
     life_cycle_settings: Option<&web::Data<AccountLifeCycle>>,
     method: &str,
     params: Option<serde_json::Value>,
@@ -40,6 +43,7 @@ pub async fn dispatch_account_manager(
             let p: GuestToChildrenAccountParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
+            let affected = AffectedProfiles::of_guest(p.email.clone());
             let email = Email::from_string(p.email.clone())
                 .map_err(|e| invalid_params(e.to_string()))?;
             let result = guest_to_children_account(
@@ -57,6 +61,7 @@ pub async fn dispatch_account_manager(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             get_or_create_response_kind_to_result(result)
         }
         method_names::ACCOUNT_MANAGER_GUEST_ROLES_LIST_GUEST_ROLES => {

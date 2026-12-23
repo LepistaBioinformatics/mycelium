@@ -2,7 +2,7 @@
 name = "mycelium-postgres-kv"
 description = "Provide a Postgres-backed key-value cache adapter to the mycelium project (postgres-only mode, no Redis)."
 
-version = "11.0.0"
+version = "11.1.0-rc.4"
 
 edition.workspace = true
 authors.workspace = true
@@ -41,7 +41,12 @@ mycelium-base.workspace = true
 # ------------------------------------------------------------------------------
 
 [dev-dependencies]
+diesel = { version = "2.4", features = ["postgres", "chrono", "r2d2"] }
 tokio.workspace = true
+uuid.workspace = true
+mycelium-key-value.workspace = true
+mycelium-memory-db.workspace = true
+redis.workspace = true
 
 [lib]
 name = "myc_postgres_kv"

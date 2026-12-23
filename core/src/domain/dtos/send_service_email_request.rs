@@ -1,13 +1,16 @@
+use super::email_attachment::EmailAttachment;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use utoipa::ToSchema;
 
 /// Body of a downstream service email request
 ///
-/// Only these four fields exist, and unknown fields are rejected, so the
+/// Only these five fields exist, and unknown fields are rejected, so the
 /// caller can never choose the sender, the reply address, the subject, raw
 /// HTML or any mail header: those come from the gateway config and the
-/// operator-deployed template.
+/// operator-deployed template. The only content the caller supplies is
+/// `attachments`, which the service must enable and whose types it limits.
 #[derive(Clone, Debug, Deserialize, Serialize, ToSchema, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SendServiceEmailRequest {
@@ -27,6 +30,12 @@ pub struct SendServiceEmailRequest {
     /// the default locale of the service templates.
     #[serde(default)]
     pub locale: Option<String>,
+
+    /// Files attached to every message. Refused unless the service sets
+    /// `maxAttachments`; limited in count, total size and type by the
+    /// service settings.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<EmailAttachment>,
 }
 
 #[cfg(test)]
@@ -34,18 +43,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accepts_the_four_fields() {
+    fn accepts_the_five_fields() {
         let request: SendServiceEmailRequest =
             serde_json::from_value(serde_json::json!({
                 "to": ["user@example.com"],
                 "template": "welcome",
                 "variables": { "name": "User" },
                 "locale": "pt-br",
+                "attachments": [{
+                    "filename": "report.pdf",
+                    "contentType": "application/pdf",
+                    "content": "JVBERg==",
+                }],
             }))
             .unwrap();
 
         assert_eq!(request.to, vec!["user@example.com".to_string()]);
         assert_eq!(request.locale.as_deref(), Some("pt-br"));
+        assert_eq!(request.attachments.len(), 1);
+    }
+
+    #[test]
+    fn attachments_default_to_none() {
+        let request: SendServiceEmailRequest =
+            serde_json::from_value(serde_json::json!({
+                "to": ["user@example.com"],
+                "template": "welcome",
+                "variables": {},
+            }))
+            .unwrap();
+
+        assert!(request.attachments.is_empty());
     }
 
     #[test]

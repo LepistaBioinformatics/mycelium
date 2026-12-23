@@ -4,11 +4,22 @@ use crate::{
 };
 
 use crate::models::active_backend_modules::SqlAppModule;
-use crate::revoke_federated_access::FederatedAccessRevocation;
-use actix_web::{delete, get, patch, post, web, HttpResponse, Responder};
+use crate::{
+    affected_profiles::AffectedProfiles, profile_cache::ProfileCacheEviction,
+};
+use actix_web::{
+    delete, get, http::header::IF_MATCH, patch, post, web, HttpRequest,
+    HttpResponse, Responder,
+};
 use myc_core::{
     domain::dtos::{
-        email::Email, guest_user::GuestUser, profile::LicensedResources,
+        email::Email,
+        guest_flags_change_request::{
+            GuestFlagsChangeRequest, RequestedGuestFlags,
+        },
+        guest_user::GuestUser,
+        guest_user_on_account_with_flags_etag::GuestUserOnAccountWithFlagsEtag,
+        profile::LicensedResources,
         security_group::PermissionedRole,
     },
     models::AccountLifeCycle,
@@ -24,7 +35,6 @@ use myc_http_tools::{
     wrappers::default_response_to_http_response::{
         delete_response_kind, fetch_many_response_kind,
         get_or_create_response_kind, handle_mapped_error,
-        updating_response_kind,
     },
 };
 use mycelium_base::dtos::PaginatedRecord;
@@ -59,8 +69,88 @@ pub struct GuestUserBody {
 #[derive(Deserialize, ToSchema, IntoParams)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateFlagsFromSubscriptionAccountBody {
+    /// The email of the guest to update. Required when several guests share
+    /// the role on the account.
+    email: Option<String>,
+
+    /// Permit flags replacing the current ones. Cannot be combined with the
+    /// partial lists.
     permit_flags: Option<Vec<String>>,
+
+    /// Deny flags replacing the current ones. Cannot be combined with the
+    /// partial lists.
     deny_flags: Option<Vec<String>>,
+
+    /// Permit flags to add to the current ones.
+    #[schema(max_items = 256)]
+    add_permit_flags: Option<Vec<String>>,
+
+    /// Permit flags to remove from the current ones. Absent flags are
+    /// ignored.
+    #[schema(max_items = 256)]
+    remove_permit_flags: Option<Vec<String>>,
+
+    /// Deny flags to add to the current ones.
+    #[schema(max_items = 256)]
+    add_deny_flags: Option<Vec<String>>,
+
+    /// Deny flags to remove from the current ones. Absent flags are ignored.
+    #[schema(max_items = 256)]
+    remove_deny_flags: Option<Vec<String>>,
+
+    /// The `flagsEtag` read with the guest. The change applies only while
+    /// the guest's current lists still have it; otherwise it is refused with
+    /// `MYC00049` (412) and nothing is written. Optional, with either form.
+    /// Takes precedence over the `If-Match` header.
+    if_match: Option<String>,
+}
+
+impl UpdateFlagsFromSubscriptionAccountBody {
+    /// The replacing and partial lists, as sent, with the `ifMatch`
+    /// precondition of the body or, without it, of the `If-Match` header
+    fn flags_change_request(
+        &self,
+        if_match_header: Option<&str>,
+    ) -> GuestFlagsChangeRequest {
+        GuestFlagsChangeRequest {
+            replace: RequestedGuestFlags {
+                permit: self.permit_flags.to_owned(),
+                deny: self.deny_flags.to_owned(),
+            },
+            add: RequestedGuestFlags {
+                permit: self.add_permit_flags.to_owned(),
+                deny: self.add_deny_flags.to_owned(),
+            },
+            remove: RequestedGuestFlags {
+                permit: self.remove_permit_flags.to_owned(),
+                deny: self.remove_deny_flags.to_owned(),
+            },
+            if_match: self
+                .if_match
+                .to_owned()
+                .or_else(|| if_match_of_header(if_match_header?)),
+        }
+    }
+}
+
+/// The tag of an `If-Match` header value
+///
+/// Surrounding double quotes are dropped, so `"abc"` and `abc` name the same
+/// tag. `*` asks for no tag in particular and sets no precondition. Any other
+/// value, a weak `W/"..."` tag or a list included, is compared as sent.
+fn if_match_of_header(value: &str) -> Option<String> {
+    let value = value.trim();
+
+    if value == "*" {
+        return None;
+    }
+
+    let unquoted = value
+        .strip_prefix('"')
+        .and_then(|inner| inner.strip_suffix('"'))
+        .unwrap_or(value);
+
+    Some(unquoted.to_string())
 }
 
 #[derive(Deserialize, ToSchema, IntoParams)]
@@ -212,6 +302,7 @@ pub async fn guest_user_url(
     profile: MyceliumProfileData,
     life_cycle_settings: web::Data<AccountLifeCycle>,
     sql_app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (account_id, role_id) = path.to_owned();
 
@@ -222,6 +313,8 @@ pub async fn guest_user_url(
         }
         Ok(res) => res,
     };
+
+    let affected = AffectedProfiles::of_guest(body.email.to_owned());
 
     match guest_user_to_subscription_account(
         profile.to_profile(),
@@ -238,16 +331,38 @@ pub async fn guest_user_url(
     )
     .await
     {
-        Ok(res) => get_or_create_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            get_or_create_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
 
-/// Guest a user to work on account.
+/// Update the permit and deny flags of a guest on a subscription account.
 ///
-/// This action gives the ability of the target account (specified through
-/// the `account` argument) to perform actions specified in the `role`
-/// path argument.
+/// The body takes one of two forms, which cannot be mixed:
+///
+/// - Replace: `permitFlags` and `denyFlags` replace the current lists. An
+///   omitted list is replaced by an empty one.
+/// - Partial: `addPermitFlags`, `removePermitFlags`, `addDenyFlags` and
+///   `removeDenyFlags` are merged into the current lists. Removing a flag
+///   the guest does not have is ignored.
+///
+/// `MYC00048` (400) refuses mixing the two forms, a list with more than 256
+/// items, a flag both added and removed in the same kind, and a flag to
+/// remove that is empty or longer than 256 characters. `MYC00045` (400)
+/// refuses added or replacing flags outside the guest flag alphabet.
+///
+/// `ifMatch` (body) or the `If-Match` header (used only when the body has no
+/// `ifMatch`; quotes are dropped and `*` sets no precondition) carries the
+/// `flagsEtag` the caller read. The change applies only while the guest's
+/// current lists still have it, compared under the same row lock as the
+/// write; otherwise `MYC00049` (412) refuses it and nothing is written.
+/// Without either, there is no precondition.
+///
+/// The response is the guest with its flag lists after the change, also
+/// when the change was a no-op, and `flagsEtag`, the tag of those lists.
 #[utoipa::path(
     patch,
     operation_id = "update_flags_from_subscription_account",
@@ -283,52 +398,76 @@ pub async fn guest_user_url(
             body = HttpJsonResponse,
         ),
         (
-            status = 201,
-            description = "Flags updated.",
-            body = GuestUser,
+            status = 412,
+            description = "MYC00049: ifMatch differs from the current \
+                flagsEtag; nothing was written.",
+            body = HttpJsonResponse,
         ),
         (
-            status = 200,
-            description = "Flags already updated.",
-            body = GuestUser,
+            status = 202,
+            description = "The guest with its flag lists after the change, \
+                also when the change was a no-op, and flagsEtag.",
+            body = GuestUserOnAccountWithFlagsEtag,
         ),
     ),
 )]
 #[patch("/accounts/{account_id}/roles/{role_id}")]
 pub async fn update_flags_from_subscription_account_url(
+    req: HttpRequest,
     tenant: TenantData,
     path: web::Path<(Uuid, Uuid)>,
     body: web::Json<UpdateFlagsFromSubscriptionAccountBody>,
     profile: MyceliumProfileData,
     sql_app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (account_id, role_id) = path.to_owned();
 
-    let permit_flags = body.permit_flags.to_owned().unwrap_or_default();
-    let deny_flags = body.deny_flags.to_owned().unwrap_or_default();
+    let guest_email = match body.email.to_owned().map(Email::from_string) {
+        Some(Err(err)) => {
+            return HttpResponse::BadRequest()
+                .json(HttpJsonResponse::new_message(err.to_string()))
+        }
+        Some(Ok(email)) => Some(email),
+        None => None,
+    };
 
-    let revocation = FederatedAccessRevocation::of_account(
-        sql_app_module.get_ref(),
-        account_id,
-    )
-    .await;
+    // Read lossily, so a non-ASCII value fails the comparison instead of
+    // dropping the precondition
+    let if_match_header = req
+        .headers()
+        .get(IF_MATCH)
+        .map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned());
+    let flags_change_request =
+        body.flags_change_request(if_match_header.as_deref());
 
     match update_flags_from_subscription_account(
         profile.to_profile(),
         tenant.tenant_id().to_owned(),
         role_id,
         account_id,
-        permit_flags,
-        deny_flags,
+        guest_email,
+        flags_change_request,
+        Box::new(&*sql_app_module.resolve_ref()),
+        Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
     )
     .await
     {
-        Ok(res) => {
-            revocation.queue(sql_app_module.get_ref()).await;
-            updating_response_kind(res)
+        Ok(update) => {
+            if update.changed {
+                let affected = AffectedProfiles::of_guest_flags(
+                    update.guest_email.clone(),
+                );
+                affected.evict(&eviction).await;
+                affected
+                    .queue_federated_revocation(sql_app_module.get_ref())
+                    .await;
+            }
+            HttpResponse::Accepted()
+                .json(GuestUserOnAccountWithFlagsEtag::from(update.guest))
         }
         Err(err) => handle_mapped_error(err),
     }
@@ -382,11 +521,11 @@ pub async fn uninvite_guest_url(
     query: web::Query<GuestUserBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (account_id, role_id) = path.to_owned();
 
-    let revocation =
-        FederatedAccessRevocation::of_email(query.email.to_owned());
+    let affected = AffectedProfiles::of_guest(query.email.to_owned());
 
     match revoke_user_guest_to_subscription_account(
         profile.to_profile(),
@@ -399,7 +538,10 @@ pub async fn uninvite_guest_url(
     .await
     {
         Ok(res) => {
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict(&eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             delete_response_kind(res)
         }
         Err(err) => handle_mapped_error(err),
@@ -469,5 +611,72 @@ pub async fn list_guest_on_subscription_account_url(
     {
         Ok(res) => fetch_many_response_kind(res),
         Err(err) => handle_mapped_error(err),
+    }
+}
+
+// * ---------------------------------------------------------------------------
+// * TESTS
+// * ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn body_of(
+        value: serde_json::Value,
+    ) -> UpdateFlagsFromSubscriptionAccountBody {
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn the_body_if_match_is_the_precondition() {
+        let body = body_of(serde_json::json!({ "ifMatch": "etag-01" }));
+
+        assert_eq!(
+            body.flags_change_request(None).if_match,
+            Some("etag-01".to_string())
+        );
+    }
+
+    #[test]
+    fn the_body_if_match_wins_over_the_header() {
+        let body = body_of(serde_json::json!({ "ifMatch": "etag-01" }));
+
+        assert_eq!(
+            body.flags_change_request(Some("\"etag-02\"")).if_match,
+            Some("etag-01".to_string())
+        );
+    }
+
+    #[test]
+    fn the_header_is_used_without_the_body_field_and_unquoted() {
+        let body = body_of(serde_json::json!({}));
+
+        assert_eq!(
+            body.flags_change_request(Some("\"etag-02\"")).if_match,
+            Some("etag-02".to_string())
+        );
+        assert_eq!(
+            body.flags_change_request(Some("etag-03")).if_match,
+            Some("etag-03".to_string())
+        );
+    }
+
+    #[test]
+    fn a_wildcard_header_sets_no_precondition() {
+        let body = body_of(serde_json::json!({}));
+
+        assert!(body.flags_change_request(Some("*")).if_match.is_none());
+        assert!(body.flags_change_request(None).if_match.is_none());
+    }
+
+    #[test]
+    fn a_weak_header_tag_is_compared_as_sent() {
+        let body = body_of(serde_json::json!({}));
+
+        assert_eq!(
+            body.flags_change_request(Some("W/\"etag-04\"")).if_match,
+            Some("W/\"etag-04\"".to_string())
+        );
     }
 }

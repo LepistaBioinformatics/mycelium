@@ -1,7 +1,8 @@
 use crate::{
-    login_tracking::record_login,
+    affected_profiles::AffectedProfiles, login_tracking::record_login,
     middleware::sign_in_blocked_by_staff_bootstrap,
     models::active_backend_modules::SqlAppModule,
+    profile_cache::ProfileCacheEviction,
 };
 
 use actix_web::{
@@ -56,6 +57,7 @@ pub async fn exchange_token_url(
     life_cycle_settings: web::Data<AccountLifeCycle>,
     login_tracking_config: web::Data<LoginTrackingConfig>,
     location_resolving: web::Data<dyn LoginLocationResolving>,
+    eviction: Option<web::Data<ProfileCacheEviction>>,
 ) -> impl Responder {
     if sign_in_blocked_by_staff_bootstrap(&req).await {
         return token_error("access_denied");
@@ -98,7 +100,15 @@ pub async fn exchange_token_url(
     let HostedLoginExchange {
         user,
         client_context,
+        principal_upgraded,
     } = exchange;
+
+    // The upgrade is stored: evict before any later step can fail
+    if principal_upgraded {
+        AffectedProfiles::of_principal_upgrade(user.email.email())
+            .evict_if_registered(eviction.as_ref().map(|data| data.get_ref()))
+            .await;
+    }
 
     let (token, duration) = match encode_jwt(
         user.to_owned(),

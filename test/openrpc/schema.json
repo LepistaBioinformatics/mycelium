@@ -9,7 +9,7 @@
         },
         "description": "JSON-RPC 2.0 API for Mycelium admin operations (managers). Supports single request and batch. Scope and permission checks are enforced by use cases.",
         "title": "Mycelium Admin JSON-RPC API",
-        "version": "8.3.1-beta.3"
+        "version": "0.0.0-snapshot"
     },
     "methods": [
         {
@@ -222,18 +222,26 @@
                             },
                             "pageSize": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
                             },
                             "skip": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
                             },
                             "tag": {
-                                "description": "key=value",
+                                "description": "Tag value",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "tagMeta": {
+                                "description": "key=value pair in the tag meta; combined with tag, both must match the same tag",
                                 "nullable": true,
                                 "properties": {},
                                 "type": "string"
@@ -429,7 +437,83 @@
             ]
         },
         {
-            "description": "Adds a guest user to an account under the given guest role (child role). Requires account manager privileges on the tenant. Tenant ID, account ID and role ID must be provided.",
+            "description": "Returns the immutable audit trail for a single resource, newest first. Visible to staff (any resource), tenant owners/managers (resources of their own tenant), and personal-account owners (their own account). Not role scoped -- permission branching happens inside the use case.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "audit.resourceTrail.fetch",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "resourceId": {
+                                "format": "uuid",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "resourceType": {
+                                "description": "Type of the audited resource",
+                                "enum": [
+                                    "account",
+                                    "accountMeta",
+                                    "user",
+                                    "tenant",
+                                    "tenantMeta",
+                                    "guestRole",
+                                    "webhook",
+                                    "federationResolution",
+                                    "federationTranslation"
+                                ],
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "resourceType",
+                            "resourceId"
+                        ],
+                        "title": "FetchResourceAuditTrailParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Audit trail entries newest first, as a plain (not paginated) array; null when the resource has no entries",
+                "name": "result",
+                "schema": {
+                    "items": {
+                        "properties": {},
+                        "type": "object"
+                    },
+                    "properties": {},
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                }
+            },
+            "summary": "Fetch the audit trail of a resource",
+            "tags": [
+                {
+                    "name": "audit"
+                },
+                {
+                    "name": "resourceTrail"
+                }
+            ]
+        },
+        {
+            "description": "Adds a guest user to an account under the given guest role. The requester must hold the role's parent role, or the role itself when it has no parent. Requires account manager privileges on the tenant. Tenant ID, account ID and role ID must be provided.",
             "errors": [
                 {
                     "code": -32602,
@@ -530,6 +614,7 @@
                             "pageSize": {
                                 "description": "Page size for pagination",
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -537,6 +622,7 @@
                             "skip": {
                                 "description": "Number of records to skip",
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -684,6 +770,7 @@
                             "pageSize": {
                                 "description": "Page size for pagination",
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -691,6 +778,7 @@
                             "skip": {
                                 "description": "Number of records to skip",
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -759,6 +847,7 @@
                             "pageSize": {
                                 "description": "Page size for pagination",
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -766,6 +855,7 @@
                             "skip": {
                                 "description": "Number of records to skip",
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -818,6 +908,12 @@
                     "schema": {
                         "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
                         "properties": {
+                            "excludeGateway": {
+                                "description": "Leave out the gateway's own operations (service mag)",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "boolean"
+                            },
                             "method": {
                                 "description": "Filter by HTTP method",
                                 "nullable": true,
@@ -826,7 +922,7 @@
                             },
                             "pageSize": {
                                 "description": "Page size for pagination",
-                                "format": "uint",
+                                "format": "int64",
                                 "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
@@ -840,7 +936,7 @@
                             },
                             "scoreCutoff": {
                                 "description": "Minimum score cutoff for search matches",
-                                "format": "uint",
+                                "format": "int64",
                                 "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
@@ -848,7 +944,7 @@
                             },
                             "skip": {
                                 "description": "Number of records to skip",
-                                "format": "uint",
+                                "format": "int64",
                                 "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
@@ -978,6 +1074,7 @@
                             "pageSize": {
                                 "description": "Page size for pagination",
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -985,6 +1082,7 @@
                             "skip": {
                                 "description": "Number of records to skip",
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -1493,6 +1591,7 @@
                             },
                             "pageSize": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -1511,6 +1610,7 @@
                             },
                             "skip": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -1933,7 +2033,7 @@
             ]
         },
         {
-            "description": "Updates permit/deny flags for a guest user on a subscription account.",
+            "description": "Updates the permit and deny flags of a guest on a subscription account. Send either the replacing lists (permitFlags, denyFlags; an omitted list is replaced by an empty one) or the partial lists (addPermitFlags, removePermitFlags, addDenyFlags, removeDenyFlags; merged into the current lists, and removing a flag the guest does not have is ignored), never both. Errors under -32602: MYC00048 (replacing and partial lists mixed, a list with more than 256 items, a flag both added and removed in the same kind, or a flag to remove that is empty or longer than 256 characters), MYC00045 (an added or replacing flag outside the guest flag alphabet). Optional ifMatch, with either form: the flagsEtag read with the guest; the change applies only while the guest's current lists still have it, compared under the same row lock as the write. Without ifMatch there is no precondition. A no-op with a matching ifMatch succeeds. Errors under 409: MYC00049 (ifMatch differs from the current flagsEtag; nothing is written).",
             "errors": [
                 {
                     "code": -32602,
@@ -1942,6 +2042,10 @@
                 {
                     "code": -32401,
                     "message": "Forbidden"
+                },
+                {
+                    "code": 409,
+                    "message": "Conflict"
                 }
             ],
             "name": "subscriptionsManager.guests.updateFlagsFromSubscriptionAccount",
@@ -1957,7 +2061,30 @@
                                 "properties": {},
                                 "type": "string"
                             },
+                            "addDenyFlags": {
+                                "description": "Deny flags to add to the current ones",
+                                "items": {
+                                    "properties": {},
+                                    "type": "string"
+                                },
+                                "maxItems": 256,
+                                "nullable": true,
+                                "properties": {},
+                                "type": "array"
+                            },
+                            "addPermitFlags": {
+                                "description": "Permit flags to add to the current ones",
+                                "items": {
+                                    "properties": {},
+                                    "type": "string"
+                                },
+                                "maxItems": 256,
+                                "nullable": true,
+                                "properties": {},
+                                "type": "array"
+                            },
                             "denyFlags": {
+                                "description": "Deny flags replacing the current ones; cannot be combined with the partial lists",
                                 "items": {
                                     "properties": {},
                                     "type": "string"
@@ -1966,11 +2093,46 @@
                                 "properties": {},
                                 "type": "array"
                             },
+                            "email": {
+                                "description": "Email of the guest to update; required when several guests share the role on the account",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "ifMatch": {
+                                "description": "The flagsEtag read with the guest (from listGuestOnSubscriptionAccount or a previous update); the change applies only while the guest's current lists still have it, otherwise it is refused with MYC00049 and nothing is written. Optional, with either form",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            },
                             "permitFlags": {
+                                "description": "Permit flags replacing the current ones; cannot be combined with the partial lists",
                                 "items": {
                                     "properties": {},
                                     "type": "string"
                                 },
+                                "nullable": true,
+                                "properties": {},
+                                "type": "array"
+                            },
+                            "removeDenyFlags": {
+                                "description": "Deny flags to remove from the current ones; absent flags are ignored",
+                                "items": {
+                                    "properties": {},
+                                    "type": "string"
+                                },
+                                "maxItems": 256,
+                                "nullable": true,
+                                "properties": {},
+                                "type": "array"
+                            },
+                            "removePermitFlags": {
+                                "description": "Permit flags to remove from the current ones; absent flags are ignored",
+                                "items": {
+                                    "properties": {},
+                                    "type": "string"
+                                },
+                                "maxItems": 256,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "array"
@@ -1997,7 +2159,7 @@
                 }
             ],
             "result": {
-                "description": "Updated guest user (UpdatingResponseKind)",
+                "description": "The guest with its flag lists after the change, also when the change was a no-op, and flagsEtag, the tag of those lists to send back as ifMatch",
                 "name": "result",
                 "schema": {
                     "properties": {},
@@ -2084,7 +2246,7 @@
             ]
         },
         {
-            "description": "Lists guest users on a subscription account with optional pagination.",
+            "description": "Lists guest users on a subscription account with optional pagination. Each guest carries its permitFlags and denyFlags on the account and flagsEtag, the tag of those lists to send as ifMatch to subscriptionsManager.guests.updateFlagsFromSubscriptionAccount.",
             "errors": [
                 {
                     "code": -32602,
@@ -2110,12 +2272,14 @@
                             },
                             "pageSize": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
                             },
                             "skip": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -2180,12 +2344,14 @@
                             },
                             "pageSize": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
                             },
                             "skip": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -2606,6 +2772,7 @@
                             },
                             "pageSize": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -2617,6 +2784,7 @@
                             },
                             "skip": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -2929,12 +3097,14 @@
                             },
                             "pageSize": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
                             },
                             "skip": {
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -3082,6 +3252,173 @@
                 }
             },
             "summary": "Delete webhook",
+            "tags": [
+                {
+                    "name": "systemManager"
+                },
+                {
+                    "name": "webhooks"
+                }
+            ]
+        },
+        {
+            "description": "Lists webhook execution events newest first, with optional trigger and status filters and pagination. Exposes the dispatching state and delivery counts only, never payloads, target URLs or response bodies.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "systemManager.webhooks.listExecutions",
+            "params": [
+                {
+                    "name": "params",
+                    "required": false,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "pageSize": {
+                                "description": "Events per page (default 20); values below 1 are raised to 1 and values above 100 are lowered to 100",
+                                "format": "int32",
+                                "minimum": 0,
+                                "nullable": true,
+                                "properties": {},
+                                "type": "integer"
+                            },
+                            "skip": {
+                                "format": "int32",
+                                "minimum": 0,
+                                "nullable": true,
+                                "properties": {},
+                                "type": "integer"
+                            },
+                            "status": {
+                                "description": "pending, processing, success, failed, exhausted, skipped or unknown",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "trigger": {
+                                "description": "e.g. subscriptionAccount.created",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "title": "ListWebhookExecutionsParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Paginated execution events: an object with count, skip, size and records; null when no event matches",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "count": {
+                            "format": "int64",
+                            "properties": {},
+                            "type": "integer"
+                        },
+                        "records": {
+                            "items": {
+                                "properties": {},
+                                "type": "object"
+                            },
+                            "properties": {},
+                            "type": "array"
+                        },
+                        "size": {
+                            "format": "int64",
+                            "properties": {},
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        },
+                        "skip": {
+                            "format": "int64",
+                            "properties": {},
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    "required": [
+                        "count",
+                        "skip",
+                        "size",
+                        "records"
+                    ],
+                    "type": [
+                        "object",
+                        "null"
+                    ]
+                }
+            },
+            "summary": "List webhook execution events",
+            "tags": [
+                {
+                    "name": "systemManager"
+                },
+                {
+                    "name": "webhooks"
+                }
+            ]
+        },
+        {
+            "description": "Counts webhook execution events by trigger and status, optionally since a given time.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "systemManager.webhooks.summarizeExecutions",
+            "params": [
+                {
+                    "name": "params",
+                    "required": false,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "since": {
+                                "description": "Only events created at or after this RFC 3339 time, e.g. 2026-10-22T00:00:00Z",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "title": "SummarizeWebhookExecutionsParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Counts per trigger and status, as a plain (not paginated) array; null when there are no events",
+                "name": "result",
+                "schema": {
+                    "items": {
+                        "properties": {},
+                        "type": "object"
+                    },
+                    "properties": {},
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                }
+            },
+            "summary": "Summarize webhook execution events",
             "tags": [
                 {
                     "name": "systemManager"
@@ -3995,6 +4332,70 @@
             ]
         },
         {
+            "description": "Stores the bot token and the webhook secret of the tenant, both encrypted. Requires TenantOwner privileges.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "tenantOwner.telegram.setConfig",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "botToken": {
+                                "description": "Bot token, stored encrypted",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "tenantId": {
+                                "format": "uuid",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "webhookSecret": {
+                                "description": "Webhook secret, stored encrypted",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "tenantId",
+                            "botToken",
+                            "webhookSecret"
+                        ],
+                        "title": "SetTelegramConfigParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "null on success",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Configure the tenant's Telegram bot",
+            "tags": [
+                {
+                    "name": "tenantOwner"
+                },
+                {
+                    "name": "telegram"
+                }
+            ]
+        },
+        {
             "description": "Sets the tenant as archived.",
             "errors": [
                 {
@@ -4691,6 +5092,171 @@
             ]
         },
         {
+            "description": "Whether pending invitations grant access on this instance, and who last changed it. requireVerifiedLicenses false (also when never set): a license grants access before its invitation is accepted. Requires Staff privileges (MYC00019). No params.",
+            "errors": [
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "staff.instance.getLicenseVerification",
+            "params": [],
+            "result": {
+                "description": "The license verification policy (LicenseVerificationSetting)",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "requireVerifiedLicenses": {
+                            "properties": {},
+                            "type": "boolean"
+                        },
+                        "updated": {
+                            "format": "date-time",
+                            "properties": {},
+                            "type": "string"
+                        },
+                        "updatedBy": {
+                            "properties": {},
+                            "type": "object"
+                        }
+                    },
+                    "required": [
+                        "requireVerifiedLicenses"
+                    ],
+                    "type": "object"
+                }
+            },
+            "summary": "Read the license verification policy",
+            "tags": [
+                {
+                    "name": "staff"
+                },
+                {
+                    "name": "instance"
+                }
+            ]
+        },
+        {
+            "description": "With requireVerifiedLicenses true, a license whose invitation is still pending grants nothing on REST, JSON-RPC, MCP, downstream routes or federation, and is left out of x-mycelium-profile. Stored in instance_settings; this gateway applies it at once, other instances within 30 seconds. Requires Staff privileges (MYC00019).",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "staff.instance.setLicenseVerification",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "additionalProperties": false,
+                        "properties": {
+                            "requireVerifiedLicenses": {
+                                "description": "true: pending invitations grant nothing; false: they still grant access",
+                                "properties": {},
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "requireVerifiedLicenses"
+                        ],
+                        "title": "SetLicenseVerificationParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "The license verification policy (LicenseVerificationSetting)",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "requireVerifiedLicenses": {
+                            "properties": {},
+                            "type": "boolean"
+                        },
+                        "updated": {
+                            "format": "date-time",
+                            "properties": {},
+                            "type": "string"
+                        },
+                        "updatedBy": {
+                            "properties": {},
+                            "type": "object"
+                        }
+                    },
+                    "required": [
+                        "requireVerifiedLicenses"
+                    ],
+                    "type": "object"
+                }
+            },
+            "summary": "Require accepted invitations, or stop requiring them",
+            "tags": [
+                {
+                    "name": "staff"
+                },
+                {
+                    "name": "instance"
+                }
+            ]
+        },
+        {
+            "description": "Returns the application's public branding and locale settings (domainName, domainUrl, locale). No authentication required.",
+            "errors": [
+                {
+                    "code": -32603,
+                    "message": "Internal error"
+                }
+            ],
+            "name": "beginners.appConfig.getPublicInfo",
+            "params": [],
+            "result": {
+                "description": "Public config with domainName, domainUrl and locale",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "domainName": {
+                            "properties": {},
+                            "type": "string"
+                        },
+                        "domainUrl": {
+                            "properties": {},
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "locale": {
+                            "properties": {},
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        }
+                    },
+                    "required": [
+                        "domainName"
+                    ],
+                    "type": "object"
+                }
+            },
+            "summary": "Get public application configuration",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "appConfig"
+                }
+            ]
+        },
+        {
             "description": "Creates an account for a physical person. Uses credentials from the request (multi-identity provider).",
             "errors": [
                 {
@@ -4874,11 +5440,11 @@
                 }
             ],
             "result": {
-                "description": "Deletion result (DeletionResponseKind)",
+                "description": "null on success (DeletionResponseKind)",
                 "name": "result",
                 "schema": {
                     "properties": {},
-                    "type": "object"
+                    "type": "null"
                 }
             },
             "summary": "Delete my account",
@@ -5018,6 +5584,94 @@
             ]
         },
         {
+            "description": "Verifies the Telegram Mini App initData against the tenant's bot and stores the Telegram user on the current account.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params, invalid initData or Telegram not configured for the tenant"
+                },
+                {
+                    "code": 409,
+                    "message": "MYC00050: the account already has a Telegram identity, or the Telegram id is linked to another account"
+                }
+            ],
+            "name": "beginners.telegram.link",
+            "params": [
+                {
+                    "description": "Tenant and initData",
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "initData": {
+                                "description": "Raw Telegram Mini App initData string",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "tenantId": {
+                                "description": "Tenant whose Telegram bot signed the initData",
+                                "format": "uuid",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "tenantId",
+                            "initData"
+                        ],
+                        "title": "LinkTelegramParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "null on success",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Link Telegram identity",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "telegram"
+                }
+            ]
+        },
+        {
+            "description": "Removes the Telegram user from the current account.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "MYC00051: the account has no Telegram identity"
+                }
+            ],
+            "name": "beginners.telegram.unlink",
+            "params": [],
+            "result": {
+                "description": "null on success",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Unlink Telegram identity",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "telegram"
+                }
+            ]
+        },
+        {
             "description": "Updates a metadata key-value for the current account.",
             "errors": [
                 {
@@ -5081,7 +5735,7 @@
             "errors": [
                 {
                     "code": -32602,
-                    "message": "Invalid params"
+                    "message": "Invalid params (including a key that does not exist)"
                 },
                 {
                     "code": -32401,
@@ -5112,11 +5766,11 @@
                 }
             ],
             "result": {
-                "description": "Deletion result (DeletionResponseKind)",
+                "description": "null once the key is deleted; a key that does not exist is refused with -32602",
                 "name": "result",
                 "schema": {
                     "properties": {},
-                    "type": "object"
+                    "type": "null"
                 }
             },
             "summary": "Delete account metadata",
@@ -5337,6 +5991,112 @@
             ]
         },
         {
+            "description": "Creates a connection string a downstream service uses to send emails through the gateway. It carries the notify:email scope and the service senderTag, and is rejected on every other gateway surface. Errors: MYC00035 (invalid expiration, or tenant required), MYC00036 (service notifications not enabled), MYC00037 (issuer not allowed).",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "beginners.tokens.createNotification",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "additionalProperties": false,
+                        "properties": {
+                            "expiration": {
+                                "description": "Expiration time in seconds. Must be positive and not above the instance maxConnectionStringTtlInDays",
+                                "format": "int64",
+                                "minimum": 1,
+                                "properties": {},
+                                "type": "integer"
+                            },
+                            "name": {
+                                "description": "Token name",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "senderTag": {
+                                "description": "senderTag of the service allowed to send emails with this string",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "tenantId": {
+                                "description": "Tenant the string is bound to. Required when the service recipientPolicy is tenantMembers",
+                                "format": "uuid",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "name",
+                            "expiration",
+                            "senderTag"
+                        ],
+                        "title": "CreateNotificationConnectionStringParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Object with connectionString",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "object"
+                }
+            },
+            "summary": "Create notification connection string",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "tokens"
+                }
+            ]
+        },
+        {
+            "description": "Lists the services the caller can issue notification connection strings for (senderTag, displayName, recipientPolicy, the tenants a string can be bound to and whether it can be issued without a tenant), plus the instance maxConnectionStringTtlInDays. Every option passes the same issuer check as beginners.tokens.createNotification.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "beginners.tokens.listNotificationServices",
+            "params": [],
+            "result": {
+                "description": "NotificationIssuanceOptions",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "object"
+                }
+            },
+            "summary": "List notification issuance options",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "tokens"
+                }
+            ]
+        },
+        {
             "description": "Lists all connection strings for the current user.",
             "errors": [
                 {
@@ -5363,6 +6123,114 @@
                 }
             },
             "summary": "List my connection strings",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "tokens"
+                }
+            ]
+        },
+        {
+            "description": "Sets the token expiration to now, making it immediately invalid while keeping it visible in the listing.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "beginners.tokens.revoke",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "tokenId": {
+                                "description": "Token ID to revoke (set expiration to now)",
+                                "format": "int32",
+                                "minimum": 0,
+                                "properties": {},
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "tokenId"
+                        ],
+                        "title": "RevokeConnectionStringParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "null once the expiration is set to now; the token row is kept",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Revoke connection string",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "tokens"
+                }
+            ]
+        },
+        {
+            "description": "Permanently removes a connection string row owned by the current account.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "beginners.tokens.delete",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "tokenId": {
+                                "description": "Token ID to permanently delete",
+                                "format": "int32",
+                                "minimum": 0,
+                                "properties": {},
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "tokenId"
+                        ],
+                        "title": "DeleteConnectionStringParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "null once the token row is deleted",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Delete connection string",
             "tags": [
                 {
                     "name": "beginners"
@@ -5614,6 +6482,7 @@
                             "page": {
                                 "description": "Page number, starting at 1 (default 1)",
                                 "format": "int32",
+                                "minimum": 1,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -5621,6 +6490,7 @@
                             "pageSize": {
                                 "description": "Events per page (default 10, at most 100)",
                                 "format": "int32",
+                                "minimum": 0,
                                 "nullable": true,
                                 "properties": {},
                                 "type": "integer"
@@ -5745,7 +6615,7 @@
         {
             "name": "Development",
             "summary": "Local or development server",
-            "url": "http://0.0.0.0:8080/_adm/rpc"
+            "url": "http://localhost:8080/_adm/rpc"
         }
     ]
 }

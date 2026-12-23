@@ -2,7 +2,9 @@ use std::str::FromStr;
 
 use crate::{dtos::MyceliumProfileData, rest::shared::PaginationParams};
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{delete, get, patch, post, web, HttpResponse, Responder};
 use myc_core::{
     domain::{
@@ -125,7 +127,11 @@ pub async fn create_tenant_url(
     body: web::Json<CreateTenantBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    let affected =
+        AffectedProfiles::of_user(app_module.get_ref(), body.owner_id).await;
+
     match create_tenant(
         profile.to_profile(),
         body.name.clone(),
@@ -137,7 +143,10 @@ pub async fn create_tenant_url(
     )
     .await
     {
-        Ok(res) => create_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            create_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
@@ -275,7 +284,11 @@ pub async fn delete_tenant_url(
     profile: MyceliumProfileData,
     path: web::Path<Uuid>,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    let affected =
+        AffectedProfiles::of_tenant_owners(app_module.get_ref(), *path).await;
+
     match delete_tenant(
         profile.to_profile(),
         path.into_inner(),
@@ -284,7 +297,10 @@ pub async fn delete_tenant_url(
     )
     .await
     {
-        Ok(res) => delete_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            delete_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
@@ -328,8 +344,12 @@ pub async fn include_tenant_owner_url(
     path: web::Path<(Uuid, Uuid)>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (tenant_id, owner_id) = path.into_inner();
+
+    let affected =
+        AffectedProfiles::of_user(app_module.get_ref(), owner_id).await;
 
     match include_tenant_owner(
         profile.to_profile(),
@@ -340,7 +360,10 @@ pub async fn include_tenant_owner_url(
     )
     .await
     {
-        Ok(res) => create_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            create_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
@@ -383,8 +406,12 @@ pub async fn exclude_tenant_owner_url(
     path: web::Path<(Uuid, Uuid)>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (tenant_id, owner_id) = path.into_inner();
+
+    let affected =
+        AffectedProfiles::of_user(app_module.get_ref(), owner_id).await;
 
     match exclude_tenant_owner(
         profile.to_profile(),
@@ -395,7 +422,10 @@ pub async fn exclude_tenant_owner_url(
     )
     .await
     {
-        Ok(res) => delete_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            delete_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }

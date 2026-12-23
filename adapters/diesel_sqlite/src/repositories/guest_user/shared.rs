@@ -49,5 +49,8 @@ pub(crate) fn map_model_to_dto(
                 .with_timezone(&chrono::Local)
         }),
         was_verified: model.was_verified,
+        permit_flags: None,
+        deny_flags: None,
+        flags_etag: None,
     }
 }

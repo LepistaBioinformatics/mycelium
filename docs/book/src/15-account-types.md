@@ -172,6 +172,182 @@ protectedByRoles = [{ slug = "editor", permission = "write" }]
 
 Users whose guest role carries only `Read` permission are rejected with `403` on write routes.
 
+### Per-guest flags
+
+Each guest of a subscription account can carry two lists of free-form flags: `permitFlags` and
+`denyFlags`. Two guests with the same role can get different features this way. A
+subscriptions manager sets them with `subscriptionsManager.guests.updateFlagsFromSubscriptionAccount`
+(REST: `PATCH /_adm/subscriptions-manager/guests/accounts/{account_id}/roles/{role_id}`):
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "subscriptionsManager.guests.updateFlagsFromSubscriptionAccount",
+  "params": {
+    "tenantId": "...",
+    "accountId": "...",
+    "roleId": "...",
+    "email": "guest-01@example.com",
+    "permitFlags": ["feature-01"],
+    "denyFlags": ["feature-02"]
+  },
+  "id": 1
+}
+```
+
+- `email` picks one guest of the role on the account. It may be omitted only when the role has
+  a single guest there; with several guests the call is refused with `MYC00018`, asking for
+  `email`. An unknown `email` is refused with `MYC00018` too.
+- With `permitFlags` / `denyFlags` (the replacing form) the call replaces both lists. An omitted
+  list is stored as empty.
+- Every flag must match `^[a-z0-9][a-z0-9._:-]{0,63}$`. Otherwise the whole call is refused with
+  `MYC00045` (HTTP `400`, JSON-RPC `-32602`) and nothing is stored.
+- `subscriptionsManager.guests.listGuestOnSubscriptionAccount` returns each guest's
+  `permitFlags` and `denyFlags` for that account (empty lists when none), and their `flagsEtag`.
+
+#### Adding and removing single flags
+
+To change one flag without reading the lists first, send the partial form instead:
+`addPermitFlags`, `removePermitFlags`, `addDenyFlags` and `removeDenyFlags`, each optional:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "subscriptionsManager.guests.updateFlagsFromSubscriptionAccount",
+  "params": {
+    "tenantId": "...",
+    "accountId": "...",
+    "roleId": "...",
+    "email": "guest-01@example.com",
+    "addPermitFlags": ["feature-03"],
+    "removeDenyFlags": ["feature-02"]
+  },
+  "id": 1
+}
+```
+
+The same body on REST (`PATCH /_adm/subscriptions-manager/guests/accounts/{account_id}/roles/{role_id}`,
+tenant in `x-mycelium-tenant-id`):
+
+```json
+{
+  "email": "guest-01@example.com",
+  "addDenyFlags": ["beta-export"],
+  "removePermitFlags": ["feature-01"]
+}
+```
+
+- The lists are applied to the guest's current flags. A flag already present is not added again,
+  and removing an absent flag does nothing. Existing order is kept; new flags are appended in
+  request order, without duplicates.
+- Concurrent partial updates do not lose each other's changes: the merge runs under a lock on
+  the guest's row.
+- The call is refused with `MYC00048` (HTTP `400`, JSON-RPC `-32602`) when it mixes
+  `permitFlags` / `denyFlags` with a partial list, names the same flag in the add and the remove
+  list of one kind, or sends more than 256 items in one partial list.
+- Added flags must match the flag pattern above (`MYC00045`). Removed flags are matched as
+  given, with any value of 1 to 256 characters accepted, so flags stored before the pattern
+  existed can still be removed.
+- The response is the guest with its lists after the change and their `flagsEtag`, also when
+  nothing changed. A call that changes nothing stores nothing.
+
+A successful flag update, in either form, evicts the guest's cached profile, so the guest's next
+request carries the new flags (see [Profile cache](./04-configuration.md#profile-cache)).
+
+A flag update that changes the lists is recorded in the resource audit log as one `updated` event
+of the account, with the guest's user id, the role id and the flags added and removed of each
+kind. The guest's email is not recorded. An update that changes nothing records nothing.
+
+Flags reach downstream services in `x-mycelium-profile`, as the `permitFlags` and `denyFlags`
+of each license record in `licensedResources`. The SDKs filter on them with
+`has_permit_flags` / `has_not_deny_flags` (Python), `hasPermitFlags` / `hasNotDenyFlags`
+(JavaScript) and `HasPermitFlags` / `HasNotDenyFlags` (Go).
+
+#### Replacing the lists without losing a concurrent change
+
+A client that reads the lists, edits them and sends them back with `permitFlags` / `denyFlags`
+can overwrite a change made in between. To refuse the call in that case, send back the
+`flagsEtag` it read as `ifMatch`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "subscriptionsManager.guests.updateFlagsFromSubscriptionAccount",
+  "params": {
+    "tenantId": "...",
+    "accountId": "...",
+    "roleId": "...",
+    "email": "guest-01@example.com",
+    "permitFlags": ["feature-01", "feature-03"],
+    "denyFlags": [],
+    "ifMatch": "43bd60be0f5fd79c9d7cc9b64f230ee1fbd386d8c3e9b07df50e56039d881aae"
+  },
+  "id": 1
+}
+```
+
+- `flagsEtag` comes with each guest of `listGuestOnSubscriptionAccount` and with every flag
+  update response. It is the lowercase hex SHA-256 of the compact JSON array
+  `[permitFlags, denyFlags]` (for example `[["alpha","beta"],["gamma"]]`), so it changes
+  whenever a list or its order changes. A guest with no flags has the tag of `[[],[]]`.
+- The call is applied only while the guest's current lists still have that tag. The check runs
+  under the same row lock as the write. When the lists changed, the call is refused with
+  `MYC00049` (HTTP `412`, JSON-RPC `409`) and nothing is written: read the guest again and
+  retry.
+- `ifMatch` is optional and also works with the partial form. Without it, the call behaves as
+  described above. A call that changes nothing with a matching `ifMatch` still succeeds.
+- On REST, send `ifMatch` in the body or the `If-Match` header. The body field wins when both
+  are sent. Quotes around the header value are dropped, and `If-Match: *` sets no condition.
+
+### Pending invitations and license verification
+
+An invitation creates the guest's license right away, marked as not yet accepted. By default
+such a pending license already grants access, exactly like an accepted one. Staff can require
+accepted invitations instead:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "staff.instance.setLicenseVerification",
+  "params": { "requireVerifiedLicenses": true },
+  "id": 1
+}
+```
+
+When the policy is on:
+
+- a pending license grants nothing on REST, JSON-RPC, MCP, downstream routes or to federation
+  peers; a user whose only licenses are pending gets `403` like a user with no license;
+- pending licenses are removed from `x-mycelium-profile`, so downstream services never see them;
+- `beginners.profile.get` still lists pending invitations, and accepting an invitation still
+  works.
+
+`staff.instance.getLicenseVerification` returns `{ requireVerifiedLicenses, updated, updatedBy }`
+(`updated` and `updatedBy` are absent while nothing was ever stored). The value is stored in `instance_settings` (key `account.requireVerifiedLicenses`) and works in
+every build mode. The instance that received the call applies it at once; every other instance
+picks it up within 30 seconds, without a restart.
+
+The policy is **off** by default, and the gateway logs a deprecation warning at boot while it
+is off. The next major release turns it on by default; enable it now if your clients already
+expect invitations to be accepted.
+
+### Upgrading: guest flag columns
+
+Before this release, writing guest flags on PostgreSQL failed: the `permit_flags` and
+`deny_flags` columns of `guest_user_on_account` were `JSONB[]`. Before deploying the new gateway,
+apply the migration as the table owner (the superuser that ran `up.sql`), with the same
+`db_role` used at install time (default `service-role-mycelium`):
+
+```bash
+psql "$DATABASE_URL" \
+  -f adapters/diesel_postgres/sql/migrations/20261206_01_guest_flags_text_array.sql \
+  -v db_role='service-role-mycelium'
+```
+
+It converts both columns to `TEXT[]`, keeping existing values, and recreates the
+`licensed_resources` view with its grant. It is safe to run twice. Fresh installs get it from
+`up.sql`; SQLite (standalone mode) needs no action.
+
 ---
 
 ## Administrative roles (SystemActor)

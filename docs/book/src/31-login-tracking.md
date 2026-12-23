@@ -19,8 +19,8 @@ provider, so the gateway never sees those logins.
 already have a valid one. Its value is a random opaque id. The cookie is:
 
 - `HttpOnly` and `SameSite=Lax`, scoped to the hosted-login path;
-- `Secure` when `core.accountLifeCycle.domainUrl` starts with `https://` (the same rule as
-  the hosted-login session cookie);
+- always `Secure`, like the hosted-login session cookie (browsers still send it to
+  `http://localhost`, but not to plain `http://` on any other host);
 - kept for `deviceCookieLifetimeDays` (default 400) through `Max-Age`.
 
 The database stores only the SHA-256 digest of the cookie value, so a leaked database does not

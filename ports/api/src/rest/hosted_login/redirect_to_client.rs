@@ -27,7 +27,7 @@ pub(super) fn redirect_to_client(
         return render_hosted_login_error(domain_name);
     };
 
-    let mut cookie = hosted_login_session_cookie("", false);
+    let mut cookie = hosted_login_session_cookie("");
     cookie.make_removal();
 
     HttpResponse::SeeOther()

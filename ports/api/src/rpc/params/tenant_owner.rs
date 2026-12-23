@@ -88,3 +88,17 @@ pub struct UpdateTenantTrashingStatusParams {
 pub struct UpdateTenantVerifyingStatusParams {
     pub tenant_id: Uuid,
 }
+
+// ---------------------------------------------------------------------------
+// Telegram
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SetTelegramConfigParams {
+    pub tenant_id: Uuid,
+    #[schemars(description = "Bot token, stored encrypted")]
+    pub bot_token: String,
+    #[schemars(description = "Webhook secret, stored encrypted")]
+    pub webhook_secret: String,
+}

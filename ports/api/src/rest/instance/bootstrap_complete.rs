@@ -1,4 +1,8 @@
-use crate::models::active_backend_modules::SqlAppModule;
+use crate::{
+    affected_profiles::AffectedProfiles,
+    models::active_backend_modules::SqlAppModule,
+    profile_cache::ProfileCacheEviction,
+};
 
 use actix_web::{post, web, HttpResponse, Responder};
 use myc_core::{
@@ -63,6 +67,7 @@ pub async fn bootstrap_complete_url(
     body: web::Json<BootstrapCompleteBody>,
     app_module: web::Data<SqlAppModule>,
     core_config: web::Data<AccountLifeCycle>,
+    eviction: Option<web::Data<ProfileCacheEviction>>,
 ) -> impl Responder {
     let email = match Email::from_string(body.email.to_owned()) {
         Ok(email) => email,
@@ -84,7 +89,7 @@ pub async fn bootstrap_complete_url(
         return handle_mapped_error(err);
     }
 
-    let user = match verify_bootstrap_email_code(
+    let ensured = match verify_bootstrap_email_code(
         email,
         body.code.to_owned(),
         Box::new(&*app_module.resolve_ref() as &dyn UserFetching),
@@ -94,12 +99,19 @@ pub async fn bootstrap_complete_url(
     )
     .await
     {
-        Ok(user) => user,
+        Ok(ensured) => ensured,
         Err(err) => return handle_mapped_error(err),
     };
 
+    // The upgrade is stored even when the claim below fails
+    if ensured.upgraded {
+        AffectedProfiles::of_principal_upgrade(ensured.user.email.email())
+            .evict_if_registered(eviction.as_ref().map(|data| data.get_ref()))
+            .await;
+    }
+
     if let Err(err) = claim_staff_bootstrap(
-        user,
+        ensured.user,
         Box::new(&*app_module.resolve_ref() as &dyn AccountRegistration),
         Box::new(
             &*app_module.resolve_ref() as &dyn InstanceSettingsRegistration

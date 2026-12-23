@@ -1,7 +1,8 @@
 use crate::{
     domain::{
         dtos::{
-            email::Email, native_error_codes::NativeErrorCodes, user::User,
+            email::Email, ensured_principal_user::EnsuredPrincipalUser,
+            native_error_codes::NativeErrorCodes,
         },
         entities::{
             TokenInvalidation, UserFetching, UserRegistration, UserUpdating,
@@ -16,7 +17,8 @@ use mycelium_base::{
 };
 
 /// Consume a bootstrap email code and return the principal User owning the
-/// email (created or upgraded when needed), ready to claim the bootstrap.
+/// email (created or upgraded when needed, see `upgraded`), ready to claim
+/// the bootstrap.
 ///
 /// No session is issued: the caller only uses the User to claim the staff
 /// bootstrap.
@@ -28,7 +30,7 @@ pub async fn verify_bootstrap_email_code(
     user_registration_repo: Box<&dyn UserRegistration>,
     user_updating_repo: Box<&dyn UserUpdating>,
     token_invalidation_repo: Box<&dyn TokenInvalidation>,
-) -> Result<User, MappedErrors> {
+) -> Result<EnsuredPrincipalUser, MappedErrors> {
     if let FetchResponseKind::NotFound(_) = token_invalidation_repo
         .get_and_invalidate_email_ownership_code(&email, &code)
         .await?
@@ -52,7 +54,7 @@ pub async fn verify_bootstrap_email_code(
 mod tests {
     use super::*;
     use crate::domain::{
-        dtos::user::{MultiFactorAuthentication, Provider},
+        dtos::user::{MultiFactorAuthentication, Provider, User},
         entities::MockTokenInvalidation,
     };
 
@@ -157,7 +159,7 @@ mod tests {
 
     async fn verify(
         token_repo: MockTokenInvalidation,
-    ) -> Result<User, MappedErrors> {
+    ) -> Result<EnsuredPrincipalUser, MappedErrors> {
         verify_bootstrap_email_code(
             Email::from_string(OPERATOR_EMAIL.to_string())?,
             CODE.to_string(),
@@ -176,11 +178,12 @@ mod tests {
     #[tokio::test]
     async fn accepted_code_returns_principal_user() -> Result<(), MappedErrors>
     {
-        let user = verify(token_repo(true)).await?;
+        let ensured = verify(token_repo(true)).await?;
 
-        assert_eq!(user.email.email(), OPERATOR_EMAIL);
-        assert_eq!(user.provider(), Some(Provider::Internal));
-        assert!(user.is_principal());
+        assert_eq!(ensured.user.email.email(), OPERATOR_EMAIL);
+        assert_eq!(ensured.user.provider(), Some(Provider::Internal));
+        assert!(ensured.user.is_principal());
+        assert!(!ensured.upgraded);
 
         Ok(())
     }

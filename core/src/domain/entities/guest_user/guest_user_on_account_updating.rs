@@ -1,5 +1,8 @@
 use crate::domain::dtos::{
-    email::Email, guest_user_on_account::GuestUserOnAccount,
+    email::Email, guest_flags_change::GuestFlagsChange,
+    guest_flags_etag::GuestFlagsEtag,
+    guest_flags_transition::GuestFlagsTransition,
+    guest_user_on_account::GuestUserOnAccount,
 };
 
 use async_trait::async_trait;
@@ -30,4 +33,26 @@ pub trait GuestUserOnAccountUpdating: Interface + Send + Sync {
         &self,
         guest_user_on_account: GuestUserOnAccount,
     ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors>;
+
+    /// Apply a flags change to the guest of `account_id`
+    ///
+    /// The adapter locks the guest's row, applies
+    /// `GuestFlagsChange::apply_to` to the stored lists and writes the result
+    /// only when it differs, so concurrent partial changes never lose a flag.
+    /// Returns `Updated(transition)` when the lists changed and were written,
+    /// and `NotUpdated(transition, msg)` when nothing changed and nothing is
+    /// written. `transition` holds the lists read under the lock and the
+    /// record after the change; both match when nothing changed.
+    ///
+    /// With `expected_etag`, the adapter checks
+    /// `GuestFlagsEtag::admits` on the lists read under the lock, before
+    /// applying the change. When they no longer match, nothing is written and
+    /// the call fails with `GuestFlagsEtag::stale_error` (`MYC00049`).
+    async fn change_flags(
+        &self,
+        guest_user_id: Uuid,
+        account_id: Uuid,
+        change: GuestFlagsChange,
+        expected_etag: Option<GuestFlagsEtag>,
+    ) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors>;
 }

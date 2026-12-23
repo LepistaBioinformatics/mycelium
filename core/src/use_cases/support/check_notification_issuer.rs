@@ -8,11 +8,12 @@ use uuid::Uuid;
 
 /// Check if a profile may issue or use notification strings of a service
 ///
-/// The owner and the account must be active, approved and not archived. The
-/// profile must hold at least one of the service `issuerRoles` (on the tenant,
-/// when one is informed), and the tenant must be listed in `issuerTenants`
-/// when that list is not empty. Staff and manager accounts get no bypass.
-/// Every failure returns MYC00037.
+/// The owner and the account must be active and not archived. Approval is not
+/// required: personal `user` accounts can never be approved, so requiring it
+/// would lock every regular member out. The profile must hold at least one of
+/// the service `issuerRoles` (on the tenant, when one is informed), and the
+/// tenant must be listed in `issuerTenants` when that list is not empty. Staff
+/// and manager accounts get no bypass. Every failure returns MYC00037.
 ///
 /// Called at issuance with the request profile and at send time with a fresh
 /// one.
@@ -64,7 +65,6 @@ fn holds_an_issuer_role(profile: &Profile, issuer_roles: &[String]) -> bool {
 fn issuer_account_is_in_good_standing(profile: &Profile) -> bool {
     profile.owner_is_active
         && profile.account_is_active
-        && profile.account_was_approved
         && !profile.account_was_archived
 }
 
@@ -300,23 +300,26 @@ mod tests {
         let mut inactive_account = healthy.clone();
         inactive_account.account_is_active = false;
 
-        let mut unapproved_account = healthy.clone();
-        unapproved_account.account_was_approved = false;
-
         let mut archived_account = healthy;
         archived_account.account_was_archived = true;
 
-        for profile in [
-            inactive_owner,
-            inactive_account,
-            unapproved_account,
-            archived_account,
-        ] {
+        for profile in [inactive_owner, inactive_account, archived_account] {
             assert_not_allowed(check_notification_issuer(
                 &profile,
                 Some(tenant_id),
                 &config(vec![]),
             ));
         }
+    }
+
+    #[test]
+    fn unapproved_account_with_the_role_is_allowed() {
+        let tenant_id = Uuid::new_v4();
+        let mut profile = profile_with_role(ISSUER_ROLE, tenant_id);
+        profile.account_was_approved = false;
+
+        check_notification_issuer(&profile, Some(tenant_id), &config(vec![]))
+            .unwrap();
+        check_notification_issuer(&profile, None, &config(vec![])).unwrap();
     }
 }

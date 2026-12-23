@@ -4,7 +4,10 @@ use super::{
     render_hosted_login_page::{domain_name, render_hosted_login_error},
     render_second_factor_page::render_second_factor_page,
 };
-use crate::models::active_backend_modules::SqlAppModule;
+use crate::{
+    models::active_backend_modules::SqlAppModule,
+    profile_cache::ProfileCacheEviction,
+};
 
 use actix_web::{post, web, HttpRequest, Responder};
 use myc_core::{
@@ -33,6 +36,7 @@ pub async fn submit_totp_url(
     form: web::Form<TotpForm>,
     life_cycle_settings: web::Data<AccountLifeCycle>,
     sql_app_module: web::Data<SqlAppModule>,
+    eviction: Option<web::Data<ProfileCacheEviction>>,
 ) -> impl Responder {
     let domain_name = domain_name(&life_cycle_settings).await;
     let form = form.into_inner();
@@ -64,6 +68,7 @@ pub async fn submit_totp_url(
                 &domain_name,
                 &life_cycle_settings,
                 &sql_app_module,
+                eviction.as_ref().map(|data| data.get_ref()),
             )
             .await
         }

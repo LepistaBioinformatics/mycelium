@@ -13,8 +13,17 @@ use std::path::PathBuf;
 #[serde(rename_all = "camelCase")]
 pub struct SmtpConfig {
     pub host: SecretResolver<String>,
-    pub username: SecretResolver<String>,
-    pub password: SecretResolver<String>,
+
+    /// SMTP AUTH credentials. Set both, or neither: without them the
+    /// transport skips `AUTH`, for a relay that authorizes the sender by
+    /// source IP or certificate (e.g. a Microsoft 365 inbound connector on
+    /// port 25, #276). Setting only one of the two is a config error.
+    #[serde(default)]
+    pub username: Option<SecretResolver<String>>,
+
+    #[serde(default)]
+    pub password: Option<SecretResolver<String>>,
+
     pub port: SecretResolver<u16>,
 
     /// TLS mode for the connection. When omitted, it is auto-selected from
@@ -89,8 +98,7 @@ impl SmtpConfig {
     #[tracing::instrument(name = "build_smtp_transport", skip_all)]
     pub async fn build_transport(&self) -> Result<SmtpTransport, MappedErrors> {
         let host = self.host.async_get_or_error().await?;
-        let username = self.username.async_get_or_error().await?;
-        let password = self.password.async_get_or_error().await?;
+        let credentials = self.credentials().await?;
         let port = self.port.async_get_or_error().await?;
 
         let security = self
@@ -105,9 +113,85 @@ impl SmtpConfig {
             execution_err(format!("Failed to connect to SMTP: {err}"))
         })?;
 
-        Ok(builder
-            .credentials(Credentials::new(username, password))
-            .port(port)
-            .build())
+        let builder = match credentials {
+            Some(credentials) => builder.credentials(credentials),
+            None => builder,
+        };
+
+        Ok(builder.port(port).build())
+    }
+
+    /// Resolve the SMTP AUTH credentials: `None` when neither `username` nor
+    /// `password` is set (unauthenticated relay), an error when only one is.
+    async fn credentials(&self) -> Result<Option<Credentials>, MappedErrors> {
+        match (&self.username, &self.password) {
+            (Some(username), Some(password)) => Ok(Some(Credentials::new(
+                username.async_get_or_error().await?,
+                password.async_get_or_error().await?,
+            ))),
+            (None, None) => Ok(None),
+            _ => creation_err(
+                "Invalid [smtp] config: set both `username` and `password`, \
+                or neither for a relay that does not require authentication",
+            )
+            .as_error(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(toml: &str) -> SmtpConfig {
+        toml::from_str::<TmpConfig>(toml).unwrap().smtp
+    }
+
+    #[tokio::test]
+    async fn resolves_credentials_when_both_are_set() {
+        let config = parse(
+            r#"
+            [smtp]
+            host = "smtp.example.com"
+            username = "user"
+            password = "secret"
+            port = 587
+            "#,
+        );
+
+        assert_eq!(
+            config.credentials().await.unwrap(),
+            Some(Credentials::new("user".into(), "secret".into()))
+        );
+        assert!(config.build_transport().await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn skips_authentication_when_neither_is_set() {
+        let config = parse(
+            r#"
+            [smtp]
+            host = "tenant.mail.protection.outlook.com"
+            port = 25
+            security = "starttls"
+            "#,
+        );
+
+        assert!(config.username.is_none());
+        assert!(config.password.is_none());
+        assert_eq!(config.credentials().await.unwrap(), None);
+        assert!(config.build_transport().await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn rejects_only_one_of_username_and_password() {
+        for field in [r#"username = "user""#, r#"password = "secret""#] {
+            let config = parse(&format!(
+                "[smtp]\nhost = \"smtp.example.com\"\n{field}\nport = 587\n"
+            ));
+
+            assert!(config.credentials().await.is_err());
+            assert!(config.build_transport().await.is_err());
+        }
     }
 }

@@ -1,7 +1,8 @@
 use crate::dtos::{MyceliumProfileData, TenantData};
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
-use crate::revoke_federated_access::FederatedAccessRevocation;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{delete, post, web, HttpResponse, Responder};
 use myc_core::{
     domain::dtos::{email::Email, guest_user::GuestUser},
@@ -115,6 +116,7 @@ pub async fn guest_user_to_subscription_manager_account_url(
     profile: MyceliumProfileData,
     life_cycle_settings: web::Data<AccountLifeCycle>,
     sql_app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let account_id = path.to_owned();
 
@@ -125,6 +127,8 @@ pub async fn guest_user_to_subscription_manager_account_url(
         }
         Ok(res) => res,
     };
+
+    let affected = AffectedProfiles::of_guest(email.email());
 
     match guest_user_to_subscription_manager_account(
         profile.to_profile(),
@@ -140,7 +144,10 @@ pub async fn guest_user_to_subscription_manager_account_url(
     )
     .await
     {
-        Ok(res) => get_or_create_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            get_or_create_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
@@ -193,6 +200,7 @@ pub async fn revoke_user_guest_to_subscription_manager_account_url(
     query: web::Query<RevokeUserGuestToSubscriptionManagerAccountParams>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (account_id, role_id) = path.to_owned();
 
@@ -204,7 +212,7 @@ pub async fn revoke_user_guest_to_subscription_manager_account_url(
         Ok(res) => res,
     };
 
-    let revocation = FederatedAccessRevocation::of_email(email.email());
+    let affected = AffectedProfiles::of_guest(email.email());
 
     match revoke_user_guest_to_subscription_manager_account(
         profile.to_profile(),
@@ -217,7 +225,10 @@ pub async fn revoke_user_guest_to_subscription_manager_account_url(
     .await
     {
         Ok(res) => {
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict(&eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             delete_response_kind(res)
         }
         Err(err) => handle_mapped_error(err),

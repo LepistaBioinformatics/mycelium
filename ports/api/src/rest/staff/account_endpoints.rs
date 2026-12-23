@@ -1,6 +1,8 @@
 use crate::dtos::MyceliumProfileData;
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{patch, web, Responder};
 use myc_core::{
     domain::dtos::account_type::AccountType,
@@ -113,7 +115,11 @@ pub async fn upgrade_account_privileges_url(
     body: web::Json<UpgradeAccountPrivilegesBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), *path).await;
+
     match upgrade_account_privileges(
         profile.to_profile(),
         path.to_owned(),
@@ -126,7 +132,10 @@ pub async fn upgrade_account_privileges_url(
     )
     .await
     {
-        Ok(res) => updating_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            updating_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
@@ -175,7 +184,11 @@ pub async fn downgrade_account_privileges_url(
     body: web::Json<DowngradeAccountPrivilegesBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    let affected =
+        AffectedProfiles::of_account(app_module.get_ref(), *path).await;
+
     match downgrade_account_privileges(
         profile.to_profile(),
         path.to_owned(),
@@ -188,7 +201,10 @@ pub async fn downgrade_account_privileges_url(
     )
     .await
     {
-        Ok(res) => updating_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            updating_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }

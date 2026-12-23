@@ -2,6 +2,7 @@ use super::build_service_sender;
 use crate::{
     domain::dtos::{
         email::Email,
+        email_attachment::EmailAttachment,
         message::{Message, MessageSendingEvent},
         notification_dispatch::{
             NewNotificationDispatch, NotificationDispatchIssuer,
@@ -20,6 +21,7 @@ pub(crate) struct ServiceEmailDraft<'a> {
     pub issuer: NotificationDispatchIssuer,
     pub template: String,
     pub rendered: RenderedServiceEmail,
+    pub attachments: Vec<EmailAttachment>,
 }
 
 /// Build one message and one dispatch row per recipient
@@ -70,6 +72,7 @@ async fn build_message(
         subject: draft.rendered.subject.to_owned(),
         body: draft.rendered.body.to_owned(),
         headers,
+        attachments: draft.attachments.to_owned(),
     });
 
     event.id = id;

@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0-rc.3] - 2026-12-10
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.3
+
+## [11.1.0-rc.2] - 2026-12-10
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.2
+
+## [11.1.0-rc.1] - 2026-12-06
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.1
+
+## [11.0.0] - 2026-12-05
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.0.0
+
 ## [11.0.0-rc.1] - 2026-12-05
 
 ### 💼 Other

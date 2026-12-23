@@ -1,13 +1,13 @@
+use super::session_pending_totp::session_pending_totp;
 use crate::{
     domain::{
         dtos::{
             email::Email,
+            ensured_principal_user::EnsuredPrincipalUser,
             hosted_login::{
                 HostedLoginSecondFactor, HostedLoginSecondFactorStage,
+                PreparedTotpEnrollment,
             },
-            pending_totp::PendingTotp,
-            totp_secret_digest::TotpSecretDigest,
-            user::User,
         },
         entities::{
             EncryptionKeyFetching, HostedLoginSessionFetching,
@@ -16,10 +16,7 @@ use crate::{
         },
     },
     models::AccountLifeCycle,
-    use_cases::{
-        role_scoped::beginner::user::ensure_principal_user_by_email,
-        shared::totp::{provision_pending_totp, read_pending_totp},
-    },
+    use_cases::role_scoped::beginner::user::ensure_principal_user_by_email,
 };
 
 use mycelium_base::{
@@ -39,7 +36,9 @@ use mycelium_base::{
 /// stored secret to match the session digest, so a mismatch is rejected and
 /// the next render provisions a matching secret.
 ///
-/// `None` when the session has no pending enrollment.
+/// No secret when the session has no pending enrollment. The user is made
+/// an active principal first; `principal_upgraded` reports it even when no
+/// secret comes back.
 #[tracing::instrument(name = "prepare_hosted_login_totp_enrollment", skip_all)]
 pub async fn prepare_hosted_login_totp_enrollment(
     session_id: String,
@@ -50,14 +49,17 @@ pub async fn prepare_hosted_login_totp_enrollment(
     user_registration_repo: Box<&dyn UserRegistration>,
     user_updating_repo: Box<&dyn UserUpdating>,
     encryption_key_fetching_repo: Box<&dyn EncryptionKeyFetching>,
-) -> Result<Option<PendingTotp>, MappedErrors> {
+) -> Result<PreparedTotpEnrollment, MappedErrors> {
     let Some(enrollment) =
         pending_enrollment(&session_id, session_fetching_repo).await?
     else {
-        return Ok(None);
+        return Ok(PreparedTotpEnrollment {
+            pending: None,
+            principal_upgraded: false,
+        });
     };
 
-    let user = enrolling_user(
+    let ensured = enrolling_user(
         enrollment.email,
         user_fetching_repo,
         user_registration_repo,
@@ -65,26 +67,21 @@ pub async fn prepare_hosted_login_totp_enrollment(
     )
     .await?;
 
-    if let Some(pending) = reusable_pending_totp(
-        &user,
-        enrollment.enrollment_secret_digest,
-        life_cycle_settings,
-        Box::new(*encryption_key_fetching_repo),
-    )
-    .await?
-    {
-        return Ok(Some(pending));
-    }
-
-    provision_for_session(
+    let pending = session_pending_totp(
         &session_id,
-        &user,
+        &ensured.user,
+        enrollment.enrollment_secret_digest,
         life_cycle_settings,
         session_updating_repo,
         user_updating_repo,
         encryption_key_fetching_repo,
     )
-    .await
+    .await?;
+
+    Ok(PreparedTotpEnrollment {
+        pending,
+        principal_upgraded: ensured.upgraded,
+    })
 }
 
 async fn pending_enrollment(
@@ -112,8 +109,8 @@ async fn enrolling_user(
     user_fetching_repo: Box<&dyn UserFetching>,
     user_registration_repo: Box<&dyn UserRegistration>,
     user_updating_repo: Box<&dyn UserUpdating>,
-) -> Result<User, MappedErrors> {
-    ensure_principal_user_by_email(
+) -> Result<EnsuredPrincipalUser, MappedErrors> {
+    let ensured = ensure_principal_user_by_email(
         email.clone(),
         Box::new(*user_fetching_repo),
         user_registration_repo,
@@ -125,7 +122,10 @@ async fn enrolling_user(
         .get_not_redacted_user_by_email(email.clone())
         .await?
     {
-        FetchResponseKind::Found(user) => Ok(user),
+        FetchResponseKind::Found(user) => Ok(EnsuredPrincipalUser {
+            user,
+            upgraded: ensured.upgraded,
+        }),
         FetchResponseKind::NotFound(_) => use_case_err(format!(
             "User vanished during TOTP enrollment: {}",
             email.email()
@@ -133,58 +133,6 @@ async fn enrolling_user(
         .as_error(),
     }
 }
-
-async fn reusable_pending_totp(
-    user: &User,
-    session_digest: Option<TotpSecretDigest>,
-    life_cycle_settings: &AccountLifeCycle,
-    encryption_key_fetching_repo: Box<&dyn EncryptionKeyFetching>,
-) -> Result<Option<PendingTotp>, MappedErrors> {
-    let Some(session_digest) = session_digest else {
-        return Ok(None);
-    };
-
-    let pending = read_pending_totp(
-        user,
-        true,
-        life_cycle_settings,
-        encryption_key_fetching_repo,
-    )
-    .await?;
-
-    Ok(pending.filter(|pending| pending.secret_digest == session_digest))
-}
-
-/// A fresh secret for the user, remembered by the session as its digest.
-async fn provision_for_session(
-    session_id: &str,
-    user: &User,
-    life_cycle_settings: &AccountLifeCycle,
-    session_updating_repo: Box<&dyn HostedLoginSessionUpdating>,
-    user_updating_repo: Box<&dyn UserUpdating>,
-    encryption_key_fetching_repo: Box<&dyn EncryptionKeyFetching>,
-) -> Result<Option<PendingTotp>, MappedErrors> {
-    let pending = provision_pending_totp(
-        user,
-        true,
-        life_cycle_settings,
-        user_updating_repo,
-        encryption_key_fetching_repo,
-    )
-    .await?;
-
-    match session_updating_repo
-        .set_enrollment_secret_digest(session_id, pending.secret_digest.clone())
-        .await?
-    {
-        FetchResponseKind::Found(_) => Ok(Some(pending)),
-        FetchResponseKind::NotFound(_) => Ok(None),
-    }
-}
-
-// * ---------------------------------------------------------------------------
-// * TESTS
-// * ---------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {
@@ -196,7 +144,9 @@ mod tests {
                     HostedLoginEmailCode, HostedLoginRequest,
                     HostedLoginSession,
                 },
-                user::MultiFactorAuthentication,
+                pending_totp::PendingTotp,
+                totp_secret_digest::TotpSecretDigest,
+                user::{MultiFactorAuthentication, User},
             },
             entities::{
                 MockEncryptionKeyFetching, MockHostedLoginSessionFetching,
@@ -205,6 +155,7 @@ mod tests {
             },
         },
         models::{HmacSecretEntry, HmacSecretSet},
+        use_cases::shared::totp::provision_pending_totp,
     };
 
     use async_trait::async_trait;
@@ -385,7 +336,7 @@ mod tests {
         users: &MockUserFetching,
         mfa_repo: &MockUserUpdating,
         digests: &MockHostedLoginSessionUpdating,
-    ) -> Result<Option<PendingTotp>, MappedErrors> {
+    ) -> Result<PreparedTotpEnrollment, MappedErrors> {
         prepare_hosted_login_totp_enrollment(
             "session".to_string(),
             &life_cycle(),
@@ -399,8 +350,9 @@ mod tests {
         .await
     }
 
-    fn found(result: Option<PendingTotp>) -> PendingTotp {
-        result.expect("expected a secret")
+    fn found(prepared: PreparedTotpEnrollment) -> PendingTotp {
+        assert!(!prepared.principal_upgraded);
+        prepared.pending.expect("expected a secret")
     }
 
     // ? -----------------------------------------------------------------------
@@ -489,7 +441,8 @@ mod tests {
         )
         .await?;
 
-        assert!(result.is_none());
+        assert!(result.pending.is_none());
+        assert!(!result.principal_upgraded);
         Ok(())
     }
 
@@ -507,7 +460,32 @@ mod tests {
         )
         .await?;
 
-        assert!(result.is_none());
+        assert!(result.pending.is_none());
+        assert!(!result.principal_upgraded);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn enrolling_an_inactive_user_reports_the_upgrade(
+    ) -> Result<(), MappedErrors> {
+        let mut inactive = principal_user();
+        inactive.is_active = false;
+        let mut users = capturing_mfa_repo(1, Arc::new(Mutex::new(None)));
+        users
+            .expect_update()
+            .times(1)
+            .returning(|user| Ok(UpdatingResponseKind::Updated(user)));
+
+        let prepared = prepare(
+            session_in(HostedLoginSecondFactorStage::Enrollment, None),
+            &user_repo(inactive),
+            &users,
+            &digest_repo(1, Arc::new(Mutex::new(None))),
+        )
+        .await?;
+
+        assert!(prepared.principal_upgraded);
+        assert!(prepared.pending.is_some());
         Ok(())
     }
 }

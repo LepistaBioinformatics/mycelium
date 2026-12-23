@@ -8,10 +8,15 @@ use super::super::{
     response_kind::updating_response_kind_to_result,
     types::{self, JsonRpcError},
 };
+use super::switch_license_verification::{
+    get_license_verification, switch_license_verification,
+};
+use crate::affected_profiles::AffectedProfiles;
 use crate::dtos::MyceliumProfileData;
+use crate::profile_cache::ProfileCacheEviction;
 
 use crate::models::active_backend_modules::SqlAppModule;
-use actix_web::web;
+use actix_web::{web, HttpRequest};
 use myc_core::{
     domain::dtos::{account_type::AccountType, email::Email},
     models::AccountLifeCycle,
@@ -45,7 +50,9 @@ fn parse_downgrade_target(s: &str) -> Result<AccountType, JsonRpcError> {
 pub async fn dispatch_staff(
     profile: &MyceliumProfileData,
     app_module: &web::Data<SqlAppModule>,
+    eviction: Option<&ProfileCacheEviction>,
     life_cycle_settings: Option<&web::Data<AccountLifeCycle>>,
+    req: Option<&HttpRequest>,
     method: &str,
     params: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, JsonRpcError> {
@@ -55,6 +62,11 @@ pub async fn dispatch_staff(
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
             let target = parse_upgrade_target(&p.to)?;
+            let affected = AffectedProfiles::of_account(
+                app_module.get_ref(),
+                p.account_id,
+            )
+            .await;
             let result = upgrade_account_privileges(
                 profile.to_profile(),
                 p.account_id,
@@ -64,6 +76,7 @@ pub async fn dispatch_staff(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             updating_response_kind_to_result(result)
         }
         method_names::STAFF_ACCOUNTS_DOWNGRADE_PRIVILEGES => {
@@ -71,6 +84,11 @@ pub async fn dispatch_staff(
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
             let target = parse_downgrade_target(&p.to)?;
+            let affected = AffectedProfiles::of_account(
+                app_module.get_ref(),
+                p.account_id,
+            )
+            .await;
             let result = downgrade_account_privileges(
                 profile.to_profile(),
                 p.account_id,
@@ -80,6 +98,7 @@ pub async fn dispatch_staff(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             updating_response_kind_to_result(result)
         }
         method_names::STAFF_USERS_RESET_TOTP => {
@@ -104,6 +123,18 @@ pub async fn dispatch_staff(
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
             Ok(serde_json::json!({ "reset": true }))
+        }
+        method_names::STAFF_INSTANCE_GET_LICENSE_VERIFICATION => {
+            get_license_verification(profile.to_profile(), app_module).await
+        }
+        method_names::STAFF_INSTANCE_SET_LICENSE_VERIFICATION => {
+            switch_license_verification(
+                profile.to_profile(),
+                app_module,
+                req,
+                params,
+            )
+            .await
         }
         _ => Err(JsonRpcError {
             code: types::codes::METHOD_NOT_FOUND,

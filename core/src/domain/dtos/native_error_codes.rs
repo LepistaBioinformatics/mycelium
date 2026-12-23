@@ -363,6 +363,78 @@ pub enum NativeErrorCodes {
     /// is_native: true
     ///
     MYC00044,
+
+    ///
+    /// code: "MYC00045",
+    /// message: "Invalid guest flag.",
+    /// details: "Dispatched when a permit or deny flag sent for a guest of a subscription account does not match `^[a-z0-9][a-z0-9._:-]{0,63}$` (lowercase letters, digits, `.`, `_`, `:`, `-`; starting with a letter or digit; at most 64 characters). The message names the first invalid flag; nothing is stored.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00045,
+
+    ///
+    /// code: "MYC00046",
+    /// message: "Rate limit exceeded.",
+    /// details: "Dispatched by the gateway router when a caller exceeds a route, service, default, max or perClientIp rate limit. Returned with HTTP 429 and a `Retry-After` header (seconds, rounded up, never 0) plus the `RateLimit*` headers when `api.rateLimit.headers` is `draft`.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00046,
+
+    ///
+    /// code: "MYC00047",
+    /// message: "Rate limit backend unavailable.",
+    /// details: "Dispatched when `api.rateLimit.failureMode` is `closed` and the rate limit storage cannot answer in time. The request is not forwarded. Returned with HTTP 503.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00047,
+
+    ///
+    /// code: "MYC00048",
+    /// message: "Invalid guest flags change.",
+    /// details: "Dispatched when a guest flag update mixes the replacing lists (`permitFlags`, `denyFlags`) with the partial lists (`addPermitFlags`, `removePermitFlags`, `addDenyFlags`, `removeDenyFlags`), names the same flag in the add and the remove list of one kind, sends more than 256 items in one list, or sends a flag to remove that is empty or longer than 256 characters. Nothing is read or stored.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00048,
+
+    ///
+    /// code: "MYC00049",
+    /// message: "Guest flags changed since they were read.",
+    /// details: "Dispatched when a guest flag update sends `ifMatch` (or, on REST, an `If-Match` header) that differs from the `flagsEtag` of the guest's current permit and deny lists: the lists changed since the caller read them. The comparison runs under the same row lock as the write, and nothing is written. Read the flags again and retry. Returned with HTTP 412 (JSON-RPC 409).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00049,
+
+    ///
+    /// code: "MYC00050",
+    /// message: "Telegram identity already linked.",
+    /// details: "Dispatched when a Telegram identity link is refused because the account already has a Telegram identity, or because the Telegram id is already linked to another account. Nothing is written. Returned with HTTP 409 (JSON-RPC 409).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00050,
+
+    ///
+    /// code: "MYC00051",
+    /// message: "Telegram identity not linked.",
+    /// details: "Dispatched when a Telegram identity unlink is requested for an account that has no Telegram identity. Nothing is changed. Returned with HTTP 404 (JSON-RPC -32602).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00051,
+
+    ///
+    /// code: "MYC00052",
+    /// message: "Secret token must be a literal value.",
+    /// details: "Dispatched when a webhook secret sent through the API has an environment or Vault reference as its token instead of a literal value. Nothing is stored. A stored webhook secret with such a token is refused at dispatch: that webhook is not called. Returned with HTTP 400 (JSON-RPC -32602).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00052,
 }
 
 impl NativeErrorCodes {
@@ -424,6 +496,14 @@ impl NativeErrorCodes {
             Self::MYC00042 => "MYC00042",
             Self::MYC00043 => "MYC00043",
             Self::MYC00044 => "MYC00044",
+            Self::MYC00045 => "MYC00045",
+            Self::MYC00046 => "MYC00046",
+            Self::MYC00047 => "MYC00047",
+            Self::MYC00048 => "MYC00048",
+            Self::MYC00049 => "MYC00049",
+            Self::MYC00050 => "MYC00050",
+            Self::MYC00051 => "MYC00051",
+            Self::MYC00052 => "MYC00052",
         }
     }
 
@@ -661,6 +741,54 @@ impl NativeErrorCodes {
                 "TOTP is required for this account.".to_string(),
                 true,
             )?.with_details("Dispatched when a user whose account type is listed in `[auth.totp] requiredFor` tries to disable TOTP, or tries to log in through Telegram (which has no TOTP step). The account must keep a verified TOTP; a staff member can reset it instead.".to_string())),
+            Self::MYC00045 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                45,
+                "Invalid guest flag.".to_string(),
+                true,
+            )?.with_details("Dispatched when a permit or deny flag sent for a guest of a subscription account does not match `^[a-z0-9][a-z0-9._:-]{0,63}$` (lowercase letters, digits, `.`, `_`, `:`, `-`; starting with a letter or digit; at most 64 characters). The message names the first invalid flag; nothing is stored.".to_string())),
+            Self::MYC00046 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                46,
+                "Rate limit exceeded.".to_string(),
+                true,
+            )?.with_details("Dispatched by the gateway router when a caller exceeds a route, service, default, max or perClientIp rate limit. Returned with HTTP 429 and a `Retry-After` header (seconds, rounded up, never 0) plus the `RateLimit*` headers when `api.rateLimit.headers` is `draft`.".to_string())),
+            Self::MYC00047 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                47,
+                "Rate limit backend unavailable.".to_string(),
+                true,
+            )?.with_details("Dispatched when `api.rateLimit.failureMode` is `closed` and the rate limit storage cannot answer in time. The request is not forwarded. Returned with HTTP 503.".to_string())),
+            Self::MYC00048 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                48,
+                "Invalid guest flags change.".to_string(),
+                true,
+            )?.with_details("Dispatched when a guest flag update mixes the replacing lists (`permitFlags`, `denyFlags`) with the partial lists (`addPermitFlags`, `removePermitFlags`, `addDenyFlags`, `removeDenyFlags`), names the same flag in the add and the remove list of one kind, sends more than 256 items in one list, or sends a flag to remove that is empty or longer than 256 characters. Nothing is read or stored.".to_string())),
+            Self::MYC00049 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                49,
+                "Guest flags changed since they were read.".to_string(),
+                true,
+            )?.with_details("Dispatched when a guest flag update sends `ifMatch` (or, on REST, an `If-Match` header) that differs from the `flagsEtag` of the guest's current permit and deny lists: the lists changed since the caller read them. The comparison runs under the same row lock as the write, and nothing is written. Read the flags again and retry. Returned with HTTP 412 (JSON-RPC 409).".to_string())),
+            Self::MYC00050 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                50,
+                "Telegram identity already linked.".to_string(),
+                true,
+            )?.with_details("Dispatched when a Telegram identity link is refused because the account already has a Telegram identity, or because the Telegram id is already linked to another account. Nothing is written. Returned with HTTP 409 (JSON-RPC 409).".to_string())),
+            Self::MYC00051 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                51,
+                "Telegram identity not linked.".to_string(),
+                true,
+            )?.with_details("Dispatched when a Telegram identity unlink is requested for an account that has no Telegram identity. Nothing is changed. Returned with HTTP 404 (JSON-RPC -32602).".to_string())),
+            Self::MYC00052 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                52,
+                "Secret token must be a literal value.".to_string(),
+                true,
+            )?.with_details("Dispatched when a webhook secret sent through the API has an environment or Vault reference as its token instead of a literal value. Nothing is stored. A stored webhook secret with such a token is refused at dispatch: that webhook is not called. Returned with HTTP 400 (JSON-RPC -32602).".to_string())),
         }
     }
 

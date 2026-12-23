@@ -7,7 +7,10 @@ use actix_web::{dev::Payload, FromRequest, HttpRequest};
 use futures::Future;
 use myc_core::domain::dtos::{
     account::VerboseStatus,
-    profile::{FederatedResources, LicensedResources, Owner, TenantsOwnership},
+    profile::{
+        FederatedResources, LicenseVerification, LicensedResources, Owner,
+        TenantsOwnership,
+    },
     security_group::PermissionedRole,
 };
 use myc_http_tools::{
@@ -42,11 +45,17 @@ pub(crate) struct MyceliumProfileData {
     pub federated_resources: Option<FederatedResources>,
     pub tenants_ownership: Option<TenantsOwnership>,
     pub meta: Option<HashMap<AccountMetaKey, String>>,
+
+    /// The instance policy applied when the profile was loaded; carried so
+    /// that `to_profile` hands it to every filter (GLA-09)
+    #[serde(skip)]
+    pub license_verification: LicenseVerification,
 }
 
 impl MyceliumProfileData {
     pub(crate) fn from_profile(profile: Profile) -> Self {
         Self {
+            license_verification: profile.license_verification(),
             owners: profile.owners,
             acc_id: profile.acc_id,
             is_subscription: profile.is_subscription,
@@ -85,7 +94,12 @@ impl MyceliumProfileData {
         profile.meta = self.meta.to_owned();
         profile.federated_resources = self.federated_resources.to_owned();
 
-        profile
+        match self.license_verification {
+            LicenseVerification::AcceptedOnly => {
+                profile.requiring_accepted_licenses()
+            }
+            LicenseVerification::IncludePending => profile,
+        }
     }
 }
 
@@ -213,6 +227,20 @@ mod tests {
         let body = test::read_body(response).await;
 
         (status, String::from_utf8_lossy(&body).to_string())
+    }
+
+    #[actix_web::test]
+    async fn the_license_verification_survives_the_round_trip() {
+        for profile in [
+            Profile::default(),
+            Profile::default().requiring_accepted_licenses(),
+        ] {
+            let expected = profile.license_verification();
+
+            let restored = MyceliumProfileData::from_profile(profile);
+
+            assert_eq!(restored.to_profile().license_verification(), expected);
+        }
     }
 
     #[actix_web::test]

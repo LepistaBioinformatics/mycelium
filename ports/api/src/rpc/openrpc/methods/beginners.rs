@@ -16,6 +16,8 @@ pub fn methods() -> Vec<serde_json::Value> {
         schema::param_schema_value::<params::UpdateAccountMetaParams>();
     let delete_account_meta_schema =
         schema::param_schema_value::<params::DeleteAccountMetaParams>();
+    let link_telegram_schema =
+        schema::param_schema_value::<params::LinkTelegramParams>();
     let fetch_my_profile_schema =
         schema::param_schema_value::<params::FetchMyProfileParams>();
     let fetch_tenant_public_info_schema =
@@ -96,7 +98,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Deletes the account associated with the current user. Restricted to the account owner (accountId must match authenticated user's account).",
             "tags": [{ "name": "beginners" }, { "name": "accounts" }],
             "params": [{ "name": "params", "required": true, "schema": delete_my_account_schema }],
-            "result": { "name": "result", "description": "Deletion result (DeletionResponseKind)", "schema": { "type": "object" } },
+            "result": { "name": "result", "description": "null on success (DeletionResponseKind)", "schema": { "type": "null" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
@@ -118,6 +120,24 @@ pub fn methods() -> Vec<serde_json::Value> {
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
+            "name": method_names::BEGINNERS_TELEGRAM_LINK,
+            "summary": "Link Telegram identity",
+            "description": "Verifies the Telegram Mini App initData against the tenant's bot and stores the Telegram user on the current account.",
+            "tags": [{ "name": "beginners" }, { "name": "telegram" }],
+            "params": [{ "name": "params", "description": "Tenant and initData", "required": true, "schema": link_telegram_schema }],
+            "result": { "name": "result", "description": "null on success", "schema": { "type": "null" } },
+            "errors": [{ "code": -32602, "message": "Invalid params, invalid initData or Telegram not configured for the tenant" }, { "code": 409, "message": "MYC00050: the account already has a Telegram identity, or the Telegram id is linked to another account" }]
+        }),
+        serde_json::json!({
+            "name": method_names::BEGINNERS_TELEGRAM_UNLINK,
+            "summary": "Unlink Telegram identity",
+            "description": "Removes the Telegram user from the current account.",
+            "tags": [{ "name": "beginners" }, { "name": "telegram" }],
+            "params": [],
+            "result": { "name": "result", "description": "null on success", "schema": { "type": "null" } },
+            "errors": [{ "code": -32602, "message": "MYC00051: the account has no Telegram identity" }]
+        }),
+        serde_json::json!({
             "name": method_names::BEGINNERS_META_UPDATE,
             "summary": "Update account metadata",
             "description": "Updates a metadata key-value for the current account.",
@@ -132,8 +152,8 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Deletes a metadata key for the current account.",
             "tags": [{ "name": "beginners" }, { "name": "meta" }],
             "params": [{ "name": "params", "description": "Meta key", "required": true, "schema": delete_account_meta_schema }],
-            "result": { "name": "result", "description": "Deletion result (DeletionResponseKind)", "schema": { "type": "object" } },
-            "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
+            "result": { "name": "result", "description": "null once the key is deleted; a key that does not exist is refused with -32602", "schema": { "type": "null" } },
+            "errors": [{ "code": -32602, "message": "Invalid params (including a key that does not exist)" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
             "name": method_names::BEGINNERS_PROFILE_GET,
@@ -195,7 +215,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Sets the token expiration to now, making it immediately invalid while keeping it visible in the listing.",
             "tags": [{ "name": "beginners" }, { "name": "tokens" }],
             "params": [{ "name": "params", "required": true, "schema": revoke_connection_string_schema }],
-            "result": { "name": "result", "description": "Deletion result (DeletionResponseKind)", "schema": { "type": "object" } },
+            "result": { "name": "result", "description": "null once the expiration is set to now; the token row is kept", "schema": { "type": "null" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
@@ -204,7 +224,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Permanently removes a connection string row owned by the current account.",
             "tags": [{ "name": "beginners" }, { "name": "tokens" }],
             "params": [{ "name": "params", "required": true, "schema": delete_connection_string_schema }],
-            "result": { "name": "result", "description": "Deletion result (DeletionResponseKind)", "schema": { "type": "object" } },
+            "result": { "name": "result", "description": "null once the token row is deleted", "schema": { "type": "null" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
@@ -348,5 +368,44 @@ mod tests {
         names.sort();
 
         assert_eq!(names, ["page", "pageSize"], "{method}");
+    }
+
+    #[test]
+    fn openrpc_spec_documents_the_telegram_methods() {
+        let spec = generate_openrpc_spec(&OpenRpcSpecConfig::default());
+        let methods = spec["methods"].as_array().unwrap();
+
+        let params_of = |name: &str| {
+            let method = methods
+                .iter()
+                .find(|method| method["name"] == name)
+                .unwrap_or_else(|| panic!("{name} missing from the spec"));
+
+            let mut names: Vec<String> = method["params"]
+                .as_array()
+                .unwrap()
+                .first()
+                .map(|param| {
+                    param["schema"]["properties"]
+                        .as_object()
+                        .unwrap()
+                        .keys()
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            names.sort();
+            names
+        };
+
+        assert_eq!(
+            params_of(method_names::BEGINNERS_TELEGRAM_LINK),
+            ["initData", "tenantId"]
+        );
+        assert!(params_of(method_names::BEGINNERS_TELEGRAM_UNLINK).is_empty());
+        assert_eq!(
+            params_of(method_names::TENANT_OWNER_TELEGRAM_SET_CONFIG),
+            ["botToken", "tenantId", "webhookSecret"]
+        );
     }
 }

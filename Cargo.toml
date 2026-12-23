@@ -48,6 +48,7 @@ futures = "0.3"
 futures-util = "0.3"
 hex = "0.4.3"
 hmac = "0.12"
+moka = "0.12"
 # Used by the notifier's local-transport stub (standalone builds) to render
 # HTML emails as terminal-readable text; not compiled into full mode.
 html2text = "0.17"
@@ -74,7 +75,10 @@ jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
 lazy_static = "1.4"
 # RUSTSEC-2026-0141: force lettre >= 0.11.22 (critical -- TLS hostname
 # verification disabled when using the Boring TLS backend).
-lettre = "0.11.24"
+# RUSTSEC-2026-0665..0669: force lettre >= 0.11.26 (SMTP command and header
+# injection via CR/LF, FileTransport path traversal, line-ending DoS, MIME
+# boundary injection on wasm32).
+lettre = "0.11.26"
 # Use native-tls to avoid rustls-webpki 0.101.x (RUSTSEC-2026-0098/0099).
 oauth2 = { version = "4.4", default-features = false, features = ["reqwest", "native-tls"] }
 openssl = ">=0.10.70"
@@ -98,7 +102,7 @@ rand = "0.8"
 # a TLS feature the client refuses every `rediss://` URL. native-tls (OpenSSL)
 # rather than the crate's rustls feature, which would enable a second rustls
 # crypto provider (`ring`) next to aws-lc-rs and panic at runtime.
-redis = { version = "0.27", features = ["tokio-comp", "tokio-native-tls-comp"] }
+redis = { version = "0.27", features = ["tokio-comp", "tokio-native-tls-comp", "connection-manager"] }
 regex = "1"
 # Use native-tls only to avoid unmaintained rustls-pemfile (RUSTSEC-2025-0134).
 reqwest = { version = "0.11", default-features = false, features = [
@@ -106,7 +110,10 @@ reqwest = { version = "0.11", default-features = false, features = [
     "native-tls",
 ] }
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+# RUSTSEC advisories fixed in serde_json 1.0.156/1.0.157: stack overflow on
+# untrusted input, RawValue from Map skipping validation, non-UTF-8 error
+# message for `bool` map keys.
+serde_json = "1.0.157"
 shaku = "0.6"
 slugify = "0.1.0"
 tokio = { version = "1.46", features = ["full"] }
@@ -143,22 +150,22 @@ zstd = "0.13.4"
 # Mycelium packages
 # ------------------------------------------------------------------------------
 
-myc-core = { version = "11.0.0", path = "core" }
-mycelium-base = { version = "11.0.0", path = "lib/base" }
-mycelium-config = { version = "11.0.0", path = "lib/config" }
-mycelium-openapi = { version = "11.0.0", path = "lib/openapi" }
-mycelium-http-tools = { version = "11.0.0", path = "lib/http_tools" }
-mycelium-memory-db = { version = "11.0.0", path = "adapters/mem_db" }
-mycelium-service = { version = "11.0.0", path = "adapters/service" }
-mycelium-federation-client = { version = "11.0.0", path = "adapters/federation_client" }
-mycelium-diesel = { version = "11.0.0", path = "adapters/diesel_postgres" }
-mycelium-diesel-sqlite = { version = "11.0.0", path = "adapters/diesel_sqlite" }
-mycelium-notifier = { version = "11.0.0", path = "adapters/notifier" }
-mycelium-adapters-shared-lib = { version = "11.0.0", path = "adapters/shared" }
-mycelium-key-value = { version = "11.0.0", path = "adapters/kv_db" }
-mycelium-moka-cache = { version = "11.0.0", path = "adapters/moka_cache" }
-mycelium-postgres-kv = { version = "11.0.0", path = "adapters/postgres_kv" }
-mycelium-geoip = { version = "11.0.0", path = "adapters/geoip" }
+myc-core = { version = "11.1.0-rc.4", path = "core" }
+mycelium-base = { version = "11.1.0-rc.4", path = "lib/base" }
+mycelium-config = { version = "11.1.0-rc.4", path = "lib/config" }
+mycelium-openapi = { version = "11.1.0-rc.4", path = "lib/openapi" }
+mycelium-http-tools = { version = "11.1.0-rc.4", path = "lib/http_tools" }
+mycelium-memory-db = { version = "11.1.0-rc.4", path = "adapters/mem_db" }
+mycelium-service = { version = "11.1.0-rc.4", path = "adapters/service" }
+mycelium-federation-client = { version = "11.1.0-rc.4", path = "adapters/federation_client" }
+mycelium-diesel = { version = "11.1.0-rc.4", path = "adapters/diesel_postgres" }
+mycelium-diesel-sqlite = { version = "11.1.0-rc.4", path = "adapters/diesel_sqlite" }
+mycelium-notifier = { version = "11.1.0-rc.4", path = "adapters/notifier" }
+mycelium-adapters-shared-lib = { version = "11.1.0-rc.4", path = "adapters/shared" }
+mycelium-key-value = { version = "11.1.0-rc.4", path = "adapters/kv_db" }
+mycelium-moka-cache = { version = "11.1.0-rc.4", path = "adapters/moka_cache" }
+mycelium-postgres-kv = { version = "11.1.0-rc.4", path = "adapters/postgres_kv" }
+mycelium-geoip = { version = "11.1.0-rc.4", path = "adapters/geoip" }
 
 
 #

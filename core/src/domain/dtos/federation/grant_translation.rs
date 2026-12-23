@@ -75,6 +75,9 @@ pub struct ActiveTranslation {
 impl ActiveTranslation {
     /// The local grant for an issuer grant the rule matches; the issuer's
     /// permission only restricts (FED-51, I-5)
+    ///
+    /// The issuer's `verified` is kept: a pending grant on the peer stays
+    /// pending here, so the license verification policy drops it (GLA-09).
     pub fn translate(
         &self,
         grant: &LicensedResource,
@@ -94,7 +97,7 @@ impl ActiveTranslation {
             role: self.target.role_slug.clone(),
             role_id: self.target.role_id,
             perm,
-            verified: true,
+            verified: grant.verified,
             permit_flags: None,
             deny_flags: None,
         })
@@ -104,6 +107,10 @@ impl ActiveTranslation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::dtos::{
+        profile::{LicensedResources, Profile},
+        related_accounts::RelatedAccounts,
+    };
 
     fn grant(
         perm: Permission,
@@ -188,5 +195,51 @@ mod tests {
         assert!(writers_only
             .translate(&grant(Permission::Read, false, tenant))
             .is_none());
+    }
+
+    #[test]
+    fn the_issuers_verification_is_kept() {
+        let tenant = Uuid::new_v4();
+        let rule = rule(tenant, Permission::Read, Permission::Write);
+        let accepted = grant(Permission::Write, false, tenant);
+        let pending = LicensedResource {
+            verified: false,
+            ..accepted.clone()
+        };
+
+        assert!(rule.translate(&accepted).unwrap().verified);
+        assert!(!rule.translate(&pending).unwrap().verified);
+    }
+
+    #[test]
+    fn a_translated_pending_grant_grants_nothing_when_accepted_only() {
+        let tenant = Uuid::new_v4();
+        let rule = rule(tenant, Permission::Read, Permission::Write);
+        let accepted = grant(Permission::Write, false, tenant);
+        let pending = LicensedResource {
+            verified: false,
+            ..accepted.clone()
+        };
+
+        let profile_with = |issuer_grant: &LicensedResource| {
+            let mut profile = Profile::default();
+            profile.licensed_resources =
+                Some(LicensedResources::Records(vec![rule
+                    .translate(issuer_grant)
+                    .unwrap()]));
+            profile.requiring_accepted_licenses()
+        };
+
+        assert!(profile_with(&pending)
+            .on_tenant(rule.target.tenant_id)
+            .get_related_account_or_error()
+            .is_err());
+        assert_eq!(
+            profile_with(&accepted)
+                .on_tenant(rule.target.tenant_id)
+                .get_related_account_or_error()
+                .unwrap(),
+            RelatedAccounts::AllowedAccounts(vec![rule.target.account_id])
+        );
     }
 }

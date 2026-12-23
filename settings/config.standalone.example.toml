@@ -292,6 +292,9 @@ path = "./data/mycelium.db"
 # omitted it is auto-selected from `port` (587 -> starttls, else implicit); any
 # other port (e.g. 25) defaults to implicit, so set `security` explicitly there.
 # security = "starttls"
+# `username`/`password` are optional: omit both for a relay that accepts mail
+# without authentication (e.g. a Microsoft 365 connector authorized by IP on
+# port 25 with `security = "starttls"`). Setting only one of them is an error.
 
 # ------------------------------------------------------------------------------
 # LOCAL FILE EMAIL DELIVERY (optional -- opt-in `.eml` files)
@@ -410,6 +413,8 @@ allowedOrigins = ["http://localhost:8080"]
 # jwksTtl = 43200    # 12 hours
 # emailTtl = 600     # 10 minutes
 # profileTtl = 60    # 1 minute -- how long a changed profile can stay stale
+#                    # (upper bound: profile changes made through the
+#                    # gateway evict cached profiles at once)
 
 # ------------------------------------------------------------------------------
 # LOGGING SETTINGS
@@ -457,6 +462,30 @@ level = "warn,mycelium_base=info,myc_api=info,myc_config=info,myc_core=info,myc_
 # target = "stdout"
 
 # ------------------------------------------------------------------------------
+# RATE LIMITING (standalone mode)
+#
+# Off unless a limit is declared. `max` is a ceiling for every limit (the
+# slower rate and the smaller burst win), `default` covers a service without
+# its own `rateLimit`, and `perClientIp` counts every call before routing and
+# login. A route may add its own `rateLimit` next to its service's budget, or
+# `"unlimited"` to stay out of the service budget. Set `mode = "shadow"` to
+# measure without rejecting anyone.
+#
+# Counts live in this process's memory: each replica counts alone. A restart resets them.
+# ------------------------------------------------------------------------------
+
+# [api.rateLimit]
+# mode = "enforce"
+# max = { requests = 1000, periodSecs = 60 }
+# default = { requests = 300, periodSecs = 60 }
+# perClientIp = { requests = 600, periodSecs = 60 }
+# keyPrefix = "myc:rl"
+# ipv6PrefixLength = 64
+# headers = "draft"
+# failureMode = "open"
+# backendTimeoutMs = 100
+
+# ------------------------------------------------------------------------------
 # API GATEWAY ROUTE CONFIGURATION
 #
 # Downstream routes are declared here, not via a REST call -- there is no
@@ -479,6 +508,14 @@ level = "warn,mycelium_base=info,myc_api=info,myc_config=info,myc_core=info,myc_
 host = "127.0.0.1:8787"
 protocol = "http"
 healthCheckPath = "/health"
+#rateLimit = { requests = 300, periodSecs = 60 }
+
+## Rate limit on one route (see the full example for the semantics).
+#[[service-01.path]]
+#group = "public"
+#path = "/export"
+#methods = ["GET"]
+#rateLimit = { requests = 100, periodSecs = 60, burst = 10 }
 
 [[service-01.secret]]
 name = "service-01-authorization-header"
@@ -506,3 +543,11 @@ methods = ["ALL"]
 #templates = ["welcome"]
 #quotaPerHour = 100
 #maxRecipientsPerMessage = 10
+## Attachments are off unless maxAttachments > 0 (at most 10 per message,
+## maxAttachmentBytes of decoded files, at most 20 MiB, and
+## maxAttachmentBytes x maxRecipientsPerMessage at most 50 MiB). A type must
+## match allowedAttachmentTypes and no deniedAttachmentTypes entry.
+#maxAttachments = 0
+#maxAttachmentBytes = 5242880
+#allowedAttachmentTypes = ["application/pdf", "text/csv", "text/plain", "image/png", "image/jpeg"]
+#deniedAttachmentTypes = ["text/html", "image/svg+xml"]

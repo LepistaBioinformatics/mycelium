@@ -68,6 +68,12 @@ to build a different mode; see [Postgres-Only Mode](./26-postgres-only-mode.md).
 
 ---
 
+## Rate limit storage
+
+Rate limit counts are kept in Redis, shared by every replica, and survive a
+restart. Each decision is one round trip to Redis. See
+[Rate Limiting](./34-rate-limiting.md).
+
 ## When to use it
 
 - You already operate Redis and want its cache in a multi-pod deployment.

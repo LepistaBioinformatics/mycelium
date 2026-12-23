@@ -1,5 +1,6 @@
-use super::answer_quota_outcome::{
-    answer_quota_outcome, SendServiceEmailResponse,
+use super::{
+    answer_quota_outcome::{answer_quota_outcome, SendServiceEmailResponse},
+    read_send_request_body::read_send_request_body,
 };
 use crate::{
     middleware::fetch_notification_connection_string_from_request,
@@ -13,7 +14,9 @@ use myc_core::{
         send_service_email_request::SendServiceEmailRequest,
     },
     models::{AccountLifeCycle, ServiceNotificationsConfig, ServiceTemplates},
-    use_cases::service::notifications::send_service_email,
+    use_cases::service::notifications::{
+        resolve_send_request_body_limit, send_service_email,
+    },
 };
 use myc_http_tools::{
     utils::HttpJsonResponse,
@@ -36,8 +39,12 @@ use shaku::HasComponent;
 /// it in a URL, and never echo it in error reports.** Treat recipient
 /// addresses and template variables as personal data too.
 ///
-/// The body accepts only `to`, `template`, `variables` and `locale`. Sender,
-/// reply address, subject, headers and HTML are always set by the gateway.
+/// The body accepts only `to`, `template`, `variables`, `locale` and
+/// `attachments`. Sender, reply address, subject, headers and HTML are always
+/// set by the gateway. Attachments are refused unless the service enables
+/// them (`maxAttachments`); their count, total size and types follow the
+/// service settings. The body is read only after the connection string is
+/// verified, up to 256 KiB plus the base64 size of `maxAttachmentBytes`.
 /// Delivery is asynchronous: 202 means queued, not delivered.
 ///
 #[utoipa::path(
@@ -71,7 +78,10 @@ use shaku::HasComponent;
             description = "MYC00038: unknown body field, template not \
                 declared or not found, missing or non-scalar variable, \
                 variables over 8192 bytes, invalid recipient or recipient \
-                count out of range.",
+                count out of range, body over the service limit, or an \
+                attachment that is not enabled, over the count or size \
+                limit, of a type the service does not allow, with an \
+                invalid file name or with content that is not base64.",
             body = HttpJsonResponse,
         ),
         (
@@ -91,7 +101,7 @@ use shaku::HasComponent;
 #[post("/email")]
 pub async fn send_service_email_url(
     req: HttpRequest,
-    body: web::Bytes,
+    body: web::Payload,
     life_cycle_settings: web::Data<AccountLifeCycle>,
     notifications_settings: web::Data<ServiceNotificationsConfig>,
     service_templates: web::Data<Option<ServiceTemplates>>,
@@ -100,13 +110,29 @@ pub async fn send_service_email_url(
 ) -> HttpResponse {
     //
     // Authenticate before reading the body, so an unauthenticated caller
-    // learns nothing about the request shape.
+    // learns nothing about the request shape and can not make the gateway
+    // buffer it.
     //
     let (connection_string_id, connection_string) =
         match fetch_notification_connection_string_from_request(req).await {
             Ok(verified) => verified,
             Err(err) => return err.error_response(),
         };
+
+    let body_limit = match resolve_send_request_body_limit(
+        &connection_string,
+        Box::new(&*mem_module.resolve_ref()),
+    )
+    .await
+    {
+        Ok(limit) => limit,
+        Err(err) => return handle_mapped_error(err),
+    };
+
+    let body = match read_send_request_body(body, body_limit).await {
+        Ok(body) => body,
+        Err(err) => return handle_mapped_error(err),
+    };
 
     let request = match parse_send_request(&body) {
         Ok(request) => request,
@@ -145,8 +171,8 @@ fn parse_send_request(
 ) -> Result<SendServiceEmailRequest, MappedErrors> {
     serde_json::from_slice(body).map_err(|_| {
         use_case_err(
-            "Invalid request body: only to, template, variables and locale \
-             are accepted",
+            "Invalid request body: only to, template, variables, locale and \
+             attachments are accepted",
         )
         .with_code(NativeErrorCodes::MYC00038)
         .with_exp_true()
@@ -254,6 +280,26 @@ mod tests {
         }
 
         serde_json::from_value(service).unwrap()
+    }
+
+    /// An enabled service that accepts up to two attachments, 1 KiB in all.
+    fn service_with_attachments() -> Service {
+        let mut service = serde_json::to_value(service(true)).unwrap();
+        service["notifications"]["maxAttachments"] = json!(2);
+        service["notifications"]["maxAttachmentBytes"] = json!(1024);
+
+        serde_json::from_value(service).unwrap()
+    }
+
+    fn body_with_attachment(bytes: usize) -> Value {
+        let mut body = valid_body();
+        body["attachments"] = json!([{
+            "filename": "report.pdf",
+            "contentType": "application/pdf",
+            "content": general_purpose::STANDARD.encode(vec![b'x'; bytes]),
+        }]);
+
+        body
     }
 
     fn profile(account_id: Uuid) -> Profile {
@@ -429,9 +475,42 @@ mod tests {
         assert_ne!(ids[0], ids[1]);
     }
 
+    #[actix_web::test]
+    async fn queues_attachments_when_the_service_enables_them() {
+        let issued = issued_string().await;
+
+        let response = send(
+            state(&issued, accepted()),
+            vec![service_with_attachments()],
+            &issued.header,
+            body_with_attachment(1024),
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::ACCEPTED);
+    }
+
     // ? -----------------------------------------------------------------------
     // ? 401
     // ? -----------------------------------------------------------------------
+
+    #[actix_web::test]
+    async fn oversized_body_without_credentials_is_401() {
+        let mut body = valid_body();
+        body["variables"]["name"] = json!("x".repeat(2 * 1024 * 1024));
+
+        let issued = issued_string().await;
+
+        let response = send(
+            state(&issued, accepted()),
+            vec![service(true)],
+            "not-a-connection-string",
+            body,
+        )
+        .await;
+
+        assert_status(response, StatusCode::UNAUTHORIZED, None).await;
+    }
 
     #[actix_web::test]
     async fn general_string_is_401() {
@@ -595,6 +674,68 @@ mod tests {
     }
 
     #[actix_web::test]
+    async fn attachment_to_a_service_without_attachments_is_422() {
+        let issued = issued_string().await;
+
+        let response = send(
+            state(&issued, accepted()),
+            vec![service(true)],
+            &issued.header,
+            body_with_attachment(16),
+        )
+        .await;
+
+        assert_status(
+            response,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Some("MYC00038"),
+        )
+        .await;
+    }
+
+    #[actix_web::test]
+    async fn attachment_over_the_service_size_is_422() {
+        let issued = issued_string().await;
+
+        let response = send(
+            state(&issued, accepted()),
+            vec![service_with_attachments()],
+            &issued.header,
+            body_with_attachment(1025),
+        )
+        .await;
+
+        assert_status(
+            response,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Some("MYC00038"),
+        )
+        .await;
+    }
+
+    #[actix_web::test]
+    async fn body_over_the_service_limit_is_422() {
+        let issued = issued_string().await;
+        let mut body = valid_body();
+        body["variables"]["name"] = json!("x".repeat(300 * 1024));
+
+        let response = send(
+            state(&issued, accepted()),
+            vec![service(true)],
+            &issued.header,
+            body,
+        )
+        .await;
+
+        assert_status(
+            response,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Some("Request body exceeds 262144 bytes"),
+        )
+        .await;
+    }
+
+    #[actix_web::test]
     async fn injected_recipient_is_422() {
         let issued = issued_string().await;
         let mut body = valid_body();
@@ -662,5 +803,18 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("Never log it"));
+    }
+
+    #[test]
+    fn attachments_are_in_the_request_schema() {
+        let spec = serde_json::to_value(ApiDoc::openapi()).unwrap();
+        let schemas = &spec["components"]["schemas"];
+
+        assert!(schemas["SendServiceEmailRequest"]["properties"]
+            ["attachments"]
+            .is_object());
+        assert!(
+            schemas["EmailAttachment"]["properties"]["contentType"].is_object()
+        );
     }
 }

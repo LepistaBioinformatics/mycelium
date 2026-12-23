@@ -70,8 +70,8 @@ pub async fn fetch_resource_audit_trail(
 ///   no admin/manager bypass.
 /// - Manager standing filters `profile.licensed_resources` down to
 ///   `tenant_id` and the `TenantManager` role via `Profile::on_tenant_as_manager`
-///   (a pure filter, no bypass), then checks the filtered
-///   `licensed_resources` field directly for a match -- without calling the
+///   (a pure filter, no bypass), then checks the filtered licenses the
+///   verification policy admits for a match -- without calling the
 ///   terminal `get_ids_or_error()`, which is what carries the global bypass.
 fn check_tenant_owner_or_manager(
     profile: &Profile,
@@ -82,8 +82,7 @@ fn check_tenant_owner_or_manager(
 
     let is_tenant_manager = profile
         .on_tenant_as_manager(tenant_id, Permission::Read)
-        .licensed_resources
-        .is_some();
+        .has_effective_licenses();
 
     if is_tenant_owner || is_tenant_manager {
         return Ok(());

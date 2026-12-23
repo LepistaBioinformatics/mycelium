@@ -1,4 +1,4 @@
-use super::map_model_to_dto;
+use super::{guest_user_on_account_fetching::decode_flags, map_model_to_dto};
 use crate::{
     config::SqliteDbPoolProvider,
     models::{
@@ -22,6 +22,14 @@ use mycelium_base::{
 use shaku::Component;
 use std::sync::Arc;
 use uuid::Uuid;
+
+/// A listed guest with its flags on the listed account, as JSON array text
+type GuestUserWithFlags = (
+    GuestUserModel,
+    GuestRoleModel,
+    Option<String>,
+    Option<String>,
+);
 
 #[derive(Component)]
 #[shaku(interface = GuestUserFetching)]
@@ -58,11 +66,16 @@ impl GuestUserFetching for GuestUserFetchingSqlDbRepository {
         let skip = skip.unwrap_or(0) as i64;
 
         let records = records_query
-            .select((GuestUserModel::as_select(), GuestRoleModel::as_select()))
+            .select((
+                GuestUserModel::as_select(),
+                GuestRoleModel::as_select(),
+                guest_user_on_account::permit_flags,
+                guest_user_on_account::deny_flags,
+            ))
             .limit(page_size)
             .offset(skip)
             .order(guest_user::created.desc())
-            .load::<(GuestUserModel, GuestRoleModel)>(conn)
+            .load::<GuestUserWithFlags>(conn)
             .map_err(|e| {
                 fetching_err(format!("Failed to fetch guest users: {}", e))
             })?;
@@ -78,8 +91,19 @@ impl GuestUserFetching for GuestUserFetchingSqlDbRepository {
             size: Some(page_size),
             records: records
                 .into_iter()
-                .map(|(user, role)| map_model_to_dto(user, Some(role)))
-                .collect(),
+                .map(map_listed_guest)
+                .collect::<Result<Vec<GuestUser>, MappedErrors>>()?,
         })
     }
+}
+
+/// The guest with its flags on the listed account (empty lists when none)
+fn map_listed_guest(
+    (user, role, permit_flags, deny_flags): GuestUserWithFlags,
+) -> Result<GuestUser, MappedErrors> {
+    Ok(GuestUser {
+        permit_flags: Some(decode_flags(permit_flags)?),
+        deny_flags: Some(decode_flags(deny_flags)?),
+        ..map_model_to_dto(user, Some(role))
+    })
 }

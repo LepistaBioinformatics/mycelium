@@ -50,6 +50,15 @@ schemas, and result schemas.
 { "jsonrpc": "2.0", "method": "rpc.discover", "params": {}, "id": 1 }
 ```
 
+Parameter schemas are generated from the gateway's parameter types, so they carry the real
+types and bounds. Many result schemas are opaque on purpose: they declare `type: object`
+(or `array`) with an empty `properties` map instead of listing the fields. The result types live
+in the domain core, which has no JSON Schema support. The empty `properties` map is kept for code
+generators such as `open-rpc-generator`. For the fields of a result, read the schema of the
+matching REST operation in the OpenAPI document: a JSON-RPC result carries the same fields as the
+response body of its REST mirror. Fetch methods return `null` when nothing is found, even where
+the result schema does not list `null`.
+
 ---
 
 ## Method Reference
@@ -156,6 +165,19 @@ REST mirror: `GET /_adm/beginners/users/login-activity?page=&pageSize=`. See
 | `beginners.meta.update` | Update account metadata entry |
 | `beginners.meta.delete` | Delete account metadata entry |
 
+**Telegram**
+
+| Method | Params | Description |
+|---|---|---|
+| `beginners.telegram.link` | `tenantId`, `initData` | Verify the Mini App initData against the tenant's bot and link the Telegram user to the caller's account |
+| `beginners.telegram.unlink` | none | Remove the Telegram user from the caller's account |
+
+`beginners.telegram.link` fails with `409` (`MYC00050`) when the account already has a Telegram
+identity or the Telegram id is linked to another account. `beginners.telegram.unlink` fails with
+`-32602` (`MYC00051`) when the account has no Telegram identity. REST mirrors: `POST` and
+`DELETE /_adm/auth/telegram/link`. Logging in with Telegram and the
+bot webhook are unauthenticated and stay REST only.
+
 **Users and authentication**
 
 | Method | Params | Description |
@@ -235,9 +257,9 @@ Requires: **subscriptions-manager** role.
 |---|---|
 | `subscriptionsManager.guests.listLicensedAccountsOfEmail` | List licensed accounts for an email |
 | `subscriptionsManager.guests.guestUserToSubscriptionAccount` | Invite a user to a subscription account |
-| `subscriptionsManager.guests.updateFlagsFromSubscriptionAccount` | Update guest flags |
+| `subscriptionsManager.guests.updateFlagsFromSubscriptionAccount` | Replace a guest's `permitFlags` and `denyFlags`, or add and remove single flags with `addPermitFlags`, `removePermitFlags`, `addDenyFlags` and `removeDenyFlags`; `email` picks the guest and is required when several guests share the role on the account; the optional `ifMatch` applies the change only while the lists still have that `flagsEtag` (see [Per-guest flags](./15-account-types.md#per-guest-flags)) |
 | `subscriptionsManager.guests.revokeUserGuestToSubscriptionAccount` | Revoke a guest invitation |
-| `subscriptionsManager.guests.listGuestOnSubscriptionAccount` | List guests on a subscription account |
+| `subscriptionsManager.guests.listGuestOnSubscriptionAccount` | List guests on a subscription account, each with its `permitFlags`, `denyFlags` and `flagsEtag` there |
 
 **Guest roles**
 
@@ -315,6 +337,14 @@ Requires: **tenant-owner** role.
 | `tenantOwner.owner.guest` | Add a co-owner to the tenant |
 | `tenantOwner.owner.revoke` | Remove a co-owner from the tenant |
 
+**Telegram**
+
+| Method | Params | Description |
+|---|---|---|
+| `tenantOwner.telegram.setConfig` | `tenantId`, `botToken`, `webhookSecret` | Store the tenant's bot token and webhook secret, encrypted |
+
+REST mirror: `POST /_adm/tenant-owner/telegram/config`.
+
 **Tenant**
 
 | Method | Description |
@@ -360,6 +390,8 @@ Requires: **staff** role.
 | `staff.accounts.upgradePrivileges` | Upgrade an account to staff privileges |
 | `staff.accounts.downgradePrivileges` | Downgrade a staff account to standard privileges |
 | `staff.users.resetTotp` | Reset another user's TOTP (`{ "email": "..." }`); the user enrolls again at the next login. Audited and notified by email |
+| `staff.instance.getLicenseVerification` | Read the license verification policy: `{ requireVerifiedLicenses, updated, updatedBy }` |
+| `staff.instance.setLicenseVerification` | Set the policy (`{ "requireVerifiedLicenses": true }`); when on, pending invitations grant nothing (see [Pending invitations and license verification](./15-account-types.md#pending-invitations-and-license-verification)) |
 
 ---
 

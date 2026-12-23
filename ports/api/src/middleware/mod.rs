@@ -11,6 +11,7 @@ mod inject_signed_profile;
 mod log_served_request;
 mod parse_issuer_from_request;
 mod recovery_profile_from_storage_engines;
+mod require_license_for_roles;
 mod resolve_issuer_from_provider;
 mod staff_bootstrap_gate;
 
@@ -26,6 +27,7 @@ pub(crate) use inject_signed_profile::*;
 pub(crate) use log_served_request::*;
 pub(crate) use parse_issuer_from_request::*;
 pub(crate) use recovery_profile_from_storage_engines::*;
+pub(crate) use require_license_for_roles::*;
 pub(crate) use resolve_issuer_from_provider::*;
 
 use get_email_or_provider_from_request::*;

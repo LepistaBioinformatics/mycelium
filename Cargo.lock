@@ -492,6 +492,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "backon"
+version = "1.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa51bf3329e243b4ceebb25fddaa797b3e2d225c733b215548ffd1fa99294d5d"
+dependencies = [
+ "fastrand",
+]
+
+[[package]]
 name = "base32"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1226,9 +1235,9 @@ checksum = "91622ff5e7162018101f2fea40d6ebf4a78bbe5a49736a2020649edf9693679e"
 
 [[package]]
 name = "email-encoding"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f690ae2169f2ceb3f45b28b6fcd8fa16839f2f5c8818546774b9425f5f71004"
+checksum = "3a39e1f97267413d1585683852a5abb1dd99046e53ad175512f193565a1edc2b"
 dependencies = [
  "base64 0.23.1",
  "memchr",
@@ -2211,9 +2220,9 @@ checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
 name = "lettre"
-version = "0.11.24"
+version = "0.11.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f294f3d7cdb313e578acef7d7727d4e8d897e0fcd0d6d58c19959cec95073f19"
+checksum = "35263186e88019728d6587ceb8f70b0ce8fd1b9eb53de5b0707fbf9aecff237e"
 dependencies = [
  "base64 0.23.1",
  "email-encoding",
@@ -2484,7 +2493,7 @@ checksum = "e94e1e6445d314f972ff7395df2de295fe51b71821694f0b0e1e79c4f12c8577"
 
 [[package]]
 name = "myc-core"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "argon2",
  "async-trait",
@@ -2525,7 +2534,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-adapters-shared-lib"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "myc-core",
  "mycelium-base",
@@ -2538,7 +2547,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-api"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "actix-cors",
  "actix-files",
@@ -2590,6 +2599,7 @@ dependencies = [
  "serde_json",
  "shaku",
  "slugify",
+ "subtle",
  "tera",
  "time",
  "tokio",
@@ -2632,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-base"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "regex",
  "serde",
@@ -2643,7 +2653,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-cli"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "clap",
  "env_logger 0.10.2",
@@ -2665,7 +2675,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-config"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "aws-lc-rs",
  "keyring",
@@ -2673,6 +2683,7 @@ dependencies = [
  "mycelium-base",
  "reqwest 0.11.27",
  "serde",
+ "serde_json",
  "tokio",
  "toml 0.9.12+spec-1.1.0",
  "tracing",
@@ -2682,7 +2693,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-diesel"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2704,7 +2715,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-diesel-sqlite"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2725,7 +2736,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-federation-client"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "myc-core",
@@ -2740,7 +2751,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-geoip"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "maxminddb",
  "myc-core",
@@ -2750,7 +2761,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-http-tools"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "actix-web",
  "actix-web-httpauth",
@@ -2785,7 +2796,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-key-value"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "futures",
@@ -2806,10 +2817,11 @@ dependencies = [
 
 [[package]]
 name = "mycelium-memory-db"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "http 1.4.2",
+ "moka",
  "myc-core",
  "mycelium-base",
  "mycelium-config",
@@ -2823,7 +2835,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-moka-cache"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "moka",
@@ -2836,9 +2848,10 @@ dependencies = [
 
 [[package]]
 name = "mycelium-notifier"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "chrono",
  "html2text",
  "lazy_static",
@@ -2860,7 +2873,7 @@ dependencies = [
 
 [[package]]
 name = "mycelium-openapi"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "mycelium-base",
  "serde",
@@ -2871,21 +2884,25 @@ dependencies = [
 
 [[package]]
 name = "mycelium-postgres-kv"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "chrono",
  "diesel",
  "myc-core",
  "mycelium-base",
+ "mycelium-key-value",
+ "mycelium-memory-db",
+ "redis",
  "shaku",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
 name = "mycelium-service"
-version = "11.0.0"
+version = "11.1.0-rc.4"
 dependencies = [
  "async-trait",
  "env_logger 0.10.2",
@@ -3682,8 +3699,10 @@ checksum = "09d8f99a4090c89cc489a94833c901ead69bfbf3877b4867d5482e321ee875bc"
 dependencies = [
  "arc-swap",
  "async-trait",
+ "backon",
  "bytes",
  "combine",
+ "futures",
  "futures-util",
  "itertools 0.13.0",
  "itoa",
@@ -4128,9 +4147,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.150"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",

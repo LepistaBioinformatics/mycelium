@@ -2,7 +2,7 @@
 name = "mycelium-config"
 description = "Provide config manager features of the Mycelium project as and use-cases."
 
-version = "11.0.0"
+version = "11.1.0-rc.4"
 
 edition.workspace = true
 authors.workspace = true
@@ -48,6 +48,7 @@ mycelium-base.workspace = true
 # ? ----------------------------------------------------------------------------
 
 [dev-dependencies]
+serde_json.workspace = true
 tokio.workspace = true
 
 # ? ----------------------------------------------------------------------------

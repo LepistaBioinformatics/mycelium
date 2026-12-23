@@ -1,5 +1,8 @@
 use crate::{
-    domain::utils::{decrypt_string_with_dek, encrypt_with_dek},
+    domain::{
+        dtos::native_error_codes::NativeErrorCodes,
+        utils::{decrypt_string_with_dek, encrypt_with_dek},
+    },
     models::AccountLifeCycle,
 };
 
@@ -66,24 +69,34 @@ pub fn default_authorization_key() -> Option<String> {
 }
 
 impl HttpSecret {
+    fn token(&self) -> &SecretResolver<String> {
+        match self {
+            Self::AuthorizationHeader { token, .. } => token,
+            Self::QueryParameter { token, .. } => token,
+        }
+    }
+
+    /// Whether the token is a literal value
+    ///
+    /// `Env` and `Vault` tokens make the gateway read its own environment or
+    /// Vault. They are accepted only from the operator's configuration
+    /// (downstream services), never in a secret stored through the API.
+    pub fn has_literal_token(&self) -> bool {
+        matches!(self.token(), SecretResolver::Value(_))
+    }
+
     /// Encrypt the token with the system DEK (v2 format).
     ///
-    /// Only `SecretResolver::Value` tokens hold a plaintext secret at rest —
-    /// `Env`/`Vault` tokens are resolved externally on each use and pass
-    /// through untouched.
+    /// The secret is stored through the API, so its token must be a literal
+    /// value: an `Env` or `Vault` token is refused with `MYC00052`.
     #[tracing::instrument(name = "encrypt_me", skip_all)]
     pub(crate) fn encrypt_me(
         &self,
         dek: &[u8; 32],
         aad: &[u8],
     ) -> Result<Self, MappedErrors> {
-        let token = match self {
-            Self::AuthorizationHeader { token, .. } => token,
-            Self::QueryParameter { token, .. } => token,
-        };
-
-        let SecretResolver::Value(plain_token) = token else {
-            return Ok(self.to_owned());
+        let SecretResolver::Value(plain_token) = self.token() else {
+            return non_literal_token_error();
         };
 
         let encrypted_string = encrypt_with_dek(plain_token, dek, aad)?;
@@ -118,6 +131,9 @@ impl HttpSecret {
     /// ciphertexts unreadable. See
     /// `AccountLifeCycle::derive_kek_bytes` for the full list of
     /// `token_secret` consumers and rotation caveats.
+    ///
+    /// An `Env` or `Vault` token (stored before they were refused) is refused
+    /// with `MYC00052` and never resolved.
     #[tracing::instrument(name = "decrypt_me", skip_all)]
     pub(crate) async fn decrypt_me(
         &self,
@@ -125,13 +141,8 @@ impl HttpSecret {
         config: &AccountLifeCycle,
         aad: &[u8],
     ) -> Result<Self, MappedErrors> {
-        let token = match self {
-            Self::AuthorizationHeader { token, .. } => token,
-            Self::QueryParameter { token, .. } => token,
-        };
-
-        let SecretResolver::Value(encrypted_token) = token else {
-            return Ok(self.to_owned());
+        let SecretResolver::Value(encrypted_token) = self.token() else {
+            return non_literal_token_error();
         };
 
         let decrypted_secret =
@@ -168,6 +179,15 @@ impl HttpSecret {
 
         *token = SecretResolver::Value("REDACTED".to_string());
     }
+}
+
+fn non_literal_token_error<T>() -> Result<T, MappedErrors> {
+    dto_err(
+        "The secret token must be a literal value: environment and Vault \
+         references are not accepted here",
+    )
+    .with_code(NativeErrorCodes::MYC00052)
+    .as_error()
 }
 
 impl FromStr for HttpSecret {
@@ -209,7 +229,7 @@ mod tests {
             HttpSecret::AuthorizationHeader { token, .. } => {
                 assert_eq!(token, SecretResolver::Env("MY_TOKEN_VAR".into()));
             }
-            other => panic!("Expected AuthorizationHeader, got {other:?}"),
+            _ => panic!("Expected AuthorizationHeader"),
         }
     }
 
@@ -231,7 +251,7 @@ mod tests {
                     }
                 );
             }
-            other => panic!("Expected QueryParameter, got {other:?}"),
+            _ => panic!("Expected QueryParameter"),
         }
     }
 
@@ -250,23 +270,52 @@ mod tests {
                     SecretResolver::Value("literal-token".to_string())
                 );
             }
-            other => panic!("Expected AuthorizationHeader, got {other:?}"),
+            _ => panic!("Expected AuthorizationHeader"),
         }
     }
 
     #[test]
-    fn test_encrypt_me_passes_through_env_token_untouched() {
+    fn test_encrypt_me_refuses_env_and_vault_tokens() {
+        let secrets = [
+            HttpSecret::AuthorizationHeader {
+                header_name: None,
+                prefix: None,
+                token: SecretResolver::Env("MY_TOKEN_VAR".to_string()),
+            },
+            HttpSecret::QueryParameter {
+                name: "token".to_string(),
+                token: SecretResolver::Vault {
+                    path: "myc/services/api".to_string(),
+                    key: "token".to_string(),
+                },
+            },
+        ];
+
+        for secret in secrets {
+            assert!(!secret.has_literal_token());
+
+            let Err(err) = secret.encrypt_me(&[0u8; 32], b"aad") else {
+                panic!("Expected a non-literal token to be refused");
+            };
+
+            assert!(err.has_str_code(NativeErrorCodes::MYC00052.as_str()));
+        }
+    }
+
+    #[test]
+    fn test_encrypt_me_encrypts_a_literal_token() {
         let secret = HttpSecret::AuthorizationHeader {
             header_name: None,
             prefix: None,
-            token: SecretResolver::Env("MY_TOKEN_VAR".to_string()),
+            token: SecretResolver::Value("literal-token".to_string()),
         };
 
-        let dek = [0u8; 32];
-        let aad = b"aad";
-        let encrypted = secret.encrypt_me(&dek, aad).unwrap();
+        assert!(secret.has_literal_token());
 
-        assert_eq!(encrypted, secret);
+        let encrypted = secret.encrypt_me(&[0u8; 32], b"aad").unwrap();
+
+        assert!(encrypted.has_literal_token());
+        assert_ne!(encrypted, secret);
     }
 
     #[test]
@@ -282,7 +331,7 @@ mod tests {
             HttpSecret::QueryParameter { token, .. } => {
                 assert_eq!(token, SecretResolver::Env("MY_TOKEN_VAR".into()));
             }
-            other => panic!("Expected QueryParameter, got {other:?}"),
+            _ => panic!("Expected QueryParameter"),
         }
     }
 }

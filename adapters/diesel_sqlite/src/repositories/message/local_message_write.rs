@@ -84,9 +84,21 @@ impl LocalMessageWrite for LocalMessageWriteSqlDbRepository {
                 .with_code(NativeErrorCodes::MYC00001)
         })?;
 
+        //
+        // The message is written back too: the dispatcher drops the
+        // attachments of a message that failed for good.
+        //
+        let message_string = serde_json::to_string(&message_event.message)
+            .map_err(|e| {
+                creation_err(format!("Failed to serialize message: {}", e))
+                    .with_code(NativeErrorCodes::MYC00002)
+            })?;
+
         diesel::update(message_queue::table)
             .filter(message_queue::id.eq(uuid_to_text(&message_event.id)))
             .set((
+                message_queue::message
+                    .eq(general_purpose::STANDARD.encode(message_string)),
                 message_queue::attempted.eq(message_event.attempted.map(|d| {
                     timestamp_to_text(&d.with_timezone(&chrono::Utc))
                 })),
@@ -141,6 +153,7 @@ mod tests {
     use myc_core::domain::{
         dtos::{
             email::Email,
+            email_attachment::EmailAttachment,
             message::{FromEmail, Message, MessageStatus},
         },
         entities::LocalMessageReading,
@@ -165,6 +178,7 @@ mod tests {
             subject: "Welcome".into(),
             body: "<p>Hello</p>".into(),
             headers: vec![],
+            attachments: vec![],
         };
         let event = MessageSendingEvent::new(message);
         let event_id = event.id;
@@ -211,6 +225,52 @@ mod tests {
             matches!(after_delete, FetchManyResponseKind::Found(ref v) if v.is_empty())
                 || matches!(after_delete, FetchManyResponseKind::NotFound)
         );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn update_writes_back_the_message_without_attachments(
+    ) -> Result<(), MappedErrors> {
+        let db = setup_temp_db();
+        let write = LocalMessageWriteSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+        let read = LocalMessageReadSqlDbRepository {
+            db_config: db.provider.clone(),
+        };
+
+        let event = MessageSendingEvent::new(Message {
+            from: FromEmail::NamedEmail("Mycelium".into()),
+            to: Email::from_string("owner@acme.test".into())?,
+            cc: None,
+            subject: "Report".into(),
+            body: "<p>Report</p>".into(),
+            headers: vec![],
+            attachments: vec![EmailAttachment {
+                filename: "report.pdf".into(),
+                content_type: "application/pdf".into(),
+                content: "JVBERg==".into(),
+            }],
+        });
+
+        write.send(event.clone()).await?;
+
+        let mut failed = event.clone();
+        failed.status = MessageStatus::Failed;
+        failed.attempts = 5;
+        failed.message.attachments.clear();
+        write.update_message_event(failed).await?;
+
+        let stored =
+            match read.list_oldest_messages(10, MessageStatus::Failed).await? {
+                FetchManyResponseKind::Found(records) => records,
+                _ => panic!("expected to find failed messages"),
+            };
+
+        assert_eq!(stored.len(), 1);
+        assert!(stored[0].message.attachments.is_empty());
+        assert_eq!(stored[0].message.subject, "Report");
 
         Ok(())
     }

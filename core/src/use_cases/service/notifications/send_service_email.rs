@@ -105,6 +105,7 @@ pub async fn send_service_email(
         },
         template: request.template,
         rendered,
+        attachments: request.attachments,
     };
 
     let (rows, messages) = build_service_messages(

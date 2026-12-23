@@ -69,8 +69,8 @@ const TABLES: &str = r#"
         guest_user_id UUID NOT NULL,
         account_id UUID NOT NULL,
         created TIMESTAMPTZ DEFAULT now(),
-        permit_flags JSONB[],
-        deny_flags JSONB[]
+        permit_flags TEXT[],
+        deny_flags TEXT[]
     );
     CREATE TABLE manager_account_on_tenant (
         id UUID DEFAULT gen_random_uuid(),

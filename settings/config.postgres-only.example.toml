@@ -224,6 +224,9 @@ port = 465
 # omitted it is auto-selected from `port` (587 -> starttls, else implicit); any
 # other port (e.g. 25) defaults to implicit, so set `security` explicitly there.
 # security = "starttls"
+# `username`/`password` are optional: omit both for a relay that accepts mail
+# without authentication (e.g. a Microsoft 365 connector authorized by IP on
+# port 25 with `security = "starttls"`). Setting only one of them is an error.
 
 [queue]
 emailQueueName = "emails"
@@ -298,6 +301,8 @@ tls = "disabled"
 [api.cache]
 jwksTtl = 3600
 emailTtl = 120
+# profileTtl is an upper bound: profile changes made through the gateway
+# evict cached profiles at once.
 profileTtl = 60
 
 # ------------------------------------------------------------------------------
@@ -324,6 +329,30 @@ format = "ansi"
 target = "stdout"
 
 # ------------------------------------------------------------------------------
+# RATE LIMITING (postgres-only mode)
+#
+# Off unless a limit is declared. `max` is a ceiling for every limit (the
+# slower rate and the smaller burst win), `default` covers a service without
+# its own `rateLimit`, and `perClientIp` counts every call before routing and
+# login. A route may add its own `rateLimit` next to its service's budget, or
+# `"unlimited"` to stay out of the service budget. Set `mode = "shadow"` to
+# measure without rejecting anyone.
+#
+# Counts live in the `rate_limit_state` table in Postgres, shared by every replica. A restart keeps them.
+# ------------------------------------------------------------------------------
+
+# [api.rateLimit]
+# mode = "enforce"
+# max = { requests = 1000, periodSecs = 60 }
+# default = { requests = 300, periodSecs = 60 }
+# perClientIp = { requests = 600, periodSecs = 60 }
+# keyPrefix = "myc:rl"
+# ipv6PrefixLength = 64
+# headers = "draft"
+# failureMode = "open"
+# backendTimeoutMs = 100
+
+# ------------------------------------------------------------------------------
 # API GATEWAY ROUTE CONFIGURATION
 #
 # Optional. See config.full.example.toml for a complete reference example of
@@ -336,6 +365,7 @@ target = "stdout"
 #host = "127.0.0.1:8787"
 #protocol = "http"
 #healthCheckPath = "/health"
+#rateLimit = { requests = 300, periodSecs = 60 }
 #
 #[[service-01.path]]
 #group = "public"
@@ -357,3 +387,11 @@ target = "stdout"
 #templates = ["welcome"]
 #quotaPerHour = 100
 #maxRecipientsPerMessage = 10
+## Attachments are off unless maxAttachments > 0 (at most 10 per message,
+## maxAttachmentBytes of decoded files, at most 20 MiB, and
+## maxAttachmentBytes x maxRecipientsPerMessage at most 50 MiB). A type must
+## match allowedAttachmentTypes and no deniedAttachmentTypes entry.
+#maxAttachments = 0
+#maxAttachmentBytes = 5242880
+#allowedAttachmentTypes = ["application/pdf", "text/csv", "text/plain", "image/png", "image/jpeg"]
+#deniedAttachmentTypes = ["text/html", "image/svg+xml"]

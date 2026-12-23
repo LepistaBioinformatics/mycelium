@@ -35,7 +35,7 @@ matching the cross-instance coherence Redis provided.
 ## Building and running
 
 ```bash
-cargo build --release --no-default-features --features postgres-only -p mycelium-api
+cargo build --release --no-default-features --features postgres-only,rate-limit -p mycelium-api
 
 SETTINGS_PATH=./config.toml myc-api
 ```
@@ -66,12 +66,12 @@ Reuse the main `Dockerfile` with the `CARGO_FEATURES` build-arg (the default
 image stays full mode; overriding the arg builds postgres-only):
 
 ```bash
-docker build --build-arg CARGO_FEATURES=postgres-only,rhai -t mycelium-api-postgres-only .
+docker build --build-arg CARGO_FEATURES=postgres-only,rhai,rate-limit -t mycelium-api-postgres-only .
 ```
 
 > `cargo install` from crates.io only works once `mycelium-postgres-kv` and the
 > `postgres-only` feature are published. Until then, build the image from source
-> (`cargo build --no-default-features --features postgres-only,rhai`).
+> (`cargo build --no-default-features --features postgres-only,rhai,rate-limit`).
 
 ---
 
@@ -130,6 +130,39 @@ visibilityTimeoutSecs = 240 # how long a claimed batch stays invisible to other 
 > email) **only after** lowering the batch so the invariant still holds.
 
 ---
+
+## Rate limit storage
+
+Rate limit counts are kept in the `rate_limit_state` table (an `UNLOGGED`
+table with one row per limit key). Every decision runs one statement in one
+transaction, so replicas share the same counts. A crash can lose the counts,
+which only resets the budgets. The table and its `rate_limit_consume` function
+come with the base schema (`adapters/diesel_postgres/sql/up.sql`) and with the
+incremental migration `20261210_01_rate_limit_state.sql`. See
+[Rate Limiting](./34-rate-limiting.md).
+
+When a limit is declared, the gateway looks for the table and the function at
+boot and refuses to start if either is missing. On a database created before
+this feature, apply the migration first.
+
+Rate limit decisions use their own pool of 8 connections per replica, apart
+from the main pool, so a flood of decisions cannot take connections from the
+rest of the gateway. When all 8 are busy for longer than `backendTimeoutMs`,
+the decision counts as a store failure and follows `failureMode`. Count these
+connections in `max_connections`, and prefer full mode when the store cannot
+keep up (see `rate_limit.backend.duration`).
+
+Every allowed request updates its row and the row's `expires_at`, which is
+indexed, so the table and its index grow dead tuples as fast as the traffic.
+Expired rows are deleted once a minute. On a busy gateway, make autovacuum
+visit the table more often:
+
+```sql
+ALTER TABLE rate_limit_state SET (
+    autovacuum_vacuum_scale_factor = 0,
+    autovacuum_vacuum_threshold = 10000
+);
+```
 
 ## Known limitations / trade-offs
 

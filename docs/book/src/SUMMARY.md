@@ -35,6 +35,7 @@
 - [Alternative Identity Providers](./10-alternative-idps.md)
 - [Response Callbacks](./12-response-callbacks.md)
 - [Outbound Webhooks](./16-webhooks.md)
+- [Rate Limiting](./34-rate-limiting.md)
 - [Error Codes](./17-error-codes.md)
 - [AI Agent Integration (MCP)](./13-mcp.md)
 - [JSON-RPC Interface](./14-json-rpc.md)

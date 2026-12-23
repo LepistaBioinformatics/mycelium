@@ -12,8 +12,9 @@ use shaku::Interface;
 /// Update and list instance settings
 ///
 /// Kept apart from `InstanceSettingsFetching` and
-/// `InstanceSettingsRegistration` so only the backends that need it (Postgres)
-/// implement it; `diesel_sqlite` is untouched.
+/// `InstanceSettingsRegistration`, which only read and claim keys. Implemented
+/// by both `diesel_postgres` and `diesel_sqlite`, so runtime settings work in
+/// every build mode.
 ///
 #[async_trait]
 pub trait InstanceSettingsUpdating: Interface + Send + Sync {

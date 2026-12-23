@@ -1,7 +1,10 @@
 use super::super::{
     errors::{invalid_params, mapped_errors_to_jsonrpc_error, params_required},
     method_names,
-    params::FetchResourceAuditTrailParams,
+    params::{
+        audit::{parse_rpc_audit_resource_type, rpc_audit_resource_type_names},
+        FetchResourceAuditTrailParams,
+    },
     response_kind::fetch_many_response_kind_to_result,
     types::{self, JsonRpcError},
 };
@@ -23,24 +26,6 @@ use mycelium_base::entities::FetchResponseKind;
 use shaku::HasComponent;
 use uuid::Uuid;
 
-/// Mirrors `ResourceAuditResourceType`'s camelCase serde representation --
-/// REST accepts the same strings via `web::Query`'s enum deserialization,
-/// RPC parses them manually here for the same reason `managers.rs` parses
-/// `actor` manually (`schemars::JsonSchema` isn't derived on the domain
-/// enum, so the RPC param type stays a plain `String`).
-fn parse_resource_type(s: &str) -> Option<ResourceAuditResourceType> {
-    match s {
-        "account" => Some(ResourceAuditResourceType::Account),
-        "accountMeta" => Some(ResourceAuditResourceType::AccountMeta),
-        "user" => Some(ResourceAuditResourceType::User),
-        "tenant" => Some(ResourceAuditResourceType::Tenant),
-        "tenantMeta" => Some(ResourceAuditResourceType::TenantMeta),
-        "guestRole" => Some(ResourceAuditResourceType::GuestRole),
-        "webhook" => Some(ResourceAuditResourceType::Webhook),
-        _ => None,
-    }
-}
-
 pub async fn dispatch_audit(
     profile: &MyceliumProfileData,
     app_module: &web::Data<SqlAppModule>,
@@ -53,12 +38,12 @@ pub async fn dispatch_audit(
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
 
-            let resource_type = parse_resource_type(&p.resource_type)
+            let resource_type = parse_rpc_audit_resource_type(&p.resource_type)
                 .ok_or_else(|| {
-                    invalid_params(
-                        "resourceType must be one of: account, accountMeta, \
-                         user, tenant, tenantMeta, guestRole, webhook",
-                    )
+                    invalid_params(format!(
+                        "resourceType must be one of: {}",
+                        rpc_audit_resource_type_names().join(", ")
+                    ))
                 })?;
 
             let (tenant_id, resource_owner_account_id) = resolve_audit_context(

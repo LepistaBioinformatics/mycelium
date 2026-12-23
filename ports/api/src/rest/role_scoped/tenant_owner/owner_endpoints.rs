@@ -1,6 +1,8 @@
 use crate::dtos::{MyceliumProfileData, TenantData};
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{delete, post, web, HttpResponse, Responder};
 use myc_core::{
     domain::entities::TenantOwnerConnection,
@@ -89,6 +91,7 @@ pub async fn guest_tenant_owner_url(
     body: web::Json<GuestTenantOwnerBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let email = match Email::from_string(body.email.to_owned()) {
         Ok(email) => email,
@@ -97,6 +100,8 @@ pub async fn guest_tenant_owner_url(
                 .json(HttpJsonResponse::new_message(err.to_string()))
         }
     };
+
+    let affected = AffectedProfiles::of_tenant_owner(email.email());
 
     match guest_tenant_owner(
         profile.to_profile(),
@@ -107,7 +112,10 @@ pub async fn guest_tenant_owner_url(
     )
     .await
     {
-        Ok(res) => create_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            create_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
@@ -157,6 +165,7 @@ pub async fn revoke_tenant_owner_url(
     body: web::Json<GuestTenantOwnerBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let email = match Email::from_string(body.email.to_owned()) {
         Ok(email) => email,
@@ -165,6 +174,8 @@ pub async fn revoke_tenant_owner_url(
                 .json(HttpJsonResponse::new_message(err.to_string()))
         }
     };
+
+    let affected = AffectedProfiles::of_tenant_owner(email.email());
 
     match revoke_tenant_owner(
         profile.to_profile(),
@@ -175,7 +186,10 @@ pub async fn revoke_tenant_owner_url(
     )
     .await
     {
-        Ok(res) => delete_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            delete_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }

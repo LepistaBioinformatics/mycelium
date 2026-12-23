@@ -1,6 +1,9 @@
 //! Producer tests: the real IdP -> allowlist/RBAC -> encoding/signing pipeline.
 use super::*;
-use crate::middleware::body_idp::{BodyIdpContext, BodyIdpResolver};
+use crate::middleware::{
+    body_idp::{BodyIdpContext, BodyIdpResolver},
+    license_test_fixtures::licensed_profile,
+};
 use actix_web::{test::TestRequest, web, HttpRequest};
 use async_trait::async_trait;
 use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
@@ -244,4 +247,52 @@ async fn missing_roles_rejects_before_emission() {
     .await;
     assert!(matches!(result, Err(GatewayError::Forbidden(_))));
     assert_eq!(calls.get(), 1);
+}
+
+fn pending_only_lookup(
+    _: HttpRequest,
+    _: Email,
+    _: Option<Vec<PermissionedRole>>,
+) -> Pin<Box<dyn Future<Output = Result<Profile, GatewayError>>>> {
+    Box::pin(async { Ok(licensed_profile(&[false])) })
+}
+
+fn pending_only_enforced_lookup(
+    _: HttpRequest,
+    _: Email,
+    _: Option<Vec<PermissionedRole>>,
+) -> Pin<Box<dyn Future<Output = Result<Profile, GatewayError>>>> {
+    Box::pin(async {
+        Ok(licensed_profile(&[false]).requiring_accepted_licenses())
+    })
+}
+
+async fn role_gate_with(
+    lookup: ProfileLookup,
+) -> Result<(ClientRequest, Profile), GatewayError> {
+    let (req, service, context, _) = setup(true);
+    let outgoing = awc::Client::default().get("http://localhost:1/whoami");
+
+    resolve_and_inject_body_profile(
+        req,
+        outgoing,
+        context,
+        &service,
+        &roles(),
+        lookup,
+    )
+    .await
+}
+
+#[actix_web::test]
+async fn pending_only_profile_passes_the_role_gate_while_not_enforced() {
+    assert!(role_gate_with(pending_only_lookup).await.is_ok());
+}
+
+#[actix_web::test]
+async fn pending_only_profile_is_refused_when_enforced() {
+    assert!(matches!(
+        role_gate_with(pending_only_enforced_lookup).await,
+        Err(GatewayError::Forbidden(_))
+    ));
 }

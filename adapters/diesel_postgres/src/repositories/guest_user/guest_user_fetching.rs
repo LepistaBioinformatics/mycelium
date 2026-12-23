@@ -23,6 +23,14 @@ use shaku::Component;
 use std::sync::Arc;
 use uuid::Uuid;
 
+/// A listed guest with its flags on the listed account
+type GuestUserWithFlags = (
+    GuestUserModel,
+    GuestRoleModel,
+    Option<Vec<String>>,
+    Option<Vec<String>>,
+);
+
 #[derive(Component)]
 #[shaku(interface = GuestUserFetching)]
 pub struct GuestUserFetchingSqlDbRepository {
@@ -56,11 +64,16 @@ impl GuestUserFetching for GuestUserFetchingSqlDbRepository {
         let skip = skip.unwrap_or(0) as i64;
 
         let records = records_query
-            .select((GuestUserModel::as_select(), GuestRoleModel::as_select()))
+            .select((
+                GuestUserModel::as_select(),
+                GuestRoleModel::as_select(),
+                guest_user_on_account_model::permit_flags,
+                guest_user_on_account_model::deny_flags,
+            ))
             .limit(page_size)
             .offset(skip)
             .order(guest_user_model::created.desc())
-            .load::<(GuestUserModel, GuestRoleModel)>(conn)
+            .load::<GuestUserWithFlags>(conn)
             .map_err(|e| {
                 fetching_err(format!("Failed to fetch guest users: {}", e))
             })?;
@@ -76,7 +89,11 @@ impl GuestUserFetching for GuestUserFetchingSqlDbRepository {
             size: Some(page_size),
             records: records
                 .into_iter()
-                .map(|(user, role)| map_model_to_dto(user, Some(role)))
+                .map(|(user, role, permit_flags, deny_flags)| GuestUser {
+                    permit_flags: Some(permit_flags.unwrap_or_default()),
+                    deny_flags: Some(deny_flags.unwrap_or_default()),
+                    ..map_model_to_dto(user, Some(role))
+                })
                 .collect(),
         })
     }

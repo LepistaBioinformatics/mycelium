@@ -125,6 +125,7 @@ pub(crate) async fn dispatch_notification<T: ToString>(
             subject: subject_,
             body,
             headers: vec![],
+            attachments: vec![],
         }))
         .await
 }

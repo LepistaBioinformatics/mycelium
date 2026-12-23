@@ -344,9 +344,9 @@ databaseUrl = { vault = { path = "myc/prisma", key = "databaseUrl" } }
 [smtp]
 host = "smtp.gmail.com"                                              # required -- SMTP server hostname
 # ! Should be collected from vault or an environment variable in production
-username = { vault = { path = "myc/smtp", key = "username" } }       # required
+username = { vault = { path = "myc/smtp", key = "username" } }       # optional -- see below
 # ! Should be collected from vault or an environment variable in production
-password = { vault = { path = "myc/smtp", key = "password" } }       # required
+password = { vault = { path = "myc/smtp", key = "password" } }       # optional -- see below
 port = 465                                                           # required -- SMTP submission port (465 for implicit TLS, 587 for STARTTLS)
 # TLS mode: "implicit" (SMTPS, port 465) or "starttls" (submission, port 587).
 # Optional -- if omitted it is auto-selected from `port` (587 -> starttls,
@@ -354,6 +354,10 @@ port = 465                                                           # required 
 # Services or Office 365, which require STARTTLS on 587. Any other port (e.g.
 # plain SMTP on 25) defaults to implicit TLS -- set `security` explicitly there.
 # security = "starttls"
+# `username` and `password`: set both to authenticate with SMTP AUTH, or omit
+# both for a relay that accepts mail without authentication (e.g. a Microsoft
+# 365 inbound connector that authorizes the sender by IP, usually on port 25
+# with `security = "starttls"`). Setting only one of the two is an error.
 
 # ------------------------------------------------------------------------------
 # EMAIL DISPATCHER POLLING SETTINGS
@@ -565,6 +569,8 @@ tls = "disabled"
 # jwksTtl = 43200    # 12 hours
 # emailTtl = 600     # 10 minutes
 # profileTtl = 60    # 1 minute -- how long a changed profile can stay stale
+#                    # (upper bound: profile changes made through the
+#                    # gateway evict cached profiles at once)
 
 # ------------------------------------------------------------------------------
 # LOGGING SETTINGS
@@ -620,6 +626,30 @@ level = "mycelium_base=info,myc_api=info,myc_diesel=info,myc_config=info,myc_cor
 # target = { collector = { name = "mycelium-api", host = "localhost", protocol = "grpc", port = 4317 } }
 
 # ------------------------------------------------------------------------------
+# RATE LIMITING (full mode)
+#
+# Off unless a limit is declared. `max` is a ceiling for every limit (the
+# slower rate and the smaller burst win), `default` covers a service without
+# its own `rateLimit`, and `perClientIp` counts every call before routing and
+# login. A route may add its own `rateLimit` next to its service's budget, or
+# `"unlimited"` to stay out of the service budget. Set `mode = "shadow"` to
+# measure without rejecting anyone.
+#
+# Counts live in Redis, shared by every replica. A restart keeps them.
+# ------------------------------------------------------------------------------
+
+# [api.rateLimit]
+# mode = "enforce"
+# max = { requests = 1000, periodSecs = 60 }
+# default = { requests = 300, periodSecs = 60 }
+# perClientIp = { requests = 600, periodSecs = 60 }
+# keyPrefix = "myc:rl"
+# ipv6PrefixLength = 64
+# headers = "draft"
+# failureMode = "open"
+# backendTimeoutMs = 100
+
+# ------------------------------------------------------------------------------
 # API GATEWAY ROUTE CONFIGURATION
 #
 # Downstream routes are declared here, not via a REST call -- there is no
@@ -641,6 +671,7 @@ level = "mycelium_base=info,myc_api=info,myc_diesel=info,myc_config=info,myc_cor
 #protocol = "https"
 #discoverable = false
 #healthCheckPath = "/health"
+#rateLimit = { requests = 300, periodSecs = 60 }
 #
 #[[service-01.secret]]
 #name = "service-01-query-token"
@@ -683,6 +714,15 @@ level = "mycelium_base=info,myc_api=info,myc_diesel=info,myc_config=info,myc_cor
 #acceptInsecureRouting = true
 #methods = ["GET"]
 #
+## Rate limit on one route: it counts on top of the service budget, and
+## `"unlimited"` (instead of a table) keeps the route out of that budget. The
+## global `max` ceiling applies to both. See the book chapter "Rate Limiting".
+#[[service-01.path]]
+#group = "public"
+#path = "/export"
+#methods = ["GET"]
+#rateLimit = { requests = 100, periodSecs = 60, burst = 10 }
+#
 ## Retry transient downstream failures. Only idempotent methods (GET, HEAD,
 ## OPTIONS, PUT, DELETE, TRACE) are retried unless `retryNonIdempotent` is
 ## set; bodies of retried routes are buffered (512 KB limit). The n-th retry
@@ -710,3 +750,11 @@ level = "mycelium_base=info,myc_api=info,myc_diesel=info,myc_config=info,myc_cor
 #templates = ["welcome"]
 #quotaPerHour = 100
 #maxRecipientsPerMessage = 10
+## Attachments are off unless maxAttachments > 0 (at most 10 per message,
+## maxAttachmentBytes of decoded files, at most 20 MiB, and
+## maxAttachmentBytes x maxRecipientsPerMessage at most 50 MiB). A type must
+## match allowedAttachmentTypes and no deniedAttachmentTypes entry.
+#maxAttachments = 0
+#maxAttachmentBytes = 5242880
+#allowedAttachmentTypes = ["application/pdf", "text/csv", "text/plain", "image/png", "image/jpeg"]
+#deniedAttachmentTypes = ["text/html", "image/svg+xml"]

@@ -148,7 +148,7 @@ tell.
 |---|---|
 | A guest revoked from an account (subscription or subscription manager) | `grantsChanged` for that email |
 | A guest role deleted, or its permission changed | `grantsChanged` for every guest holding it |
-| A guest's flags changed on an account | `grantsChanged` for the account's guests |
+| A guest's flags changed on an account | `grantsChanged` for that guest |
 | An account deleted, deactivated, archived or disapproved | `grantsChanged` for its users and guests |
 | A user deleting their own account | `grantsChanged` for that account's users |
 | A link revoked | `linkRevoked` |

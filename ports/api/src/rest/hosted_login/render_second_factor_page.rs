@@ -5,7 +5,11 @@ use super::{
     },
     HOSTED_LOGIN_PATH,
 };
-use crate::models::active_backend_modules::SqlAppModule;
+use crate::{
+    affected_profiles::AffectedProfiles,
+    models::active_backend_modules::SqlAppModule,
+    profile_cache::ProfileCacheEviction,
+};
 
 use actix_web::{http::StatusCode, HttpResponse};
 use myc_core::{
@@ -28,6 +32,7 @@ pub(super) async fn render_second_factor_page(
     domain_name: &str,
     life_cycle_settings: &AccountLifeCycle,
     sql_app_module: &SqlAppModule,
+    eviction: Option<&ProfileCacheEviction>,
 ) -> HttpResponse {
     let Some(second_factor) = session.pending_second_factor() else {
         return render_hosted_login_error(domain_name);
@@ -57,6 +62,7 @@ pub(super) async fn render_second_factor_page(
                 domain_name,
                 life_cycle_settings,
                 sql_app_module,
+                eviction,
             )
             .await
         }
@@ -72,8 +78,9 @@ async fn render_enrollment_page(
     domain_name: &str,
     life_cycle_settings: &AccountLifeCycle,
     sql_app_module: &SqlAppModule,
+    eviction: Option<&ProfileCacheEviction>,
 ) -> HttpResponse {
-    let pending = match prepare_hosted_login_totp_enrollment(
+    let prepared = match prepare_hosted_login_totp_enrollment(
         session.session_id.to_owned(),
         life_cycle_settings,
         Box::new(&*sql_app_module.resolve_ref()),
@@ -85,12 +92,19 @@ async fn render_enrollment_page(
     )
     .await
     {
-        Ok(Some(pending)) => pending,
-        Ok(None) => return render_hosted_login_error(domain_name),
+        Ok(prepared) => prepared,
         Err(err) => {
             warn!("Hosted login TOTP enrollment not prepared: {}", err);
             return render_hosted_login_error(domain_name);
         }
+    };
+
+    if prepared.principal_upgraded {
+        evict_enrolling_user(session, eviction).await;
+    }
+
+    let Some(pending) = prepared.pending else {
+        return render_hosted_login_error(domain_name);
     };
 
     context.insert("qr_code", &pending.qr_code);
@@ -102,4 +116,19 @@ async fn render_enrollment_page(
         "web/hosted-login-totp-enroll.html",
         &context,
     )
+}
+
+/// The enrolling user was just made an active principal: its cached
+/// profiles carry the old `owner_is_active`
+async fn evict_enrolling_user(
+    session: &HostedLoginSession,
+    eviction: Option<&ProfileCacheEviction>,
+) {
+    let Some(second_factor) = session.pending_second_factor() else {
+        return;
+    };
+
+    AffectedProfiles::of_principal_upgrade(second_factor.email.email())
+        .evict_if_registered(eviction)
+        .await;
 }

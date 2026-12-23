@@ -1,10 +1,10 @@
+use super::{invalid_notification_content, validate_send_attachments};
 use crate::domain::dtos::{
-    native_error_codes::NativeErrorCodes,
     send_service_email_request::SendServiceEmailRequest,
     service_notification_config::ServiceNotificationConfig,
 };
 
-use mycelium_base::utils::errors::{use_case_err, MappedErrors};
+use mycelium_base::utils::errors::MappedErrors;
 use serde_json::{Map, Value};
 
 /// Largest accepted `variables` object, in bytes of compact JSON.
@@ -18,7 +18,9 @@ pub const MAX_TEMPLATE_VARIABLES_BYTES: usize = 8 * 1024;
 ///   null);
 /// - the variables, serialized as compact JSON (`serde_json::to_vec` of the
 ///   whole object, keys, quotes and separators included), take at most
-///   `MAX_TEMPLATE_VARIABLES_BYTES` bytes.
+///   `MAX_TEMPLATE_VARIABLES_BYTES` bytes;
+/// - the attachments follow the service attachment policy (see
+///   `validate_send_attachments`).
 ///
 /// Every violation is MYC00038. Messages never repeat the request values.
 pub(crate) fn validate_send_request(
@@ -37,7 +39,9 @@ pub(crate) fn validate_send_request(
         return invalid_content("Template not declared for this service");
     }
 
-    validate_template_variables(&request.variables)
+    validate_template_variables(&request.variables)?;
+
+    validate_send_attachments(&request.attachments, &config.attachments)
 }
 
 fn validate_template_variables(
@@ -50,7 +54,9 @@ fn validate_template_variables(
     }
 
     let size = serde_json::to_vec(variables)
-        .map_err(|_| invalid_content_error("Invalid template variables"))?
+        .map_err(|_| {
+            invalid_notification_content("Invalid template variables")
+        })?
         .len();
 
     if size > MAX_TEMPLATE_VARIABLES_BYTES {
@@ -67,18 +73,13 @@ fn is_scalar(value: &Value) -> bool {
 }
 
 fn invalid_content(message: &str) -> Result<(), MappedErrors> {
-    Err(invalid_content_error(message))
-}
-
-fn invalid_content_error(message: &str) -> MappedErrors {
-    use_case_err(message)
-        .with_code(NativeErrorCodes::MYC00038)
-        .with_exp_true()
+    Err(invalid_notification_content(message))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::dtos::native_error_codes::NativeErrorCodes;
     use serde_json::json;
 
     fn config() -> ServiceNotificationConfig {

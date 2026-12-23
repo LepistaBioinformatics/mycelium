@@ -51,6 +51,31 @@ adds one public code:
 |---|---|
 | `MYC00044` | TOTP is required for this account: a user whose account type is listed in `[auth.totp] requiredFor` tried to disable TOTP, or to sign in through Telegram. Returned with HTTP `403`. A staff member can reset the TOTP instead |
 
+Per-guest flags (see [Per-guest flags](./15-account-types.md#per-guest-flags)) add two public
+codes:
+
+| Code | Meaning |
+|---|---|
+| `MYC00045` | Invalid guest flag: a permit or deny flag does not match `^[a-z0-9][a-z0-9._:-]{0,63}$`. The message names the first invalid flag and nothing is stored. Returned with HTTP `400` (JSON-RPC `-32602`) |
+| `MYC00046` | Rate limit exceeded: the caller went over a route, service, default, `max` or `perClientIp` limit. Returned with HTTP `429`, a `Retry-After` header in whole seconds and the `RateLimit*` headers |
+| `MYC00047` | Rate limit backend unavailable: `api.rateLimit.failureMode` is `"closed"` and the store could not answer in time. The request is not forwarded. Returned with HTTP `503` |
+| `MYC00048` | Invalid guest flags change: the call mixes `permitFlags` / `denyFlags` with `addPermitFlags`, `removePermitFlags`, `addDenyFlags` or `removeDenyFlags`, names the same flag in the add and the remove list of one kind, sends more than 256 items in one partial list, or sends a flag to remove that is empty or longer than 256 characters. Nothing is read or stored. Returned with HTTP `400` (JSON-RPC `-32602`) |
+| `MYC00049` | Guest flags changed since they were read: a guest flag update sent `ifMatch` (or, on REST, an `If-Match` header) that differs from the `flagsEtag` of the guest's current lists. Nothing is written; read the guest again and retry. Returned with HTTP `412` (JSON-RPC `409`) |
+
+Telegram identity linking (see [Alternative IdPs](./10-alternative-idps.md)) adds two public
+codes:
+
+| Code | Meaning |
+|---|---|
+| `MYC00050` | Telegram identity already linked: the account already has a Telegram identity, or the Telegram id is linked to another account. Nothing is written. Returned with HTTP `409` (JSON-RPC `409`) |
+| `MYC00051` | Telegram identity not linked: an unlink was requested for an account that has no Telegram identity. Returned with HTTP `404` (JSON-RPC `-32602`) |
+
+Webhook secrets stored through the API take a literal token only:
+
+| Code | Meaning |
+|---|---|
+| `MYC00052` | Secret token must be a literal value: a webhook secret sent on create or update has an `env` or `vault` reference as its token. Nothing is stored. A webhook stored earlier with such a token is not called; its propagation is recorded with status `400` and this code. Returned with HTTP `400` (JSON-RPC `-32602`) |
+
 Native codes are never reused or renumbered. Codes that are no longer emitted stay reserved
 and are marked deprecated:
 

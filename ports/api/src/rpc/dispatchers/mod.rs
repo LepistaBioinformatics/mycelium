@@ -9,6 +9,8 @@ pub(crate) mod federation;
 #[cfg(feature = "federation")]
 mod federation_translations;
 pub(crate) mod gateway_manager;
+#[cfg(test)]
+mod guest_flags_audit_test_doubles;
 pub(crate) mod guest_manager;
 pub(crate) mod managers;
 #[cfg(feature = "federation")]
@@ -18,6 +20,7 @@ mod revoke_identity_link;
 pub(crate) mod service;
 pub(crate) mod staff;
 pub(crate) mod subscriptions_manager;
+mod switch_license_verification;
 pub(crate) mod system_manager;
 pub(crate) mod tenant_manager;
 pub(crate) mod tenant_owner;

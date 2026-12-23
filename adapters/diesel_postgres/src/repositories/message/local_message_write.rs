@@ -78,9 +78,21 @@ impl LocalMessageWrite for LocalMessageWriteSqlDbRepository {
                 .with_code(NativeErrorCodes::MYC00001)
         })?;
 
+        //
+        // The message is written back too: the dispatcher drops the
+        // attachments of a message that failed for good.
+        //
+        let message_string = serde_json::to_string(&message_event.message)
+            .map_err(|e| {
+                creation_err(format!("Failed to serialize message: {}", e))
+                    .with_code(NativeErrorCodes::MYC00002)
+            })?;
+
         diesel::update(message_queue_model::table)
             .filter(message_queue_model::id.eq(message_event.id))
             .set((
+                message_queue_model::message
+                    .eq(general_purpose::STANDARD.encode(message_string)),
                 message_queue_model::attempted
                     .eq(message_event.attempted.map(|d| d.naive_utc())),
                 message_queue_model::status

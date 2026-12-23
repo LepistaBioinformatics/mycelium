@@ -18,24 +18,42 @@
 /// - Stream the response to the requester.
 /// - Inject spans to the request to be used by the tracing system.
 ///
+#[cfg(feature = "rate-limit")]
+mod attach_rate_limit_headers;
 mod buffer_request_body;
 mod build_the_gateway_response;
 mod check_method_permission;
 mod check_security_group;
 mod check_source_reliability;
+#[cfg(feature = "rate-limit")]
+mod enforce_client_ip_rate_limit;
+#[cfg(feature = "rate-limit")]
+mod enforce_rate_limit;
+#[cfg(test)]
+mod http_test_support;
 mod initialize_downstream_request;
 mod inject_downstream_secret;
 mod match_downstream_route_from_request;
+#[cfg(test)]
+mod no_limit_regression_tests;
 mod prepare_body_idp_context;
+#[cfg(all(test, feature = "rate-limit"))]
+mod rate_limit_http_tests;
 mod send_to_downstream_with_retry;
 mod stream_request_to_downstream;
 mod strip_inbound_mycelium_headers;
 
+#[cfg(feature = "rate-limit")]
+use attach_rate_limit_headers::*;
 use buffer_request_body::*;
 use build_the_gateway_response::*;
 use check_method_permission::*;
 use check_security_group::*;
 use check_source_reliability::*;
+#[cfg(feature = "rate-limit")]
+use enforce_client_ip_rate_limit::*;
+#[cfg(feature = "rate-limit")]
+use enforce_rate_limit::*;
 use initialize_downstream_request::*;
 use inject_downstream_secret::*;
 use match_downstream_route_from_request::*;
@@ -43,7 +61,10 @@ use prepare_body_idp_context::*;
 use stream_request_to_downstream::*;
 use strip_inbound_mycelium_headers::*;
 
-use crate::models::api_config::ApiConfig;
+use crate::{
+    models::api_config::ApiConfig,
+    rate_limit::{McpLoopbackProof, RateLimitGate},
+};
 
 use actix_web::{web, HttpRequest, HttpResponse};
 use awc::Client;
@@ -84,6 +105,8 @@ pub(crate) async fn route_request(
     client: web::Data<Client>,
     api_config: web::Data<ApiConfig>,
     app_module: web::Data<MemDbAppModule>,
+    rate_limit_gate: web::Data<RateLimitGate>,
+    mcp_proof: web::Data<McpLoopbackProof>,
 ) -> Result<HttpResponse, GatewayError> {
     // ? -----------------------------------------------------------------------
     // ? Initialize route span
@@ -113,6 +136,24 @@ pub(crate) async fn route_request(
     } else {
         None
     };
+
+    // ? -----------------------------------------------------------------------
+    // ? Check the per-client-IP barrier
+    //
+    // Counted before routing and login, for every call that reaches the
+    // router. Disabled unless `perClientIp` is configured.
+    //
+    // ? -----------------------------------------------------------------------
+
+    #[cfg(feature = "rate-limit")]
+    enforce_client_ip_rate_limit(
+        &upstream_request,
+        &rate_limit_gate,
+        &api_config,
+        &mcp_proof,
+    )
+    .instrument(span.to_owned())
+    .await?;
 
     // ? -----------------------------------------------------------------------
     // ? Try to match the downstream route
@@ -196,6 +237,33 @@ pub(crate) async fn route_request(
     .await?;
 
     // ? -----------------------------------------------------------------------
+    // ? Check the route and service rate limits
+    //
+    // Once the caller is known. Refusals raise 429 with `Retry-After`.
+    //
+    // ? -----------------------------------------------------------------------
+
+    #[cfg(feature = "rate-limit")]
+    #[allow(unused_variables)]
+    let applied_rate_limit = enforce_rate_limit(
+        &upstream_request,
+        &rate_limit_gate,
+        &api_config,
+        &mcp_proof,
+        &route,
+        user_info.as_ref(),
+    )
+    .instrument(span.to_owned())
+    .await?;
+
+    #[cfg(not(feature = "rate-limit"))]
+    #[allow(unused_variables)]
+    let applied_rate_limit: Option<crate::rate_limit::AppliedRateLimit> = {
+        let _ = (&rate_limit_gate, &mcp_proof, &user_info);
+        None
+    };
+
+    // ? -----------------------------------------------------------------------
     // ? Inject the downstream secret into the request
     //
     // Inject the downstream secret into the request if the service requested
@@ -271,6 +339,13 @@ pub(crate) async fn route_request(
     )
     .instrument(span.to_owned())
     .await?;
+
+    #[cfg(feature = "rate-limit")]
+    attach_rate_limit_headers(
+        &mut gateway_response,
+        downstream_response.status(),
+        applied_rate_limit.as_ref(),
+    );
 
     // ? -----------------------------------------------------------------------
     // ? Stream the response to the client

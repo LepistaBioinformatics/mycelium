@@ -151,32 +151,11 @@ mod tests {
             VerboseStatus::Archived,
             VerboseStatus::Deleted,
         ] {
-            let response = match try_to_reach_desired_status(
-                account.to_owned(),
-                status.to_owned(),
-            )
-            .await
+            if let Err(err) =
+                try_to_reach_desired_status(account.to_owned(), status).await
             {
-                Err(err) => panic!("{err}"),
-                Ok(res) => res,
-            };
-
-            println!("\nFrom {:?} To {:?}", account.verbose_status, status);
-            println!(
-                "Account ({:?})\t-> Res ({:?})\t[is_checked]",
-                account.to_owned().is_checked,
-                response.is_checked
-            );
-            println!(
-                "Account ({:?})\t-> Res ({:?})\t[is_active]",
-                account.to_owned().is_active,
-                response.is_active
-            );
-            println!(
-                "Account ({:?})\t-> Res ({:?})\t[is_archived]",
-                account.to_owned().is_archived,
-                response.is_archived
-            );
+                panic!("{err}");
+            }
         }
     }
 
