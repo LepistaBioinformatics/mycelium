@@ -81,6 +81,9 @@ pub async fn dispatch_managers(
             let p: CreateTenantParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
+            let affected =
+                AffectedProfiles::of_user(app_module.get_ref(), p.owner_id)
+                    .await;
             let result = create_tenant(
                 profile.to_profile(),
                 p.name,
@@ -92,6 +95,7 @@ pub async fn dispatch_managers(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             create_response_kind_to_result(result)
         }
         method_names::MANAGERS_TENANTS_LIST => {

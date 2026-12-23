@@ -127,7 +127,11 @@ pub async fn create_tenant_url(
     body: web::Json<CreateTenantBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    let affected =
+        AffectedProfiles::of_user(app_module.get_ref(), body.owner_id).await;
+
     match create_tenant(
         profile.to_profile(),
         body.name.clone(),
@@ -139,7 +143,10 @@ pub async fn create_tenant_url(
     )
     .await
     {
-        Ok(res) => create_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            create_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }

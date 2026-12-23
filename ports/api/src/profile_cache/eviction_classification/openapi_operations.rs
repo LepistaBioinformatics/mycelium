@@ -25,7 +25,7 @@ pub(super) const OPENAPI_OPERATIONS: &[(&str, Eviction)] = &[
     //
     ("create_system_level_account", NEW_RECORD),
     ("create_system_level_guest_roles", NEW_RECORD),
-    ("create_tenant", TENANT_CREATION_GAP),
+    ("create_tenant", EVICTS),
     ("list_tenants", READ_ONLY),
     ("delete_tenant", EVICTS),
     ("register_tenant_owner", EVICTS),
