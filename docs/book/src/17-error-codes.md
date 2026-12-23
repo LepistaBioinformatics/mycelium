@@ -56,7 +56,7 @@ codes:
 
 | Code | Meaning |
 |---|---|
-| `MYC00045` | Invalid guest flag: a permit or deny flag does not match `^[a-z0-9][a-z0-9._:-]{0,63}$`. The message names the first invalid flag and nothing is stored. Returned with HTTP `400` |
+| `MYC00045` | Invalid guest flag: a permit or deny flag does not match `^[a-z0-9][a-z0-9._:-]{0,63}$`. The message names the first invalid flag and nothing is stored. Returned with HTTP `400` (JSON-RPC `-32602`) |
 | `MYC00046` | Rate limit exceeded: the caller went over a route, service, default, `max` or `perClientIp` limit. Returned with HTTP `429`, a `Retry-After` header in whole seconds and the `RateLimit*` headers |
 | `MYC00047` | Rate limit backend unavailable: `api.rateLimit.failureMode` is `"closed"` and the store could not answer in time. The request is not forwarded. Returned with HTTP `503` |
 | `MYC00048` | Invalid guest flags change: the call mixes `permitFlags` / `denyFlags` with `addPermitFlags`, `removePermitFlags`, `addDenyFlags` or `removeDenyFlags`, names the same flag in the add and the remove list of one kind, sends more than 256 items in one partial list, or sends a flag to remove that is empty or longer than 256 characters. Nothing is read or stored. Returned with HTTP `400` (JSON-RPC `-32602`) |

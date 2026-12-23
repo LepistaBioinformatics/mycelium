@@ -7416,10 +7416,12 @@ msgstr ""
 #: src/15-account-types.md:203
 msgid ""
 "Every flag must match `^[a-z0-9][a-z0-9._:-]{0,63}$`. Otherwise the whole "
-"call is refused with `MYC00045` (HTTP `400` on REST) and nothing is stored."
+"call is refused with `MYC00045` (HTTP `400`, JSON-RPC `-32602`) and nothing "
+"is stored."
 msgstr ""
 "Toda flag deve corresponder a `^[a-z0-9][a-z0-9._:-]{0,63}$`. Caso "
-"contrário, a chamada inteira é recusada com `MYC00045` (HTTP `400` no REST) "
+"contrário, a chamada inteira é recusada com `MYC00045` (HTTP `400`, JSON-RPC "
+"`-32602`) "
 "e nada é gravado."
 
 #: src/15-account-types.md:205
@@ -14801,11 +14803,11 @@ msgstr "`MYC00045`"
 msgid ""
 "Invalid guest flag: a permit or deny flag does not match `^[a-z0-9][a-"
 "z0-9._:-]{0,63}$`. The message names the first invalid flag and nothing is "
-"stored. Returned with HTTP `400`"
+"stored. Returned with HTTP `400` (JSON-RPC `-32602`)"
 msgstr ""
 "Flag de convidado inválida: uma flag de permissão ou negação não corresponde "
 "a `^[a-z0-9][a-z0-9._:-]{0,63}$`. A mensagem cita a primeira flag inválida e "
-"nada é gravado. Retornado com HTTP `400`"
+"nada é gravado. Retornado com HTTP `400` (JSON-RPC `-32602`)"
 
 #: src/17-error-codes.md:60
 msgid "`MYC00046`"
