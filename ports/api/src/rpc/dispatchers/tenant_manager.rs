@@ -89,7 +89,7 @@ pub async fn dispatch_tenant_manager(
             let email = Email::from_string(p.email.clone())
                 .map_err(|e| invalid_params(e.to_string()))?;
             let permission = Permission::from_i32(p.permission);
-            let affected = AffectedProfiles::of_email(p.email.clone());
+            let affected = AffectedProfiles::of_guest(p.email.clone());
             let result = guest_user_to_subscription_manager_account(
                 profile.to_profile(),
                 email,
@@ -114,7 +114,7 @@ pub async fn dispatch_tenant_manager(
             let email = Email::from_string(p.email.clone())
                 .map_err(|e| invalid_params(e.to_string()))?;
             let affected =
-                AffectedProfiles::of_email(p.email.clone());
+                AffectedProfiles::of_guest(p.email.clone());
             let result = revoke_user_guest_to_subscription_manager_account(
                 profile.to_profile(),
                 p.tenant_id,

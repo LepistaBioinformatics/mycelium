@@ -128,7 +128,7 @@ pub async fn guest_user_to_subscription_manager_account_url(
         Ok(res) => res,
     };
 
-    let affected = AffectedProfiles::of_email(email.email());
+    let affected = AffectedProfiles::of_guest(email.email());
 
     match guest_user_to_subscription_manager_account(
         profile.to_profile(),
@@ -212,7 +212,7 @@ pub async fn revoke_user_guest_to_subscription_manager_account_url(
         Ok(res) => res,
     };
 
-    let affected = AffectedProfiles::of_email(email.email());
+    let affected = AffectedProfiles::of_guest(email.email());
 
     match revoke_user_guest_to_subscription_manager_account(
         profile.to_profile(),

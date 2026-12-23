@@ -343,6 +343,18 @@ counter lives `max(24h, 2 × profileTtl)`.
   older version keep using their own keys, which they do not evict and which expire after
   `profileTtl`.
 
+The profile cache exports these counters through the OpenTelemetry pipeline, in every build mode:
+
+| Instrument | Type | Labels |
+|---|---|---|
+| `profile_cache.lookups` | counter | `outcome` (`hit`, `miss`, `stale`, `error`) |
+| `profile_cache.evicted_users` | counter | `reason` (`account`, `guest`, `guest_flags`, `guest_role`, `tenant`, `tenant_owner`, `principal_upgrade`) |
+| `profile_cache.eviction_failures` | counter | `reason` (same values as above) |
+
+The eviction counters add the number of distinct users of each eviction; a failure counts the
+users whose cached profiles were left to expire with `profileTtl`. Labels never carry an e-mail,
+an account id or a key.
+
 ---
 
 ### `[api.logging]` — Log output

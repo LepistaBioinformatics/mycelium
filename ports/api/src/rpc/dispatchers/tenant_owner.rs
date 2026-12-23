@@ -126,7 +126,7 @@ pub async fn dispatch_tenant_owner(
             let p: GuestTenantOwnerParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let affected = AffectedProfiles::of_email(p.email.clone());
+            let affected = AffectedProfiles::of_tenant_owner(p.email.clone());
             let email = Email::from_string(p.email.clone())
                 .map_err(|e| invalid_params(e.to_string()))?;
             let result = guest_tenant_owner(
@@ -145,7 +145,7 @@ pub async fn dispatch_tenant_owner(
             let p: RevokeTenantOwnerParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let affected = AffectedProfiles::of_email(p.email.clone());
+            let affected = AffectedProfiles::of_tenant_owner(p.email.clone());
             let email = Email::from_string(p.email.clone())
                 .map_err(|e| invalid_params(e.to_string()))?;
             let result = revoke_tenant_owner(

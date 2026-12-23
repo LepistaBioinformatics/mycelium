@@ -105,7 +105,7 @@ pub async fn bootstrap_complete_url(
 
     // The upgrade is stored even when the claim below fails
     if ensured.upgraded {
-        AffectedProfiles::of_email(ensured.user.email.email())
+        AffectedProfiles::of_principal_upgrade(ensured.user.email.email())
             .evict_if_registered(eviction.as_ref().map(|data| data.get_ref()))
             .await;
     }

@@ -117,7 +117,7 @@ pub async fn guest_to_children_account_url(
         Ok(res) => res,
     };
 
-    let affected = AffectedProfiles::of_email(email.email());
+    let affected = AffectedProfiles::of_guest(email.email());
 
     match guest_to_children_account(
         profile.to_profile(),

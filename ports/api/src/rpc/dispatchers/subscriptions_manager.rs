@@ -321,7 +321,7 @@ pub async fn dispatch_subscriptions_manager(
                     .map_err(|e| invalid_params(e.to_string()))?;
             let email =
                 Email::from_string(p.email.clone()).map_err(|e| invalid_params(e.to_string()))?;
-            let affected = AffectedProfiles::of_email(p.email.clone());
+            let affected = AffectedProfiles::of_guest(p.email.clone());
             let result = guest_user_to_subscription_account(
                 profile.to_profile(),
                 p.tenant_id,
@@ -364,7 +364,7 @@ pub async fn dispatch_subscriptions_manager(
             .map_err(mapped_errors_to_jsonrpc_error)?;
             if update.changed {
                 let affected =
-                    AffectedProfiles::of_email(update.guest_email.clone());
+                    AffectedProfiles::of_guest_flags(update.guest_email.clone());
                 affected.evict_if_registered(eviction).await;
                 affected
                     .queue_federated_revocation(app_module.get_ref())
@@ -383,7 +383,7 @@ pub async fn dispatch_subscriptions_manager(
             let p: RevokeUserGuestToSubscriptionAccountParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let affected = AffectedProfiles::of_email(p.email.clone());
+            let affected = AffectedProfiles::of_guest(p.email.clone());
             let result = revoke_user_guest_to_subscription_account(
                 profile.to_profile(),
                 p.tenant_id,

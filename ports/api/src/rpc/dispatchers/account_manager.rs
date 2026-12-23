@@ -43,7 +43,7 @@ pub async fn dispatch_account_manager(
             let p: GuestToChildrenAccountParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let affected = AffectedProfiles::of_email(p.email.clone());
+            let affected = AffectedProfiles::of_guest(p.email.clone());
             let email = Email::from_string(p.email.clone())
                 .map_err(|e| invalid_params(e.to_string()))?;
             let result = guest_to_children_account(

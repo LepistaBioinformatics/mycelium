@@ -9,7 +9,7 @@
 
 use crate::{
     models::active_backend_modules::SqlAppModule,
-    profile_cache::ProfileCacheEviction,
+    profile_cache::{ProfileCacheEviction, ProfileEvictionReason},
 };
 
 use myc_core::domain::{
@@ -20,27 +20,51 @@ use mycelium_base::utils::errors::MappedErrors;
 use shaku::HasComponent;
 use uuid::Uuid;
 
-/// The emails whose profile a pending change affects
-#[derive(Debug, Default, PartialEq)]
+/// The emails whose profile a pending change affects, and the kind of
+/// change, which labels the eviction counters
+#[derive(Debug, PartialEq)]
 pub(crate) struct AffectedProfiles {
     emails: Vec<String>,
+    reason: ProfileEvictionReason,
 }
 
 impl AffectedProfiles {
-    /// One subject; the email is normalized as stored links hold it
-    pub(crate) fn of_email(email: String) -> Self {
-        Self {
-            emails: vec![normalized(email)],
-        }
+    /// The user invited to, or uninvited from, an account
+    pub(crate) fn of_guest(email: String) -> Self {
+        Self::of_one(email, ProfileEvictionReason::Guest)
     }
 
-    /// The owners of the caller's profile
+    /// The guest whose per-license flags changed
+    pub(crate) fn of_guest_flags(email: String) -> Self {
+        Self::of_one(email, ProfileEvictionReason::GuestFlags)
+    }
+
+    /// The user made, or no longer, an owner of the tenant
+    pub(crate) fn of_tenant_owner(email: String) -> Self {
+        Self::of_one(email, ProfileEvictionReason::TenantOwner)
+    }
+
+    /// The user just made the active principal of its account
+    pub(crate) fn of_principal_upgrade(email: String) -> Self {
+        Self::of_one(email, ProfileEvictionReason::PrincipalUpgrade)
+    }
+
+    /// The owners of the caller's profile, after a guest change of their own
     pub(crate) fn of_owners(owners: &[Owner]) -> Self {
         Self {
             emails: owners
                 .iter()
                 .map(|owner| normalized(owner.email.to_owned()))
                 .collect(),
+            reason: ProfileEvictionReason::Guest,
+        }
+    }
+
+    /// One subject; the email is normalized as stored links hold it
+    fn of_one(email: String, reason: ProfileEvictionReason) -> Self {
+        Self {
+            emails: vec![normalized(email)],
+            reason,
         }
     }
 
@@ -49,7 +73,10 @@ impl AffectedProfiles {
         sql_module: &SqlAppModule,
         account_id: Uuid,
     ) -> Self {
-        collected(subjects(sql_module).emails_of_account(account_id).await)
+        collected(
+            subjects(sql_module).emails_of_account(account_id).await,
+            ProfileEvictionReason::Account,
+        )
     }
 
     /// The guests holding the role
@@ -61,6 +88,7 @@ impl AffectedProfiles {
             subjects(sql_module)
                 .emails_of_guest_role(guest_role_id)
                 .await,
+            ProfileEvictionReason::GuestRole,
         )
     }
 
@@ -73,6 +101,7 @@ impl AffectedProfiles {
             subjects(sql_module)
                 .emails_of_tenant_owners(tenant_id)
                 .await,
+            ProfileEvictionReason::Tenant,
         )
     }
 
@@ -81,7 +110,10 @@ impl AffectedProfiles {
         sql_module: &SqlAppModule,
         user_id: Uuid,
     ) -> Self {
-        collected_user(subjects(sql_module).email_of_user(user_id).await)
+        collected_user(
+            subjects(sql_module).email_of_user(user_id).await,
+            ProfileEvictionReason::TenantOwner,
+        )
     }
 
     /// Turn the subjects' cached profiles stale (PCE-03)
@@ -89,7 +121,7 @@ impl AffectedProfiles {
     /// A KV failure is logged by the eviction and never fails the change
     /// (PCE-07).
     pub(crate) async fn evict(&self, eviction: &ProfileCacheEviction) {
-        eviction.evict(&self.emails).await;
+        eviction.evict(&self.emails, self.reason).await;
     }
 
     /// Evict through the handle the caller found, if any
@@ -137,21 +169,24 @@ fn subjects(sql_module: &SqlAppModule) -> &dyn ProfileSubjectsFetching {
 }
 
 /// A lookup failure only loses the follow-up actions, never the change
-fn collected(emails: Result<Vec<String>, MappedErrors>) -> AffectedProfiles {
-    match emails {
-        Ok(emails) => AffectedProfiles { emails },
-        Err(err) => {
-            tracing::error!(%err, "affected profiles not read");
-            AffectedProfiles::default()
-        }
-    }
+fn collected(
+    emails: Result<Vec<String>, MappedErrors>,
+    reason: ProfileEvictionReason,
+) -> AffectedProfiles {
+    let emails = emails.unwrap_or_else(|err| {
+        tracing::error!(%err, "affected profiles not read");
+        Vec::new()
+    });
+
+    AffectedProfiles { emails, reason }
 }
 
 /// A user that no longer exists has no profile to affect
 fn collected_user(
     email: Result<Option<String>, MappedErrors>,
+    reason: ProfileEvictionReason,
 ) -> AffectedProfiles {
-    collected(email.map(|email| email.into_iter().collect()))
+    collected(email.map(|email| email.into_iter().collect()), reason)
 }
 
 #[cfg(feature = "federation")]
@@ -183,42 +218,76 @@ mod tests {
     use super::*;
     use mycelium_base::utils::errors::execution_err;
 
+    const REASON: ProfileEvictionReason = ProfileEvictionReason::Account;
+
+    fn nobody() -> AffectedProfiles {
+        AffectedProfiles {
+            emails: Vec::new(),
+            reason: REASON,
+        }
+    }
+
     #[test]
-    fn of_email_normalizes_the_email() {
-        let affected = AffectedProfiles::of_email("User@Example.COM".into());
+    fn a_single_subject_is_normalized() {
+        let affected = AffectedProfiles::of_guest("User@Example.COM".into());
 
         assert_eq!(affected.emails, vec!["user@example.com".to_string()]);
     }
 
     #[test]
-    fn of_email_keeps_an_unparsable_email() {
-        let affected = AffectedProfiles::of_email("not-an-email".into());
+    fn a_single_subject_keeps_an_unparsable_email() {
+        let affected = AffectedProfiles::of_guest("not-an-email".into());
 
         assert_eq!(affected.emails, vec!["not-an-email".to_string()]);
     }
 
     #[test]
-    fn collected_keeps_the_read_emails() {
+    fn every_single_subject_constructor_names_its_reason() {
+        let email = || "a@example.com".to_string();
+
+        assert_eq!(
+            AffectedProfiles::of_guest(email()).reason,
+            ProfileEvictionReason::Guest
+        );
+        assert_eq!(
+            AffectedProfiles::of_guest_flags(email()).reason,
+            ProfileEvictionReason::GuestFlags
+        );
+        assert_eq!(
+            AffectedProfiles::of_tenant_owner(email()).reason,
+            ProfileEvictionReason::TenantOwner
+        );
+        assert_eq!(
+            AffectedProfiles::of_principal_upgrade(email()).reason,
+            ProfileEvictionReason::PrincipalUpgrade
+        );
+    }
+
+    #[test]
+    fn collected_keeps_the_read_emails_and_the_reason() {
         let emails = vec!["a@example.com".to_string()];
 
-        assert_eq!(collected(Ok(emails.clone())).emails, emails);
+        let affected = collected(Ok(emails.clone()), REASON);
+
+        assert_eq!(affected.emails, emails);
+        assert_eq!(affected.reason, REASON);
     }
 
     #[test]
     fn collected_turns_a_lookup_failure_into_no_subjects() {
         let failure = execution_err("lookup failed").as_error::<Vec<String>>();
 
-        assert_eq!(collected(failure), AffectedProfiles::default());
+        assert_eq!(collected(failure, REASON), nobody());
     }
 
     #[test]
     fn a_missing_user_gives_no_subjects() {
-        assert_eq!(collected_user(Ok(None)), AffectedProfiles::default());
+        assert_eq!(collected_user(Ok(None), REASON), nobody());
     }
 
     #[test]
     fn an_existing_user_gives_its_email() {
-        let affected = collected_user(Ok(Some("a@example.com".into())));
+        let affected = collected_user(Ok(Some("a@example.com".into())), REASON);
 
         assert_eq!(affected.emails, vec!["a@example.com".to_string()]);
     }
@@ -244,5 +313,6 @@ mod tests {
             affected.emails,
             vec!["first@example.com".to_string(), "b@example.com".to_string()]
         );
+        assert_eq!(affected.reason, ProfileEvictionReason::Guest);
     }
 }

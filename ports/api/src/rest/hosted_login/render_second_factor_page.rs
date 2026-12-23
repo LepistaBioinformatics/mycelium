@@ -128,7 +128,7 @@ async fn evict_enrolling_user(
         return;
     };
 
-    AffectedProfiles::of_email(second_factor.email.email())
+    AffectedProfiles::of_principal_upgrade(second_factor.email.email())
         .evict_if_registered(eviction)
         .await;
 }

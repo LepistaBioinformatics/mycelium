@@ -10,12 +10,16 @@
 mod cached_profile_payload;
 mod profile_cache_eviction;
 mod profile_cache_keys;
+mod profile_cache_metrics;
+mod profile_eviction_reason;
 mod read_cached_profile;
 mod warm_profile_cache_connection;
 mod write_cached_profile;
 
 pub(crate) use profile_cache_eviction::*;
 pub(crate) use profile_cache_keys::*;
+pub(crate) use profile_cache_metrics::*;
+pub(crate) use profile_eviction_reason::*;
 pub(crate) use read_cached_profile::*;
 pub(crate) use warm_profile_cache_connection::*;
 pub(crate) use write_cached_profile::*;
