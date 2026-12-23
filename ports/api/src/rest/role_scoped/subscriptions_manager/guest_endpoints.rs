@@ -354,13 +354,9 @@ pub async fn guest_user_url(
             body = HttpJsonResponse,
         ),
         (
-            status = 201,
-            description = "Flags updated.",
-            body = GuestUserOnAccount,
-        ),
-        (
-            status = 200,
-            description = "Flags already updated.",
+            status = 202,
+            description = "The guest with its flag lists after the change, \
+                also when the change was a no-op.",
             body = GuestUserOnAccount,
         ),
     ),

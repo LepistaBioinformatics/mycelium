@@ -201,7 +201,7 @@ subscriptions manager sets them with `subscriptionsManager.guests.updateFlagsFro
 - With `permitFlags` / `denyFlags` (the replacing form) the call replaces both lists. An omitted
   list is stored as empty.
 - Every flag must match `^[a-z0-9][a-z0-9._:-]{0,63}$`. Otherwise the whole call is refused with
-  `MYC00045` (HTTP `400` on REST) and nothing is stored.
+  `MYC00045` (HTTP `400`, JSON-RPC `-32602`) and nothing is stored.
 - `subscriptionsManager.guests.listGuestOnSubscriptionAccount` returns each guest's
   `permitFlags` and `denyFlags` for that account (empty lists when none).
 

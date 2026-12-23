@@ -17,7 +17,7 @@ pub struct GuestUserOnAccount {
     /// The created date
     pub created: DateTime<Local>,
 
-    /// The last updated date
+    /// The permit flags
     pub permit_flags: Vec<String>,
 
     /// The deny flags
