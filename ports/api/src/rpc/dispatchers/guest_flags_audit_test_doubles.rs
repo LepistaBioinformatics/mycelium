@@ -12,6 +12,7 @@ use myc_core::domain::{
         account_type::AccountType,
         email::Email,
         guest_flags_change::{GuestFlags, GuestFlagsChange},
+        guest_flags_etag::GuestFlagsEtag,
         guest_flags_transition::GuestFlagsTransition,
         guest_user_on_account::GuestUserOnAccount,
         related_accounts::RelatedAccounts,
@@ -304,7 +305,12 @@ impl GuestUserOnAccountUpdating for StoredGuest {
         _: Uuid,
         _: Uuid,
         change: GuestFlagsChange,
+        expected_etag: Option<GuestFlagsEtag>,
     ) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors> {
+        if !GuestFlagsEtag::admits(expected_etag.as_ref(), &self.flags) {
+            return Err(GuestFlagsEtag::stale_error());
+        }
+
         let changed = change.apply_to(&self.flags);
 
         if changed == self.flags {

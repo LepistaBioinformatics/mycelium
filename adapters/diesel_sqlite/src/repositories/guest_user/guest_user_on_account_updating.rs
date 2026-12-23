@@ -14,6 +14,7 @@ use diesel::prelude::*;
 use myc_core::domain::{
     dtos::{
         email::Email, guest_flags_change::GuestFlagsChange,
+        guest_flags_etag::GuestFlagsEtag,
         guest_flags_transition::GuestFlagsTransition,
         guest_user_on_account::GuestUserOnAccount,
         native_error_codes::NativeErrorCodes,
@@ -172,17 +173,23 @@ impl GuestUserOnAccountUpdating for GuestUserOnAccountUpdatingSqlDbRepository {
         guest_user_id: Uuid,
         account_id: Uuid,
         change: GuestFlagsChange,
+        expected_etag: Option<GuestFlagsEtag>,
     ) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors> {
         let conn = &mut self.db_config.get_pool().get().map_err(|e| {
             updating_err(format!("Failed to get DB connection: {}", e))
                 .with_code(NativeErrorCodes::MYC00001)
         })?;
 
-        let response =
-            change_guest_flags(conn, guest_user_id, account_id, &change)
-                .map_err(|e| {
-                    updating_err(format!("Failed to change guest flags: {}", e))
-                })?;
+        let response = change_guest_flags(
+            conn,
+            guest_user_id,
+            account_id,
+            &change,
+            expected_etag.as_ref(),
+        )
+        .map_err(|e| {
+            updating_err(format!("Failed to change guest flags: {}", e))
+        })?;
 
         match response {
             None => updating_err(format!(
@@ -204,6 +211,7 @@ impl GuestUserOnAccountUpdating for GuestUserOnAccountUpdatingSqlDbRepository {
                     "Guest flags unchanged".to_string(),
                 ))
             }
+            Some(GuestFlagsRow::Stale) => Err(GuestFlagsEtag::stale_error()),
         }
     }
 }

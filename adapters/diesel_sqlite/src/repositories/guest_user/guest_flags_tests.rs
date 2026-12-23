@@ -1,6 +1,6 @@
 //! Guest flags through SQLite: addressing one guest by email and reading the
 //! flags back in the per-account listing (#264); changed in place under the
-//! write lock (#281)
+//! write lock (#281), with an optional `ifMatch` precondition (#284)
 
 use super::*;
 use crate::{
@@ -16,10 +16,12 @@ use myc_core::domain::{
     dtos::{
         email::Email,
         guest_flags_change::{GuestFlags, GuestFlagsChange},
+        guest_flags_etag::GuestFlagsEtag,
         guest_flags_transition::GuestFlagsTransition,
         guest_role::{GuestRole, Permission},
         guest_user::GuestUser,
         guest_user_on_account::GuestUserOnAccount,
+        native_error_codes::NativeErrorCodes,
     },
     entities::{
         GuestRoleRegistration, GuestUserFetching, GuestUserOnAccountFetching,
@@ -273,10 +275,19 @@ async fn change_flags(
     guest_user_id: Uuid,
     change: GuestFlagsChange,
 ) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors> {
+    change_flags_if_match(guests, guest_user_id, change, None).await
+}
+
+async fn change_flags_if_match(
+    guests: &Guests,
+    guest_user_id: Uuid,
+    change: GuestFlagsChange,
+    expected_etag: Option<GuestFlagsEtag>,
+) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors> {
     GuestUserOnAccountUpdatingSqlDbRepository {
         db_config: guests.db.provider.clone(),
     }
-    .change_flags(guest_user_id, guests.account_id, change)
+    .change_flags(guest_user_id, guests.account_id, change, expected_etag)
     .await
 }
 
@@ -504,4 +515,112 @@ async fn changing_an_unknown_guest_is_an_error() {
     .await;
 
     assert!(response.is_err());
+}
+
+// ? ----------------------------------------------------------------------------
+// ? ifMatch precondition (#284)
+// ? ----------------------------------------------------------------------------
+
+#[tokio::test]
+async fn a_stale_etag_writes_nothing_and_is_refused_with_myc00049() {
+    let guests = two_guests_of_one_role().await;
+    set_flags(&guests, guests.guest_01_id, &["alpha"], &["beta"]).await;
+    count_flag_writes(&guests);
+    let read_before = GuestFlagsEtag::of(&guest_flags(&["alpha"], &[]));
+
+    let error = change_flags_if_match(
+        &guests,
+        guests.guest_01_id,
+        GuestFlagsChange::Replace(guest_flags(&["gamma"], &[])),
+        Some(read_before),
+    )
+    .await
+    .unwrap_err();
+
+    assert!(error.has_str_code(NativeErrorCodes::MYC00049.as_str()));
+    assert_eq!(flag_writes(&guests), 0);
+    assert_eq!(
+        stored_flags(&guests, guests.guest_01_id),
+        (Some(strings(&["alpha"])), Some(strings(&["beta"])))
+    );
+}
+
+#[tokio::test]
+async fn a_matching_etag_applies_the_change() -> Result<(), MappedErrors> {
+    let guests = two_guests_of_one_role().await;
+    set_flags(&guests, guests.guest_01_id, &["alpha"], &["beta"]).await;
+
+    let response = change_flags_if_match(
+        &guests,
+        guests.guest_01_id,
+        GuestFlagsChange::Replace(guest_flags(&["gamma"], &[])),
+        Some(GuestFlagsEtag::of(&guest_flags(&["alpha"], &["beta"]))),
+    )
+    .await?;
+
+    assert!(matches!(response, UpdatingResponseKind::Updated(..)));
+    assert_eq!(
+        stored_flags(&guests, guests.guest_01_id),
+        (Some(strings(&["gamma"])), None)
+    );
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn stored_null_lists_match_the_etag_of_empty_lists(
+) -> Result<(), MappedErrors> {
+    let guests = two_guests_of_one_role().await;
+
+    let response = change_flags_if_match(
+        &guests,
+        guests.guest_01_id,
+        partial((&["alpha"], &[]), (&[], &[])),
+        Some(GuestFlagsEtag::of(&GuestFlags::default())),
+    )
+    .await?;
+
+    assert!(matches!(response, UpdatingResponseKind::Updated(..)));
+
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn concurrent_replaces_with_one_etag_apply_once() {
+    let guests = Arc::new(two_guests_of_one_role().await);
+    let guest_01_id = guests.guest_01_id;
+    let read_before = GuestFlagsEtag::of(&GuestFlags::default());
+
+    let tasks: Vec<_> = (0..10)
+        .map(|index| {
+            let guests = guests.clone();
+            let read_before = read_before.clone();
+            let flag = format!("flag-{index:02}");
+
+            tokio::spawn(async move {
+                change_flags_if_match(
+                    &guests,
+                    guest_01_id,
+                    GuestFlagsChange::Replace(guest_flags(&[&flag], &[])),
+                    Some(read_before),
+                )
+                .await
+            })
+        })
+        .collect();
+
+    let mut applied = 0;
+    for task in tasks {
+        match task.await.unwrap() {
+            Ok(response) => {
+                assert!(matches!(response, UpdatingResponseKind::Updated(..)));
+                applied += 1;
+            }
+            Err(error) => {
+                assert!(error.has_str_code(NativeErrorCodes::MYC00049.as_str()))
+            }
+        }
+    }
+
+    assert_eq!(applied, 1);
 }

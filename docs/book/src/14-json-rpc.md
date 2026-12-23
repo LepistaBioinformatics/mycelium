@@ -245,9 +245,9 @@ Requires: **subscriptions-manager** role.
 |---|---|
 | `subscriptionsManager.guests.listLicensedAccountsOfEmail` | List licensed accounts for an email |
 | `subscriptionsManager.guests.guestUserToSubscriptionAccount` | Invite a user to a subscription account |
-| `subscriptionsManager.guests.updateFlagsFromSubscriptionAccount` | Replace a guest's `permitFlags` and `denyFlags`, or add and remove single flags with `addPermitFlags`, `removePermitFlags`, `addDenyFlags` and `removeDenyFlags`; `email` picks the guest and is required when several guests share the role on the account (see [Per-guest flags](./15-account-types.md#per-guest-flags)) |
+| `subscriptionsManager.guests.updateFlagsFromSubscriptionAccount` | Replace a guest's `permitFlags` and `denyFlags`, or add and remove single flags with `addPermitFlags`, `removePermitFlags`, `addDenyFlags` and `removeDenyFlags`; `email` picks the guest and is required when several guests share the role on the account; the optional `ifMatch` applies the change only while the lists still have that `flagsEtag` (see [Per-guest flags](./15-account-types.md#per-guest-flags)) |
 | `subscriptionsManager.guests.revokeUserGuestToSubscriptionAccount` | Revoke a guest invitation |
-| `subscriptionsManager.guests.listGuestOnSubscriptionAccount` | List guests on a subscription account, each with its `permitFlags` and `denyFlags` there |
+| `subscriptionsManager.guests.listGuestOnSubscriptionAccount` | List guests on a subscription account, each with its `permitFlags`, `denyFlags` and `flagsEtag` there |
 
 **Guest roles**
 

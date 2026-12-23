@@ -972,4 +972,29 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn the_guest_flags_update_documents_the_etag_and_412() {
+        let spec = serde_json::to_value(ApiDoc::openapi()).unwrap();
+
+        let update = &spec["paths"]
+            ["/_adm/subscriptions-manager/guests/accounts/{account_id}/roles/{role_id}"]
+            ["patch"];
+        assert!(update["responses"]["412"].is_object());
+        assert_eq!(
+            update["responses"]["202"]["content"]["application/json"]["schema"]
+                ["$ref"],
+            "#/components/schemas/GuestUserOnAccountWithFlagsEtag"
+        );
+
+        let body = &spec["components"]["schemas"]
+            ["UpdateFlagsFromSubscriptionAccountBody"];
+        assert!(body["properties"]["ifMatch"].is_object());
+
+        let response =
+            &spec["components"]["schemas"]["GuestUserOnAccountWithFlagsEtag"];
+        assert!(response.is_object());
+        assert!(response.to_string().contains("flagsEtag"));
+        assert!(spec["components"]["schemas"]["GuestFlagsEtag"].is_object());
+    }
 }

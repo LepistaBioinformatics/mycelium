@@ -5,8 +5,9 @@ use crate::{
 };
 
 use diesel::{prelude::*, result::Error};
-use myc_core::domain::dtos::guest_flags_change::{
-    GuestFlags, GuestFlagsChange,
+use myc_core::domain::dtos::{
+    guest_flags_change::{GuestFlags, GuestFlagsChange},
+    guest_flags_etag::GuestFlagsEtag,
 };
 use uuid::Uuid;
 
@@ -21,19 +22,25 @@ pub(super) enum GuestFlagsRow {
 
     /// The change left the lists as they were; nothing was written
     Unchanged(GuestUserOnAccountModel),
+
+    /// The lists no longer have the expected tag; nothing was written
+    Stale,
 }
 
 /// Apply a flags change to the guest's row inside one transaction
 ///
 /// `BEGIN IMMEDIATE` takes the single write lock before the read, so
 /// concurrent changes of the same guest are applied one after another and
-/// never lose a flag. Returns `None` when the guest is not on the account. An
-/// empty list is stored as `NULL`.
+/// never lose a flag. With `expected_etag`, the lists read under the lock
+/// must still have that tag, or nothing is written and `Stale` is returned.
+/// Returns `None` when the guest is not on the account. An empty list is
+/// stored as `NULL`.
 pub(super) fn change_guest_flags(
     conn: &mut SqliteConnection,
     guest_user_id: Uuid,
     account_id: Uuid,
     change: &GuestFlagsChange,
+    expected_etag: Option<&GuestFlagsEtag>,
 ) -> Result<Option<GuestFlagsRow>, Error> {
     let guest_user_id = uuid_to_text(&guest_user_id);
     let account_id = uuid_to_text(&account_id);
@@ -57,6 +64,10 @@ pub(super) fn change_guest_flags(
             permit: read_list(current_row.permit_flags.as_deref())?,
             deny: read_list(current_row.deny_flags.as_deref())?,
         };
+
+        if !GuestFlagsEtag::admits(expected_etag, &current) {
+            return Ok(Some(GuestFlagsRow::Stale));
+        }
 
         let changed = change.apply_to(&current);
 

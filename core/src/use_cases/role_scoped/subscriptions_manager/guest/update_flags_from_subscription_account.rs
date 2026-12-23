@@ -8,6 +8,7 @@ use crate::domain::{
     dtos::{
         account::VerboseStatus, account_type::AccountType, email::Email,
         guest_flags_change_request::GuestFlagsChangeRequest,
+        guest_flags_etag::GuestFlagsEtag,
         guest_flags_transition::GuestFlagsTransition,
         guest_flags_update::GuestFlagsUpdate, guest_role::Permission,
         native_error_codes::NativeErrorCodes, profile::Profile,
@@ -46,6 +47,11 @@ use uuid::Uuid;
 ///
 /// A change that leaves the lists as they are succeeds with `changed` false
 /// and the current lists; nothing is written.
+///
+/// With `ifMatch`, the change applies only while the guest's current lists
+/// still have that `flagsEtag`. The repository compares it under the same
+/// lock as the write; a mismatch writes nothing and is refused with
+/// `MYC00049`. A no-op with a matching `ifMatch` still succeeds.
 ///
 /// A written change records one `updated` event in the account's audit
 /// trail, with the guest's user id, the role id and the flags added and
@@ -97,6 +103,11 @@ pub async fn update_flags_from_subscription_account(
     // privilege error instead of the flag error.
     //
     // ? -----------------------------------------------------------------------
+
+    let expected_etag = flags_change_request
+        .if_match
+        .to_owned()
+        .map(GuestFlagsEtag::from_client);
 
     let flags_change = validate_guest_flags_change(flags_change_request)?;
 
@@ -210,6 +221,7 @@ pub async fn update_flags_from_subscription_account(
             guest_user_on_account.guest_user_id,
             account_id,
             flags_change,
+            expected_etag,
         )
         .await?;
 
@@ -757,6 +769,7 @@ mod tests {
             _: Uuid,
             _: Uuid,
             _: GuestFlagsChange,
+            _: Option<GuestFlagsEtag>,
         ) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors>
         {
             panic!("no repository call expected")
@@ -802,6 +815,7 @@ mod tests {
         current_flags: GuestFlags,
         should_fail: bool,
         calls: Mutex<Vec<(Uuid, Uuid, GuestFlagsChange)>>,
+        expected_etags: Mutex<Vec<Option<GuestFlagsEtag>>>,
     }
 
     impl MockGuestUserOnAccountUpdating {
@@ -814,6 +828,7 @@ mod tests {
                 current_flags,
                 should_fail: false,
                 calls: Mutex::new(vec![]),
+                expected_etags: Mutex::new(vec![]),
             }
         }
 
@@ -826,6 +841,10 @@ mod tests {
 
         fn calls(&self) -> Vec<(Uuid, Uuid, GuestFlagsChange)> {
             self.calls.lock().unwrap().clone()
+        }
+
+        fn expected_etags(&self) -> Vec<Option<GuestFlagsEtag>> {
+            self.expected_etags.lock().unwrap().clone()
         }
     }
 
@@ -853,10 +872,23 @@ mod tests {
             guest_user_id: Uuid,
             account_id: Uuid,
             change: GuestFlagsChange,
+            expected_etag: Option<GuestFlagsEtag>,
         ) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors>
         {
             if self.should_fail {
                 return use_case_err("Update failed".to_string()).as_error();
+            }
+
+            self.expected_etags
+                .lock()
+                .unwrap()
+                .push(expected_etag.clone());
+
+            if !GuestFlagsEtag::admits(
+                expected_etag.as_ref(),
+                &self.current_flags,
+            ) {
+                return Err(GuestFlagsEtag::stale_error());
             }
 
             self.calls.lock().unwrap().push((
@@ -2180,6 +2212,119 @@ mod tests {
 
         assert!(update.result.is_err());
         assert!(audit.events().is_empty());
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? ifMatch precondition
+    // ? -----------------------------------------------------------------------
+
+    fn current_alpha_flags() -> GuestFlags {
+        GuestFlags {
+            permit: vec!["alpha".to_string()],
+            deny: vec!["beta".to_string()],
+        }
+    }
+
+    fn replacing_if_match(if_match: Option<String>) -> GuestFlagsChangeRequest {
+        GuestFlagsChangeRequest {
+            if_match,
+            ..replacing(vec!["gamma".to_string()], vec![])
+        }
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_stale_if_match_is_refused_with_myc00049() {
+        let guest_updating = MockGuestUserOnAccountUpdating::with_current_flags(
+            current_alpha_flags(),
+        );
+        let audit = RecordedAuditEvents::default();
+
+        let update = update_single_guest(
+            &guest_updating,
+            replacing_if_match(Some("stale".to_string())),
+            &audit,
+        )
+        .await;
+
+        let error = update.result.unwrap_err();
+        assert!(error.has_str_code(NativeErrorCodes::MYC00049.as_str()));
+        assert!(guest_updating.calls().is_empty());
+        assert_eq!(
+            guest_updating.expected_etags(),
+            vec![Some(GuestFlagsEtag::from_client("stale"))]
+        );
+        assert!(audit.events().is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_matching_if_match_is_applied(
+    ) -> Result<(), MappedErrors> {
+        let guest_updating = MockGuestUserOnAccountUpdating::with_current_flags(
+            current_alpha_flags(),
+        );
+        let etag = GuestFlagsEtag::of(&current_alpha_flags());
+        let audit = RecordedAuditEvents::default();
+
+        let response = update_single_guest(
+            &guest_updating,
+            replacing_if_match(Some(etag.as_str().to_string())),
+            &audit,
+        )
+        .await
+        .result?;
+
+        assert!(response.changed);
+        assert_eq!(response.guest.permit_flags, vec!["gamma"]);
+        assert_eq!(guest_updating.expected_etags(), vec![Some(etag)]);
+        assert_eq!(audit.events().len(), 1);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_matching_if_match_on_a_no_op_succeeds(
+    ) -> Result<(), MappedErrors> {
+        let guest_updating = MockGuestUserOnAccountUpdating::with_current_flags(
+            current_alpha_flags(),
+        );
+        let etag = GuestFlagsEtag::of(&current_alpha_flags());
+        let request = GuestFlagsChangeRequest {
+            if_match: Some(etag.as_str().to_string()),
+            ..replacing(vec!["alpha".to_string()], vec!["beta".to_string()])
+        };
+
+        let response = update_single_guest(
+            &guest_updating,
+            request,
+            &RecordedAuditEvents::default(),
+        )
+        .await
+        .result?;
+
+        assert!(!response.changed);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_without_if_match_has_no_precondition(
+    ) -> Result<(), MappedErrors> {
+        let guest_updating = MockGuestUserOnAccountUpdating::with_current_flags(
+            current_alpha_flags(),
+        );
+
+        let response = update_single_guest(
+            &guest_updating,
+            replacing_if_match(None),
+            &RecordedAuditEvents::default(),
+        )
+        .await
+        .result?;
+
+        assert!(response.changed);
+        assert_eq!(guest_updating.expected_etags(), vec![None]);
+
+        Ok(())
     }
 
     #[tokio::test]

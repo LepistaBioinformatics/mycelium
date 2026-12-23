@@ -7,7 +7,10 @@ use crate::models::active_backend_modules::SqlAppModule;
 use crate::{
     affected_profiles::AffectedProfiles, profile_cache::ProfileCacheEviction,
 };
-use actix_web::{delete, get, patch, post, web, HttpResponse, Responder};
+use actix_web::{
+    delete, get, http::header::IF_MATCH, patch, post, web, HttpRequest,
+    HttpResponse, Responder,
+};
 use myc_core::{
     domain::dtos::{
         email::Email,
@@ -15,7 +18,7 @@ use myc_core::{
             GuestFlagsChangeRequest, RequestedGuestFlags,
         },
         guest_user::GuestUser,
-        guest_user_on_account::GuestUserOnAccount,
+        guest_user_on_account_with_flags_etag::GuestUserOnAccountWithFlagsEtag,
         profile::LicensedResources,
         security_group::PermissionedRole,
     },
@@ -94,11 +97,21 @@ pub struct UpdateFlagsFromSubscriptionAccountBody {
     /// Deny flags to remove from the current ones. Absent flags are ignored.
     #[schema(max_items = 256)]
     remove_deny_flags: Option<Vec<String>>,
+
+    /// The `flagsEtag` read with the guest. The change applies only while
+    /// the guest's current lists still have it; otherwise it is refused with
+    /// `MYC00049` (412) and nothing is written. Optional, with either form.
+    /// Takes precedence over the `If-Match` header.
+    if_match: Option<String>,
 }
 
 impl UpdateFlagsFromSubscriptionAccountBody {
-    /// The replacing and partial lists, as sent
-    fn flags_change_request(&self) -> GuestFlagsChangeRequest {
+    /// The replacing and partial lists, as sent, with the `ifMatch`
+    /// precondition of the body or, without it, of the `If-Match` header
+    fn flags_change_request(
+        &self,
+        if_match_header: Option<&str>,
+    ) -> GuestFlagsChangeRequest {
         GuestFlagsChangeRequest {
             replace: RequestedGuestFlags {
                 permit: self.permit_flags.to_owned(),
@@ -112,8 +125,32 @@ impl UpdateFlagsFromSubscriptionAccountBody {
                 permit: self.remove_permit_flags.to_owned(),
                 deny: self.remove_deny_flags.to_owned(),
             },
+            if_match: self
+                .if_match
+                .to_owned()
+                .or_else(|| if_match_of_header(if_match_header?)),
         }
     }
+}
+
+/// The tag of an `If-Match` header value
+///
+/// Surrounding double quotes are dropped, so `"abc"` and `abc` name the same
+/// tag. `*` asks for no tag in particular and sets no precondition. Any other
+/// value, a weak `W/"..."` tag or a list included, is compared as sent.
+fn if_match_of_header(value: &str) -> Option<String> {
+    let value = value.trim();
+
+    if value == "*" {
+        return None;
+    }
+
+    let unquoted = value
+        .strip_prefix('"')
+        .and_then(|inner| inner.strip_suffix('"'))
+        .unwrap_or(value);
+
+    Some(unquoted.to_string())
 }
 
 #[derive(Deserialize, ToSchema, IntoParams)]
@@ -317,8 +354,15 @@ pub async fn guest_user_url(
 /// remove that is empty or longer than 256 characters. `MYC00045` (400)
 /// refuses added or replacing flags outside the guest flag alphabet.
 ///
+/// `ifMatch` (body) or the `If-Match` header (used only when the body has no
+/// `ifMatch`; quotes are dropped and `*` sets no precondition) carries the
+/// `flagsEtag` the caller read. The change applies only while the guest's
+/// current lists still have it, compared under the same row lock as the
+/// write; otherwise `MYC00049` (412) refuses it and nothing is written.
+/// Without either, there is no precondition.
+///
 /// The response is the guest with its flag lists after the change, also
-/// when the change was a no-op.
+/// when the change was a no-op, and `flagsEtag`, the tag of those lists.
 #[utoipa::path(
     patch,
     operation_id = "update_flags_from_subscription_account",
@@ -354,15 +398,22 @@ pub async fn guest_user_url(
             body = HttpJsonResponse,
         ),
         (
+            status = 412,
+            description = "MYC00049: ifMatch differs from the current \
+                flagsEtag; nothing was written.",
+            body = HttpJsonResponse,
+        ),
+        (
             status = 202,
             description = "The guest with its flag lists after the change, \
-                also when the change was a no-op.",
-            body = GuestUserOnAccount,
+                also when the change was a no-op, and flagsEtag.",
+            body = GuestUserOnAccountWithFlagsEtag,
         ),
     ),
 )]
 #[patch("/accounts/{account_id}/roles/{role_id}")]
 pub async fn update_flags_from_subscription_account_url(
+    req: HttpRequest,
     tenant: TenantData,
     path: web::Path<(Uuid, Uuid)>,
     body: web::Json<UpdateFlagsFromSubscriptionAccountBody>,
@@ -381,7 +432,14 @@ pub async fn update_flags_from_subscription_account_url(
         None => None,
     };
 
-    let flags_change_request = body.flags_change_request();
+    // Read lossily, so a non-ASCII value fails the comparison instead of
+    // dropping the precondition
+    let if_match_header = req
+        .headers()
+        .get(IF_MATCH)
+        .map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned());
+    let flags_change_request =
+        body.flags_change_request(if_match_header.as_deref());
 
     match update_flags_from_subscription_account(
         profile.to_profile(),
@@ -407,7 +465,8 @@ pub async fn update_flags_from_subscription_account_url(
                     .queue_federated_revocation(sql_app_module.get_ref())
                     .await;
             }
-            HttpResponse::Accepted().json(update.guest)
+            HttpResponse::Accepted()
+                .json(GuestUserOnAccountWithFlagsEtag::from(update.guest))
         }
         Err(err) => handle_mapped_error(err),
     }
@@ -551,5 +610,72 @@ pub async fn list_guest_on_subscription_account_url(
     {
         Ok(res) => fetch_many_response_kind(res),
         Err(err) => handle_mapped_error(err),
+    }
+}
+
+// * ---------------------------------------------------------------------------
+// * TESTS
+// * ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn body_of(
+        value: serde_json::Value,
+    ) -> UpdateFlagsFromSubscriptionAccountBody {
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn the_body_if_match_is_the_precondition() {
+        let body = body_of(serde_json::json!({ "ifMatch": "etag-01" }));
+
+        assert_eq!(
+            body.flags_change_request(None).if_match,
+            Some("etag-01".to_string())
+        );
+    }
+
+    #[test]
+    fn the_body_if_match_wins_over_the_header() {
+        let body = body_of(serde_json::json!({ "ifMatch": "etag-01" }));
+
+        assert_eq!(
+            body.flags_change_request(Some("\"etag-02\"")).if_match,
+            Some("etag-01".to_string())
+        );
+    }
+
+    #[test]
+    fn the_header_is_used_without_the_body_field_and_unquoted() {
+        let body = body_of(serde_json::json!({}));
+
+        assert_eq!(
+            body.flags_change_request(Some("\"etag-02\"")).if_match,
+            Some("etag-02".to_string())
+        );
+        assert_eq!(
+            body.flags_change_request(Some("etag-03")).if_match,
+            Some("etag-03".to_string())
+        );
+    }
+
+    #[test]
+    fn a_wildcard_header_sets_no_precondition() {
+        let body = body_of(serde_json::json!({}));
+
+        assert!(body.flags_change_request(Some("*")).if_match.is_none());
+        assert!(body.flags_change_request(None).if_match.is_none());
+    }
+
+    #[test]
+    fn a_weak_header_tag_is_compared_as_sent() {
+        let body = body_of(serde_json::json!({}));
+
+        assert_eq!(
+            body.flags_change_request(Some("W/\"etag-04\"")).if_match,
+            Some("W/\"etag-04\"".to_string())
+        );
     }
 }

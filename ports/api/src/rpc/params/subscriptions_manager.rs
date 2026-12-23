@@ -160,6 +160,10 @@ pub struct UpdateFlagsFromSubscriptionAccountParams {
         length(max = 256)
     )]
     pub remove_deny_flags: Option<Vec<String>>,
+    #[schemars(
+        description = "The flagsEtag read with the guest (from listGuestOnSubscriptionAccount or a previous update); the change applies only while the guest's current lists still have it, otherwise it is refused with MYC00049 and nothing is written. Optional, with either form"
+    )]
+    pub if_match: Option<String>,
 }
 
 impl UpdateFlagsFromSubscriptionAccountParams {
@@ -183,6 +187,7 @@ impl UpdateFlagsFromSubscriptionAccountParams {
                 permit: self.remove_permit_flags.to_owned(),
                 deny: self.remove_deny_flags.to_owned(),
             },
+            if_match: self.if_match.to_owned(),
         }
     }
 }
@@ -368,5 +373,25 @@ mod tests {
                 None
             )
         );
+    }
+
+    #[test]
+    fn update_flags_params_carry_if_match() {
+        let params = update_flags_params_of(serde_json::json!({
+            "permitFlags": ["feature-01"],
+            "ifMatch": "etag-01",
+        }));
+
+        let request = params.flags_change_request();
+
+        assert_eq!(request.if_match, Some("etag-01".to_string()));
+        assert!(!request.is_partial());
+    }
+
+    #[test]
+    fn update_flags_params_without_if_match_have_no_precondition() {
+        let request = update_flags_params(None).flags_change_request();
+
+        assert!(request.if_match.is_none());
     }
 }

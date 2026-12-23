@@ -1,3 +1,5 @@
+use super::guest_flags_change::GuestFlags;
+
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use utoipa::{ToResponse, ToSchema};
@@ -22,4 +24,14 @@ pub struct GuestUserOnAccount {
 
     /// The deny flags
     pub deny_flags: Vec<String>,
+}
+
+impl GuestUserOnAccount {
+    /// The guest's permit and deny lists
+    pub fn flags(&self) -> GuestFlags {
+        GuestFlags {
+            permit: self.permit_flags.to_owned(),
+            deny: self.deny_flags.to_owned(),
+        }
+    }
 }
