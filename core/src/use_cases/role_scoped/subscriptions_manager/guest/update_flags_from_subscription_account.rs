@@ -1,12 +1,14 @@
 use super::{
     select_guest_on_account::select_guest_on_account,
-    validate_guest_flags::validate_guest_flags,
+    validate_guest_flags_change::validate_guest_flags_change,
 };
 use crate::domain::{
     actors::SystemActor,
     dtos::{
         account::VerboseStatus, account_type::AccountType, email::Email,
-        guest_role::Permission, guest_user_on_account::GuestUserOnAccount,
+        guest_flags_change_request::GuestFlagsChangeRequest,
+        guest_flags_update::GuestFlagsUpdate, guest_role::Permission,
+        guest_user_on_account::GuestUserOnAccount,
         native_error_codes::NativeErrorCodes, profile::Profile,
     },
     entities::{
@@ -24,13 +26,23 @@ use uuid::Uuid;
 /// Update permit and deny flags for a guest user
 ///
 /// This action is restricted to subscription accounts and only subscription
-/// managers and tenant managers can perform this action. Permit and deny flags
-/// provided replace the ones of the guest user on account record.
+/// managers and tenant managers can perform this action.
+///
+/// The request either replaces both lists (`permitFlags`, `denyFlags`; an
+/// omitted list is stored as empty) or adds and removes single flags
+/// (`addPermitFlags`, `removePermitFlags`, `addDenyFlags`, `removeDenyFlags`),
+/// keeping the others. The partial change is merged by the repository under a
+/// lock on the guest's row, so concurrent partial updates never lose a flag.
 ///
 /// With `guest_email`, the guest of the role with that email is updated;
-/// without it, the role must have a single guest on the account. Flags outside
-/// the guest flag alphabet are refused with `MYC00045` after the privilege
-/// check and before anything is read or stored.
+/// without it, the role must have a single guest on the account. After the
+/// privilege check and before anything is read or stored, mixed forms, the
+/// same flag added and removed, lists over 256 items and unmatchable removed
+/// flags are refused with `MYC00048`, and added or replacing flags outside
+/// the guest flag alphabet with `MYC00045`.
+///
+/// A change that leaves the lists as they are succeeds with `changed` false
+/// and the current lists; nothing is written.
 ///
 #[tracing::instrument(
     name = "update_flags_from_subscription_account",
@@ -43,12 +55,11 @@ pub async fn update_flags_from_subscription_account(
     guest_role_id: Uuid,
     account_id: Uuid,
     guest_email: Option<Email>,
-    permit_flags: Vec<String>,
-    deny_flags: Vec<String>,
+    flags_change_request: GuestFlagsChangeRequest,
     account_fetching_repo: Box<&dyn AccountFetching>,
     guest_user_on_account_fetching_repo: Box<&dyn GuestUserOnAccountFetching>,
     guest_user_on_account_updating_repo: Box<&dyn GuestUserOnAccountUpdating>,
-) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors> {
+) -> Result<GuestFlagsUpdate, MappedErrors> {
     // ? -----------------------------------------------------------------------
     // ? Check if the current account has sufficient privileges
     // ? -----------------------------------------------------------------------
@@ -74,7 +85,7 @@ pub async fn update_flags_from_subscription_account(
     //
     // ? -----------------------------------------------------------------------
 
-    validate_guest_flags(&permit_flags, &deny_flags)?;
+    let flags_change = validate_guest_flags_change(flags_change_request)?;
 
     // ? -----------------------------------------------------------------------
     // ? Fetch the target account and the guest user on account
@@ -159,22 +170,36 @@ pub async fn update_flags_from_subscription_account(
     //
     // ? -----------------------------------------------------------------------
 
-    let mut guest_user_on_account = guest_user_on_account_response?;
+    let guest_user_on_account = guest_user_on_account_response?;
 
     // ? -----------------------------------------------------------------------
-    // ? Update permit flags and deny flags
+    // ? Apply the flags change
     // ? -----------------------------------------------------------------------
 
-    guest_user_on_account.permit_flags = permit_flags;
-    guest_user_on_account.deny_flags = deny_flags;
+    let response = guest_user_on_account_updating_repo
+        .change_flags(
+            guest_user_on_account.guest_user_id,
+            account_id,
+            flags_change,
+        )
+        .await?;
 
-    // ? -----------------------------------------------------------------------
-    // ? Update guest user on account
-    // ? -----------------------------------------------------------------------
+    Ok(into_guest_flags_update(response))
+}
 
-    guest_user_on_account_updating_repo
-        .update(guest_user_on_account)
-        .await
+fn into_guest_flags_update(
+    response: UpdatingResponseKind<GuestUserOnAccount>,
+) -> GuestFlagsUpdate {
+    match response {
+        UpdatingResponseKind::Updated(guest) => GuestFlagsUpdate {
+            guest,
+            changed: true,
+        },
+        UpdatingResponseKind::NotUpdated(guest, _) => GuestFlagsUpdate {
+            guest,
+            changed: false,
+        },
+    }
 }
 
 // * ---------------------------------------------------------------------------
@@ -189,6 +214,10 @@ mod tests {
             account::{Account, VerboseStatus},
             account_type::AccountType,
             email::Email,
+            guest_flags_change::{GuestFlags, GuestFlagsChange},
+            guest_flags_change_request::{
+                GuestFlagsChangeRequest, RequestedGuestFlags,
+            },
             guest_role::Permission,
             profile::{LicensedResource, LicensedResources, Profile},
             related_accounts::RelatedAccounts,
@@ -202,6 +231,7 @@ mod tests {
     use mycelium_base::entities::{
         FetchManyResponseKind, FetchResponseKind, UpdatingResponseKind,
     };
+    use std::sync::Mutex;
     use uuid::Uuid;
 
     // ? -----------------------------------------------------------------------
@@ -545,26 +575,48 @@ mod tests {
         {
             panic!("no repository call expected")
         }
+
+        async fn change_flags(
+            &self,
+            _: Uuid,
+            _: Uuid,
+            _: GuestFlagsChange,
+        ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors>
+        {
+            panic!("no repository call expected")
+        }
     }
 
+    /// Applies the change to `current_flags`, like the adapters do, and keeps
+    /// the calls
     struct MockGuestUserOnAccountUpdating {
-        updated_record: Option<GuestUserOnAccount>,
+        current_flags: GuestFlags,
         should_fail: bool,
+        calls: Mutex<Vec<(Uuid, Uuid, GuestFlagsChange)>>,
     }
 
     impl MockGuestUserOnAccountUpdating {
         fn new() -> Self {
+            Self::with_current_flags(GuestFlags::default())
+        }
+
+        fn with_current_flags(current_flags: GuestFlags) -> Self {
             Self {
-                updated_record: None,
+                current_flags,
                 should_fail: false,
+                calls: Mutex::new(vec![]),
             }
         }
 
         fn with_error() -> Self {
             Self {
-                updated_record: None,
                 should_fail: true,
+                ..Self::new()
             }
+        }
+
+        fn calls(&self) -> Vec<(Uuid, Uuid, GuestFlagsChange)> {
+            self.calls.lock().unwrap().clone()
         }
     }
 
@@ -581,17 +633,53 @@ mod tests {
 
         async fn update(
             &self,
-            record: GuestUserOnAccount,
+            _: GuestUserOnAccount,
+        ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors>
+        {
+            unimplemented!()
+        }
+
+        async fn change_flags(
+            &self,
+            guest_user_id: Uuid,
+            account_id: Uuid,
+            change: GuestFlagsChange,
         ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors>
         {
             if self.should_fail {
                 return use_case_err("Update failed".to_string()).as_error();
             }
 
-            Ok(UpdatingResponseKind::Updated(
-                self.updated_record.clone().unwrap_or(record),
-            ))
+            self.calls.lock().unwrap().push((
+                guest_user_id,
+                account_id,
+                change.clone(),
+            ));
+
+            let flags = change.apply_to(&self.current_flags);
+            let record = create_guest_user_on_account(
+                guest_user_id,
+                account_id,
+                flags.permit.clone(),
+                flags.deny.clone(),
+            );
+
+            if flags == self.current_flags {
+                return Ok(UpdatingResponseKind::NotUpdated(
+                    record,
+                    "unchanged".to_string(),
+                ));
+            }
+
+            Ok(UpdatingResponseKind::Updated(record))
         }
+    }
+
+    fn replacing(
+        permit_flags: Vec<String>,
+        deny_flags: Vec<String>,
+    ) -> GuestFlagsChangeRequest {
+        GuestFlagsChangeRequest::replacing(Some(permit_flags), Some(deny_flags))
     }
 
     // ? -----------------------------------------------------------------------
@@ -653,8 +741,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            new_permit_flags.clone(),
-            new_deny_flags.clone(),
+            replacing(new_permit_flags.clone(), new_deny_flags.clone()),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -663,10 +750,9 @@ mod tests {
 
         assert!(result.is_ok());
 
-        let updated = match result.unwrap() {
-            UpdatingResponseKind::Updated(record) => record,
-            _ => panic!("Expected Updated response"),
-        };
+        let update = result.unwrap();
+        assert!(update.changed);
+        let updated = update.guest;
 
         assert_eq!(updated.permit_flags, new_permit_flags);
         assert_eq!(updated.deny_flags, new_deny_flags);
@@ -706,8 +792,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            vec![],
-            vec![],
+            replacing(vec![], vec![]),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -757,8 +842,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            vec![],
-            vec![],
+            replacing(vec![], vec![]),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -808,8 +892,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            vec![],
-            vec![],
+            replacing(vec![], vec![]),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -855,8 +938,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            vec![],
-            vec![],
+            replacing(vec![], vec![]),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -906,8 +988,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            vec![],
-            vec![],
+            replacing(vec![], vec![]),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -975,8 +1056,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            vec![],
-            vec![],
+            replacing(vec![], vec![]),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -1039,8 +1119,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            vec![],
-            vec![],
+            replacing(vec![], vec![]),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -1088,7 +1167,11 @@ mod tests {
             MockGuestUserOnAccountFetching::with_single_record(
                 guest_user_on_account.clone(),
             );
-        let guest_user_updating = MockGuestUserOnAccountUpdating::new();
+        let guest_user_updating =
+            MockGuestUserOnAccountUpdating::with_current_flags(GuestFlags {
+                permit: guest_user_on_account.permit_flags.clone(),
+                deny: guest_user_on_account.deny_flags.clone(),
+            });
 
         let account_fetching_repo =
             Box::new(&account_fetching as &dyn AccountFetching);
@@ -1103,8 +1186,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            vec![],
-            vec![],
+            replacing(vec![], vec![]),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -1113,10 +1195,9 @@ mod tests {
 
         assert!(result.is_ok());
 
-        let updated = match result.unwrap() {
-            UpdatingResponseKind::Updated(record) => record,
-            _ => panic!("Expected Updated response"),
-        };
+        let update = result.unwrap();
+        assert!(update.changed);
+        let updated = update.guest;
 
         assert!(updated.permit_flags.is_empty());
         assert!(updated.deny_flags.is_empty());
@@ -1219,8 +1300,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            new_permit_flags.clone(),
-            new_deny_flags.clone(),
+            replacing(new_permit_flags.clone(), new_deny_flags.clone()),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -1229,10 +1309,9 @@ mod tests {
 
         assert!(result.is_ok());
 
-        let updated = match result.unwrap() {
-            UpdatingResponseKind::Updated(record) => record,
-            _ => panic!("Expected Updated response"),
-        };
+        let update = result.unwrap();
+        assert!(update.changed);
+        let updated = update.guest;
 
         assert_eq!(updated.permit_flags, new_permit_flags);
         assert_eq!(updated.deny_flags, new_deny_flags);
@@ -1277,8 +1356,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            vec![],
-            vec![],
+            replacing(vec![], vec![]),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -1339,8 +1417,7 @@ mod tests {
             guest_role_id,
             account_id,
             None,
-            vec!["flag1".to_string()],
-            vec![],
+            replacing(vec!["flag1".to_string()], vec![]),
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
@@ -1370,7 +1447,7 @@ mod tests {
         guest_fetching: &MockGuestUserOnAccountFetching,
         guest_email: Option<&str>,
         permit_flags: Vec<String>,
-    ) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors> {
+    ) -> Result<GuestFlagsUpdate, MappedErrors> {
         let tenant_id = Uuid::new_v4();
         let account_id = guest_fetching
             .records
@@ -1392,8 +1469,7 @@ mod tests {
             Uuid::new_v4(),
             account_id,
             guest_email.map(|email| Email::from_string(email.into()).unwrap()),
-            permit_flags,
-            vec![],
+            replacing(permit_flags, vec![]),
             Box::new(&account_fetching as &dyn AccountFetching),
             Box::new(guest_fetching as &dyn GuestUserOnAccountFetching),
             Box::new(&guest_updating as &dyn GuestUserOnAccountUpdating),
@@ -1438,9 +1514,8 @@ mod tests {
         )
         .await?;
 
-        let UpdatingResponseKind::Updated(updated) = response else {
-            panic!("expected the guest to be updated");
-        };
+        assert!(response.changed);
+        let updated = response.guest;
         assert_eq!(updated.guest_user_id, guest_02_id);
         assert_eq!(updated.permit_flags, vec!["feature-01"]);
 
@@ -1492,9 +1567,8 @@ mod tests {
             update_with_email(&fetching, None, vec!["alpha".to_string()])
                 .await?;
 
-        let UpdatingResponseKind::Updated(updated) = response else {
-            panic!("expected the guest to be updated");
-        };
+        assert!(response.changed);
+        let updated = response.guest;
         assert_eq!(updated.guest_user_id, guest_id);
         assert_eq!(updated.permit_flags, vec!["alpha"]);
 
@@ -1520,8 +1594,7 @@ mod tests {
                 Some(
                     Email::from_string("guest-01@example.com".into()).unwrap(),
                 ),
-                permit_flags,
-                deny_flags,
+                replacing(permit_flags, deny_flags),
                 Box::new(&repositories as &dyn AccountFetching),
                 Box::new(&repositories as &dyn GuestUserOnAccountFetching),
                 Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
@@ -1553,8 +1626,7 @@ mod tests {
             Uuid::new_v4(),
             account_id,
             None,
-            vec!["a,b".to_string()],
-            vec![],
+            replacing(vec!["a,b".to_string()], vec![]),
             Box::new(&repositories as &dyn AccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
@@ -1564,5 +1636,195 @@ mod tests {
 
         assert!(error.has_str_code(NativeErrorCodes::MYC00019.as_str()));
         assert!(!error.has_str_code(NativeErrorCodes::MYC00045.as_str()));
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? Partial changes and no-op updates
+    // ? -----------------------------------------------------------------------
+
+    struct SingleGuestUpdate {
+        guest_user_id: Uuid,
+        account_id: Uuid,
+        result: Result<GuestFlagsUpdate, MappedErrors>,
+    }
+
+    async fn update_single_guest(
+        guest_updating: &MockGuestUserOnAccountUpdating,
+        flags_change_request: GuestFlagsChangeRequest,
+    ) -> SingleGuestUpdate {
+        let tenant_id = Uuid::new_v4();
+        let account_id = Uuid::new_v4();
+        let guest_user_id = Uuid::new_v4();
+
+        let account_fetching =
+            MockAccountFetching::with_account(create_subscription_account(
+                account_id,
+                tenant_id,
+                Some(VerboseStatus::Verified),
+            ));
+        let guest_fetching = MockGuestUserOnAccountFetching::with_single_record(
+            create_guest_user_on_account(
+                guest_user_id,
+                account_id,
+                guest_updating.current_flags.permit.clone(),
+                guest_updating.current_flags.deny.clone(),
+            ),
+        );
+
+        let result = update_flags_from_subscription_account(
+            subscriptions_manager_on(tenant_id, account_id),
+            tenant_id,
+            Uuid::new_v4(),
+            account_id,
+            None,
+            flags_change_request,
+            Box::new(&account_fetching as &dyn AccountFetching),
+            Box::new(&guest_fetching as &dyn GuestUserOnAccountFetching),
+            Box::new(guest_updating as &dyn GuestUserOnAccountUpdating),
+        )
+        .await;
+
+        SingleGuestUpdate {
+            guest_user_id,
+            account_id,
+            result,
+        }
+    }
+
+    fn adding_permit_flags(values: &[&str]) -> GuestFlagsChangeRequest {
+        GuestFlagsChangeRequest {
+            add: RequestedGuestFlags {
+                permit: Some(
+                    values.iter().map(|value| value.to_string()).collect(),
+                ),
+                deny: None,
+            },
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_partial_add_calls_change_flags_with_partial(
+    ) -> Result<(), MappedErrors> {
+        let guest_updating =
+            MockGuestUserOnAccountUpdating::with_current_flags(GuestFlags {
+                permit: vec!["alpha".to_string()],
+                deny: vec!["beta".to_string()],
+            });
+
+        let update = update_single_guest(
+            &guest_updating,
+            adding_permit_flags(&["gamma", "alpha"]),
+        )
+        .await;
+        let response = update.result?;
+
+        assert_eq!(
+            guest_updating.calls(),
+            vec![(
+                update.guest_user_id,
+                update.account_id,
+                GuestFlagsChange::Partial {
+                    add: GuestFlags {
+                        permit: vec!["gamma".to_string(), "alpha".to_string()],
+                        deny: vec![],
+                    },
+                    remove: GuestFlags::default(),
+                },
+            )]
+        );
+        assert!(response.changed);
+        assert_eq!(response.guest.permit_flags, vec!["alpha", "gamma"]);
+        assert_eq!(response.guest.deny_flags, vec!["beta"]);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_no_op_succeeds_unchanged(
+    ) -> Result<(), MappedErrors> {
+        let guest_updating =
+            MockGuestUserOnAccountUpdating::with_current_flags(GuestFlags {
+                permit: vec!["alpha".to_string()],
+                deny: vec![],
+            });
+        let removing_absent_flag = GuestFlagsChangeRequest {
+            remove: RequestedGuestFlags {
+                permit: Some(vec!["zzz".to_string()]),
+                deny: None,
+            },
+            ..Default::default()
+        };
+
+        let response =
+            update_single_guest(&guest_updating, removing_absent_flag)
+                .await
+                .result?;
+
+        assert!(!response.changed);
+        assert_eq!(response.guest.permit_flags, vec!["alpha"]);
+        assert!(response.guest.deny_flags.is_empty());
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_refuses_mixed_forms_before_any_repository_call()
+    {
+        let tenant_id = Uuid::new_v4();
+        let account_id = Uuid::new_v4();
+        let repositories = UnreachableRepositories;
+        let mut mixed = adding_permit_flags(&["alpha"]);
+        mixed.replace.deny = Some(vec![]);
+
+        let error = update_flags_from_subscription_account(
+            subscriptions_manager_on(tenant_id, account_id),
+            tenant_id,
+            Uuid::new_v4(),
+            account_id,
+            None,
+            mixed,
+            Box::new(&repositories as &dyn AccountFetching),
+            Box::new(&repositories as &dyn GuestUserOnAccountFetching),
+            Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(error.has_str_code(NativeErrorCodes::MYC00048.as_str()));
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_unauthorised_caller_with_mixed_forms_gets_privilege_error(
+    ) {
+        let tenant_id = Uuid::new_v4();
+        let account_id = Uuid::new_v4();
+        let repositories = UnreachableRepositories;
+        let read_only_profile = create_profile_with_permissions(
+            tenant_id,
+            account_id,
+            Uuid::new_v4(),
+            "SubscriptionsManager",
+            Permission::Read,
+        );
+        let mut mixed = adding_permit_flags(&["alpha"]);
+        mixed.replace.permit = Some(vec!["beta".to_string()]);
+
+        let error = update_flags_from_subscription_account(
+            read_only_profile,
+            tenant_id,
+            Uuid::new_v4(),
+            account_id,
+            None,
+            mixed,
+            Box::new(&repositories as &dyn AccountFetching),
+            Box::new(&repositories as &dyn GuestUserOnAccountFetching),
+            Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(error.has_str_code(NativeErrorCodes::MYC00019.as_str()));
+        assert!(!error.has_str_code(NativeErrorCodes::MYC00048.as_str()));
     }
 }

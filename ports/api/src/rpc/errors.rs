@@ -40,7 +40,7 @@ pub fn mapped_errors_to_jsonrpc_error(err: MappedErrors) -> JsonRpcError {
             409
         } else if err.is_in(vec![
             MYC00005, MYC00006, MYC00008, MYC00009, MYC00011, MYC00013,
-            MYC00016, MYC00021, MYC00022, MYC00023, MYC00035,
+            MYC00016, MYC00021, MYC00022, MYC00023, MYC00035, MYC00048,
         ]) {
             types::codes::INVALID_PARAMS
         } else if err.is_in(vec![MYC00019, MYC00020, MYC00036, MYC00037]) {
@@ -82,6 +82,14 @@ mod tests {
         assert_eq!(
             rpc_code_of(NativeErrorCodes::MYC00037),
             types::codes::FORBIDDEN
+        );
+    }
+
+    #[test]
+    fn invalid_guest_flags_change_is_an_invalid_params_error() {
+        assert_eq!(
+            rpc_code_of(NativeErrorCodes::MYC00048),
+            types::codes::INVALID_PARAMS
         );
     }
 }

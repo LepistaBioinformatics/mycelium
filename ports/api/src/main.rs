@@ -1,3 +1,4 @@
+mod affected_profiles;
 mod announce_license_verification_policy;
 mod announce_staff_bootstrap_status;
 mod callback_engines;
@@ -22,11 +23,11 @@ mod otel;
 mod override_standalone_secrets;
 #[cfg(feature = "federation")]
 mod prepare_instance_federation;
+mod profile_cache;
 mod profile_signing;
 mod propagate_declared_roles_at_boot;
 mod rate_limit;
 mod rest;
-mod revoke_federated_access;
 mod router;
 mod rpc;
 mod serve_gateway;
@@ -101,6 +102,7 @@ use otel::initialize_otel;
 use override_standalone_secrets::override_standalone_secrets;
 #[cfg(feature = "federation")]
 use prepare_instance_federation::prepare_instance_federation;
+use profile_cache::{warm_profile_cache_connection, ProfileCacheEviction};
 use profile_signing::prepare_profile_signing;
 use propagate_declared_roles_at_boot::propagate_declared_roles_at_boot;
 use rate_limit::{
@@ -418,6 +420,24 @@ pub async fn main() -> std::io::Result<()> {
         .await;
 
     // ? -----------------------------------------------------------------------
+    // ? PREPARE THE PROFILE CACHE
+    //
+    // One eviction handle for the whole process (PCE). The KV connections are
+    // opened here, on the main runtime, so that no actix worker owns them.
+    // Non-fatal: a KV store that is down only disables the cache.
+    // ? -----------------------------------------------------------------------
+    info!("Preparing the profile cache");
+
+    let profile_cache_eviction = web::Data::new(ProfileCacheEviction::new(
+        modules.kv_module.clone(),
+        config.api.cache.profile_ttl.unwrap_or(60),
+    ));
+
+    warm_profile_cache_connection(&modules.kv_module)
+        .instrument(span.to_owned())
+        .await;
+
+    // ? -----------------------------------------------------------------------
     // ? BUILD THE LOGIN LOCATION RESOLVER
     //
     // Opened once at boot: a configured but unreadable GeoIP database fails
@@ -454,6 +474,7 @@ pub async fn main() -> std::io::Result<()> {
                 StaffBootstrapClaimed::default(),
             ),
             license_verification,
+            profile_cache_eviction,
         },
         content: ServedContent {
             redoc_config,

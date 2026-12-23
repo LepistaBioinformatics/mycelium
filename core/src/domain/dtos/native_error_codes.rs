@@ -390,6 +390,15 @@ pub enum NativeErrorCodes {
     /// is_native: true
     ///
     MYC00047,
+
+    ///
+    /// code: "MYC00048",
+    /// message: "Invalid guest flags change.",
+    /// details: "Dispatched when a guest flag update mixes the replacing lists (`permitFlags`, `denyFlags`) with the partial lists (`addPermitFlags`, `removePermitFlags`, `addDenyFlags`, `removeDenyFlags`), names the same flag in the add and the remove list of one kind, sends more than 256 items in one list, or sends a flag to remove that is empty or longer than 256 characters. Nothing is read or stored.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00048,
 }
 
 impl NativeErrorCodes {
@@ -454,6 +463,7 @@ impl NativeErrorCodes {
             Self::MYC00045 => "MYC00045",
             Self::MYC00046 => "MYC00046",
             Self::MYC00047 => "MYC00047",
+            Self::MYC00048 => "MYC00048",
         }
     }
 
@@ -709,6 +719,12 @@ impl NativeErrorCodes {
                 "Rate limit backend unavailable.".to_string(),
                 true,
             )?.with_details("Dispatched when `api.rateLimit.failureMode` is `closed` and the rate limit storage cannot answer in time. The request is not forwarded. Returned with HTTP 503.".to_string())),
+            Self::MYC00048 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                48,
+                "Invalid guest flags change.".to_string(),
+                true,
+            )?.with_details("Dispatched when a guest flag update mixes the replacing lists (`permitFlags`, `denyFlags`) with the partial lists (`addPermitFlags`, `removePermitFlags`, `addDenyFlags`, `removeDenyFlags`), names the same flag in the add and the remove list of one kind, sends more than 256 items in one list, or sends a flag to remove that is empty or longer than 256 characters. Nothing is read or stored.".to_string())),
         }
     }
 

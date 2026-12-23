@@ -1,3 +1,4 @@
+mod build_artifact_connection;
 mod build_rate_limit_connection;
 mod decode_consume_reply;
 mod kv_artifact_read;

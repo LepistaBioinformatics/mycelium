@@ -134,7 +134,7 @@ When you use `--verbose`, events are grouped into **cycles**. A new cycle starts
   - `identity.jwks` → then `identity.jwks outcome=from_cache` or `outcome=resolved`
   - `identity.email` → then optional `identity.email.cache cache_hit=true/false` → then `identity.email outcome=from_cache` or `outcome=resolved`
   - `identity.external outcome=ok`
-  - `identity.profile` → optional `identity.profile.cache cache_hit=true/false` → `identity.profile outcome=from_cache` or `outcome=resolved`
+  - `identity.profile` → optional `identity.profile.cache outcome=hit/miss/stale/error` → `identity.profile outcome=from_cache` or `outcome=resolved`
 
 ### Interpreting cache behaviour
 
@@ -147,8 +147,11 @@ When you use `--verbose`, events are grouped into **cycles**. A new cycle starts
   - `identity.email.cache cache_hit=false` then `identity.email outcome=resolved`: Email was fetched via userinfo and then cached.
 
 - **Profile**
-  - `identity.profile.cache cache_hit=true` then `identity.profile outcome=from_cache`: Profile was taken from cache.
-  - `identity.profile.cache cache_hit=false` then `identity.profile outcome=resolved`: Profile was loaded from the datastore and then cached.
+  - `identity.profile.cache outcome=hit` then `identity.profile outcome=from_cache`: Profile was taken from cache.
+  - `identity.profile.cache outcome=miss` then `identity.profile outcome=resolved`: Profile was loaded from the datastore and then cached.
+  - `identity.profile.cache outcome=stale` then `identity.profile outcome=resolved`: A cached entry existed, but the user's profile was evicted after it was written (see [Profile cache](./04-configuration.md#profile-cache)). The profile was loaded from the datastore and cached again.
+  - `identity.profile.cache outcome=error` then `identity.profile outcome=resolved`: The cache could not be read. The profile was loaded from the datastore and not cached.
+  - `identity.profile.cache outcome=evicted` (with `count`): Emitted outside the request cycle, when a profile-affecting change evicts cached profiles. An eviction that fails logs `outcome=error` instead; the change itself still succeeds.
 
 Comparing cycles (e.g. first request vs later requests) shows whether later requests use the cache (more `from_cache` and `cache_hit=true`), which is expected after the first successful resolution.
 

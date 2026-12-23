@@ -1,6 +1,8 @@
 use crate::dtos::MyceliumProfileData;
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{post, web, Responder};
 use myc_core::use_cases::role_scoped::beginner::guest_user::accept_invitation;
 use myc_http_tools::{
@@ -72,8 +74,11 @@ pub async fn accept_invitation_url(
     query: web::Query<(Uuid, String, u8)>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (account_id, guest_role_name, permission) = query.into_inner();
+
+    let affected = AffectedProfiles::of_owners(&profile.owners);
 
     match accept_invitation(
         profile.to_profile(),
@@ -84,7 +89,10 @@ pub async fn accept_invitation_url(
     )
     .await
     {
-        Ok(response) => updating_response_kind(response),
+        Ok(response) => {
+            affected.evict(&eviction).await;
+            updating_response_kind(response)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }

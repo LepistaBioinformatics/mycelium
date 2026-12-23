@@ -12,7 +12,9 @@ use super::super::{
     },
     types::{self, JsonRpcError},
 };
+use crate::affected_profiles::AffectedProfiles;
 use crate::dtos::MyceliumProfileData;
+use crate::profile_cache::ProfileCacheEviction;
 
 use crate::models::active_backend_modules::SqlAppModule;
 use actix_web::web;
@@ -37,6 +39,7 @@ fn parse_system_actor(s: &str) -> Option<SystemActor> {
 pub async fn dispatch_managers(
     profile: &MyceliumProfileData,
     app_module: &web::Data<SqlAppModule>,
+    eviction: Option<&ProfileCacheEviction>,
     method: &str,
     params: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, JsonRpcError> {
@@ -141,6 +144,9 @@ pub async fn dispatch_managers(
             let p: DeleteTenantParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
+            let affected =
+                AffectedProfiles::of_tenant_owners(app_module.get_ref(), p.id)
+                    .await;
             let result = delete_tenant(
                 profile.to_profile(),
                 p.id,
@@ -149,12 +155,16 @@ pub async fn dispatch_managers(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             delete_response_kind_to_result(result)
         }
         method_names::MANAGERS_TENANTS_INCLUDE_TENANT_OWNER => {
             let p: IncludeTenantOwnerParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
+            let affected =
+                AffectedProfiles::of_user(app_module.get_ref(), p.owner_id)
+                    .await;
             let result = include_tenant_owner(
                 profile.to_profile(),
                 p.id,
@@ -164,12 +174,16 @@ pub async fn dispatch_managers(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             create_response_kind_to_result(result)
         }
         method_names::MANAGERS_TENANTS_EXCLUDE_TENANT_OWNER => {
             let p: ExcludeTenantOwnerParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
+            let affected =
+                AffectedProfiles::of_user(app_module.get_ref(), p.owner_id)
+                    .await;
             let result = exclude_tenant_owner(
                 profile.to_profile(),
                 p.id,
@@ -179,6 +193,7 @@ pub async fn dispatch_managers(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
+            affected.evict_if_registered(eviction).await;
             delete_response_kind_to_result(result)
         }
         _ => Err(JsonRpcError {

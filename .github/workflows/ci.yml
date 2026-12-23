@@ -155,6 +155,15 @@ jobs:
           cargo test --locked -p mycelium-postgres-kv --test rate_limit_postgres --test rate_limit_parity
           cargo test --locked -p mycelium-memory-db -p mycelium-api rate_limit
 
+      - name: Run profile cache generation tests against Redis and Postgres
+        env:
+          MYC_TEST_REDIS_URL: redis://localhost:6379
+          MYC_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          MYC_TEST_REQUIRE_LIVE: "1"
+        run: |
+          cargo test --locked -p mycelium-key-value --test profile_generation_redis
+          cargo test --locked -p mycelium-postgres-kv --test profile_generation_postgres
+
   rate-limit-feature-off:
     name: Rate limit feature off (no-limits regression)
     runs-on: ubuntu-latest

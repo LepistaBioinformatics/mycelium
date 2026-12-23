@@ -17,7 +17,6 @@ mod peer_tombstone_sender;
 mod peer_vocabulary_reader;
 mod request_nonce_registration;
 mod revocation_outbox;
-mod revocation_subjects_fetching;
 mod subject_standing_fetching;
 mod tombstone_registration;
 
@@ -40,6 +39,5 @@ pub use peer_tombstone_sender::*;
 pub use peer_vocabulary_reader::*;
 pub use request_nonce_registration::*;
 pub use revocation_outbox::*;
-pub use revocation_subjects_fetching::*;
 pub use subject_standing_fetching::*;
 pub use tombstone_registration::*;

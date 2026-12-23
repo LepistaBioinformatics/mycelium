@@ -14,8 +14,9 @@ use super::super::{
     },
     types::{self, JsonRpcError},
 };
+use crate::affected_profiles::AffectedProfiles;
 use crate::dtos::MyceliumProfileData;
-use crate::revoke_federated_access::FederatedAccessRevocation;
+use crate::profile_cache::ProfileCacheEviction;
 
 use crate::models::active_backend_modules::SqlAppModule;
 use actix_web::web;
@@ -32,6 +33,7 @@ use shaku::HasComponent;
 pub async fn dispatch_guest_manager(
     profile: &MyceliumProfileData,
     app_module: &web::Data<SqlAppModule>,
+    eviction: Option<&ProfileCacheEviction>,
     method: &str,
     params: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, JsonRpcError> {
@@ -77,7 +79,7 @@ pub async fn dispatch_guest_manager(
             let p: DeleteGuestRoleParams =
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
-            let revocation = FederatedAccessRevocation::of_guest_role(
+            let affected = AffectedProfiles::of_guest_role(
                 app_module.get_ref(),
                 p.guest_role_id,
             )
@@ -90,7 +92,10 @@ pub async fn dispatch_guest_manager(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict_if_registered(eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             delete_response_kind_to_result(result)
         }
         method_names::GUEST_MANAGER_GUEST_ROLES_UPDATE_NAME_AND_DESCRIPTION => {
@@ -115,7 +120,7 @@ pub async fn dispatch_guest_manager(
                 serde_json::from_value(params.ok_or_else(params_required)?)
                     .map_err(|e| invalid_params(e.to_string()))?;
             let permission = Permission::from_i32(p.permission);
-            let revocation = FederatedAccessRevocation::of_guest_role(
+            let affected = AffectedProfiles::of_guest_role(
                 app_module.get_ref(),
                 p.guest_role_id,
             )
@@ -130,7 +135,10 @@ pub async fn dispatch_guest_manager(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict_if_registered(eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             updating_response_kind_to_result(result)
         }
         method_names::GUEST_MANAGER_GUEST_ROLES_INSERT_ROLE_CHILD => {

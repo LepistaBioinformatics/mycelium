@@ -1,6 +1,8 @@
 use crate::dtos::{MyceliumProfileData, TenantData};
 
+use crate::affected_profiles::AffectedProfiles;
 use crate::models::active_backend_modules::SqlAppModule;
+use crate::profile_cache::ProfileCacheEviction;
 use actix_web::{post, web, HttpResponse, Responder};
 use myc_core::{
     domain::dtos::guest_user::GuestUser, models::AccountLifeCycle,
@@ -103,6 +105,7 @@ pub async fn guest_to_children_account_url(
     profile: MyceliumProfileData,
     life_cycle_settings: web::Data<AccountLifeCycle>,
     sql_app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (account_id, role_id) = path.to_owned();
 
@@ -113,6 +116,8 @@ pub async fn guest_to_children_account_url(
         }
         Ok(res) => res,
     };
+
+    let affected = AffectedProfiles::of_email(email.email());
 
     match guest_to_children_account(
         profile.to_profile(),
@@ -129,7 +134,10 @@ pub async fn guest_to_children_account_url(
     )
     .await
     {
-        Ok(res) => get_or_create_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            get_or_create_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }

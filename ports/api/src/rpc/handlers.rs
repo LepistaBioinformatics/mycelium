@@ -13,6 +13,7 @@ use super::{
 };
 use crate::{
     dtos::MyceliumProfileData, openapi_processor::ServiceOpenApiSchema,
+    profile_cache::ProfileCacheEviction,
 };
 
 use crate::models::active_backend_modules::SqlAppModule;
@@ -34,6 +35,7 @@ async fn process_single_request(
     life_cycle_settings: Option<&web::Data<AccountLifeCycle>>,
     mem_module: Option<&web::Data<MemDbAppModule>>,
     tools_schema: Option<&web::Data<ServiceOpenApiSchema>>,
+    eviction: Option<&ProfileCacheEviction>,
     request: JsonRpcRequest,
 ) -> JsonRpcResponse {
     let method = request.method.as_str();
@@ -69,6 +71,7 @@ async fn process_single_request(
             dispatch_beginners(
                 profile,
                 app_module,
+                eviction,
                 req,
                 life_cycle_settings,
                 &request.method,
@@ -80,6 +83,7 @@ async fn process_single_request(
             dispatch_managers(
                 profile,
                 app_module,
+                eviction,
                 &request.method,
                 request.params.clone(),
             )
@@ -98,6 +102,7 @@ async fn process_single_request(
             dispatch_account_manager(
                 profile,
                 app_module,
+                eviction,
                 life_cycle_settings,
                 &request.method,
                 request.params.clone(),
@@ -125,6 +130,7 @@ async fn process_single_request(
             dispatch_guest_manager(
                 profile,
                 app_module,
+                eviction,
                 &request.method,
                 request.params.clone(),
             )
@@ -134,6 +140,7 @@ async fn process_single_request(
             dispatch_subscriptions_manager(
                 profile,
                 app_module,
+                eviction,
                 life_cycle_settings,
                 &request.method,
                 request.params.clone(),
@@ -154,6 +161,7 @@ async fn process_single_request(
             dispatch_tenant_manager(
                 profile,
                 app_module,
+                eviction,
                 life_cycle_settings,
                 &request.method,
                 request.params.clone(),
@@ -164,6 +172,7 @@ async fn process_single_request(
             dispatch_tenant_owner(
                 profile,
                 app_module,
+                eviction,
                 life_cycle_settings,
                 &request.method,
                 request.params.clone(),
@@ -174,6 +183,7 @@ async fn process_single_request(
             dispatch_users_manager(
                 profile,
                 app_module,
+                eviction,
                 &request.method,
                 request.params.clone(),
             )
@@ -199,6 +209,7 @@ async fn process_single_request(
             dispatch_staff(
                 profile,
                 app_module,
+                eviction,
                 life_cycle_settings,
                 req,
                 &request.method,
@@ -284,6 +295,14 @@ async fn resolve_rpc_profile(
     }
 }
 
+/// The profile cache eviction registered at boot, if any
+fn registered_profile_cache_eviction(
+    req: &HttpRequest,
+) -> Option<&ProfileCacheEviction> {
+    req.app_data::<web::Data<ProfileCacheEviction>>()
+        .map(|data| data.get_ref())
+}
+
 #[post("")]
 pub async fn admin_jsonrpc_post(
     req: HttpRequest,
@@ -301,6 +320,8 @@ pub async fn admin_jsonrpc_post(
         Ok(profile) => profile,
         Err(err) => return err.error_response(),
     };
+
+    let eviction = registered_profile_cache_eviction(&req);
 
     let value: serde_json::Value = match serde_json::from_slice(&body) {
         Ok(v) => v,
@@ -342,6 +363,7 @@ pub async fn admin_jsonrpc_post(
             Some(&life_cycle_settings),
             Some(&mem_module),
             Some(&tools_schema),
+            eviction,
             request,
         )
         .await;
@@ -398,6 +420,7 @@ pub async fn admin_jsonrpc_post(
                     Some(&life_cycle_settings),
                     Some(&mem_module),
                     Some(&tools_schema),
+                    eviction,
                     request,
                 )
                 .await;
@@ -411,6 +434,7 @@ pub async fn admin_jsonrpc_post(
                 Some(&life_cycle_settings),
                 Some(&mem_module),
                 Some(&tools_schema),
+                eviction,
                 request,
             )
             .await;

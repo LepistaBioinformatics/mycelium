@@ -23,6 +23,7 @@ mod message;
 mod notification_dispatch;
 mod optional_written_by_parser;
 mod profile;
+mod profile_subjects;
 mod resource_audit_log;
 mod tenant;
 mod tenant_tag;
@@ -51,6 +52,7 @@ use login_tracking::*;
 pub use message::*;
 use optional_written_by_parser::*;
 use profile::*;
+use profile_subjects::*;
 use tenant::*;
 use tenant_tag::*;
 use token::*;
@@ -97,7 +99,7 @@ module! {
             GrantTranslationReadSqlDbRepository,
             GrantTranslationWriteSqlDbRepository,
             RevocationOutboxSqlDbRepository,
-            RevocationSubjectsFetchingSqlDbRepository,
+            ProfileSubjectsFetchingSqlDbRepository,
             SubjectStandingFetchingSqlDbRepository,
             TombstoneRegistrationSqlDbRepository,
             GuestRoleDeletionSqlDbRepository,

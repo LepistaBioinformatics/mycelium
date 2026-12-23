@@ -1,19 +1,21 @@
 //! Guest flags through SQLite: addressing one guest by email and reading the
-//! flags back in the per-account listing (#264)
+//! flags back in the per-account listing (#264); changed in place under the
+//! write lock (#281)
 
 use super::*;
 use crate::{
     repositories::guest_role::GuestRoleRegistrationSqlDbRepository,
-    schema::account,
+    schema::{account, guest_user_on_account},
     test_support::{setup_temp_db, TempDb},
-    types::{naive_timestamp_to_text, uuid_to_text},
+    types::{naive_timestamp_to_text, string_array_from_text, uuid_to_text},
 };
 
 use chrono::{Local, Utc};
-use diesel::prelude::*;
+use diesel::{connection::SimpleConnection, prelude::*, sql_types::BigInt};
 use myc_core::domain::{
     dtos::{
         email::Email,
+        guest_flags_change::{GuestFlags, GuestFlagsChange},
         guest_role::{GuestRole, Permission},
         guest_user::GuestUser,
         guest_user_on_account::GuestUserOnAccount,
@@ -31,6 +33,7 @@ use mycelium_base::{
     },
     utils::errors::MappedErrors,
 };
+use std::sync::Arc;
 use uuid::Uuid;
 
 struct Guests {
@@ -237,4 +240,246 @@ async fn lists_guests_with_their_flags_on_the_account(
     assert_eq!(flags_of(guests.guest_02_id), (Some(vec![]), Some(vec![])));
 
     Ok(())
+}
+
+// ? ----------------------------------------------------------------------------
+// ? Flags changed in place (#281)
+// ? ----------------------------------------------------------------------------
+
+fn strings(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| value.to_string()).collect()
+}
+
+fn guest_flags(permit: &[&str], deny: &[&str]) -> GuestFlags {
+    GuestFlags {
+        permit: strings(permit),
+        deny: strings(deny),
+    }
+}
+
+fn partial(
+    add: (&[&str], &[&str]),
+    remove: (&[&str], &[&str]),
+) -> GuestFlagsChange {
+    GuestFlagsChange::Partial {
+        add: guest_flags(add.0, add.1),
+        remove: guest_flags(remove.0, remove.1),
+    }
+}
+
+async fn change_flags(
+    guests: &Guests,
+    guest_user_id: Uuid,
+    change: GuestFlagsChange,
+) -> Result<UpdatingResponseKind<GuestUserOnAccount>, MappedErrors> {
+    GuestUserOnAccountUpdatingSqlDbRepository {
+        db_config: guests.db.provider.clone(),
+    }
+    .change_flags(guest_user_id, guests.account_id, change)
+    .await
+}
+
+/// The lists as stored, `NULL` kept apart from an empty list
+fn stored_flags(
+    guests: &Guests,
+    guest_user_id: Uuid,
+) -> (Option<Vec<String>>, Option<Vec<String>>) {
+    let (permit_flags, deny_flags) = guest_user_on_account::table
+        .filter(
+            guest_user_on_account::guest_user_id
+                .eq(uuid_to_text(&guest_user_id)),
+        )
+        .filter(
+            guest_user_on_account::account_id
+                .eq(uuid_to_text(&guests.account_id)),
+        )
+        .select((
+            guest_user_on_account::permit_flags,
+            guest_user_on_account::deny_flags,
+        ))
+        .first::<(Option<String>, Option<String>)>(
+            &mut guests.db.provider.get_pool().get().unwrap(),
+        )
+        .unwrap();
+    let decode = |stored: Option<String>| {
+        stored.map(|text| string_array_from_text(&text).unwrap())
+    };
+
+    (decode(permit_flags), decode(deny_flags))
+}
+
+#[derive(QueryableByName)]
+struct WriteCount {
+    #[diesel(sql_type = BigInt)]
+    writes: i64,
+}
+
+/// Count every later write of `guest_user_on_account` through a trigger
+fn count_flag_writes(guests: &Guests) {
+    guests
+        .db
+        .provider
+        .get_pool()
+        .get()
+        .unwrap()
+        .batch_execute(
+            "CREATE TABLE flag_writes (writes INTEGER NOT NULL);
+             INSERT INTO flag_writes VALUES (0);
+             CREATE TRIGGER count_flag_writes
+             AFTER UPDATE ON guest_user_on_account
+             BEGIN UPDATE flag_writes SET writes = writes + 1; END;",
+        )
+        .unwrap();
+}
+
+fn flag_writes(guests: &Guests) -> i64 {
+    diesel::sql_query("SELECT writes FROM flag_writes")
+        .get_result::<WriteCount>(
+            &mut guests.db.provider.get_pool().get().unwrap(),
+        )
+        .unwrap()
+        .writes
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn concurrent_partial_adds_never_lose_a_flag() -> Result<(), MappedErrors>
+{
+    let guests = Arc::new(two_guests_of_one_role().await);
+    let guest_01_id = guests.guest_01_id;
+    let expected: Vec<String> =
+        (0..50).map(|index| format!("flag-{index:02}")).collect();
+
+    let tasks: Vec<_> = expected
+        .iter()
+        .cloned()
+        .map(|flag| {
+            let guests = guests.clone();
+
+            tokio::spawn(async move {
+                change_flags(
+                    &guests,
+                    guest_01_id,
+                    partial((&[flag.as_str()], &[]), (&[], &[])),
+                )
+                .await
+            })
+        })
+        .collect();
+
+    for task in tasks {
+        let response = task.await.unwrap()?;
+        assert!(matches!(response, UpdatingResponseKind::Updated(..)));
+    }
+
+    let (permit_flags, deny_flags) = stored_flags(&guests, guest_01_id);
+    let mut permit_flags = permit_flags.unwrap();
+    permit_flags.sort();
+
+    assert_eq!(permit_flags, expected);
+    assert_eq!(deny_flags, None);
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn replace_stores_the_lists_and_an_empty_list_as_null(
+) -> Result<(), MappedErrors> {
+    let guests = two_guests_of_one_role().await;
+
+    let response = change_flags(
+        &guests,
+        guests.guest_01_id,
+        GuestFlagsChange::Replace(guest_flags(&["alpha", "beta"], &["gamma"])),
+    )
+    .await?;
+
+    let UpdatingResponseKind::Updated(updated) = response else {
+        panic!("expected the flags to be updated");
+    };
+    assert_eq!(updated.permit_flags, strings(&["alpha", "beta"]));
+    assert_eq!(updated.deny_flags, strings(&["gamma"]));
+
+    let response = change_flags(
+        &guests,
+        guests.guest_01_id,
+        GuestFlagsChange::Replace(guest_flags(&["alpha"], &[])),
+    )
+    .await?;
+
+    assert!(matches!(response, UpdatingResponseKind::Updated(..)));
+    assert_eq!(
+        stored_flags(&guests, guests.guest_01_id),
+        (Some(strings(&["alpha"])), None)
+    );
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn removing_an_absent_flag_writes_nothing() -> Result<(), MappedErrors> {
+    let guests = two_guests_of_one_role().await;
+    set_flags(&guests, guests.guest_01_id, &["alpha"], &["beta"]).await;
+    count_flag_writes(&guests);
+
+    let response = change_flags(
+        &guests,
+        guests.guest_01_id,
+        partial((&[], &[]), (&["absent"], &["absent"])),
+    )
+    .await?;
+
+    let UpdatingResponseKind::NotUpdated(current, _) = response else {
+        panic!("expected the flags to be unchanged");
+    };
+    assert_eq!(current.guest_user_id, guests.guest_01_id);
+    assert_eq!(current.permit_flags, strings(&["alpha"]));
+    assert_eq!(current.deny_flags, strings(&["beta"]));
+    assert_eq!(flag_writes(&guests), 0);
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn partial_remove_keeps_the_other_flags() -> Result<(), MappedErrors> {
+    let guests = two_guests_of_one_role().await;
+    set_flags(
+        &guests,
+        guests.guest_01_id,
+        &["alpha", "beta", "gamma"],
+        &["delta"],
+    )
+    .await;
+
+    let response = change_flags(
+        &guests,
+        guests.guest_01_id,
+        partial((&[], &[]), (&["beta"], &["delta"])),
+    )
+    .await?;
+
+    let UpdatingResponseKind::Updated(updated) = response else {
+        panic!("expected the flags to be updated");
+    };
+    assert_eq!(updated.permit_flags, strings(&["alpha", "gamma"]));
+    assert!(updated.deny_flags.is_empty());
+    assert_eq!(
+        stored_flags(&guests, guests.guest_01_id),
+        (Some(strings(&["alpha", "gamma"])), None)
+    );
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn changing_an_unknown_guest_is_an_error() {
+    let guests = two_guests_of_one_role().await;
+
+    let response = change_flags(
+        &guests,
+        Uuid::new_v4(),
+        partial((&["alpha"], &[]), (&[], &[])),
+    )
+    .await;
+
+    assert!(response.is_err());
 }

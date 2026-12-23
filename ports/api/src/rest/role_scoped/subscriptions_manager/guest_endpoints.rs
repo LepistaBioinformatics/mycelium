@@ -4,12 +4,19 @@ use crate::{
 };
 
 use crate::models::active_backend_modules::SqlAppModule;
-use crate::revoke_federated_access::FederatedAccessRevocation;
+use crate::{
+    affected_profiles::AffectedProfiles, profile_cache::ProfileCacheEviction,
+};
 use actix_web::{delete, get, patch, post, web, HttpResponse, Responder};
 use myc_core::{
     domain::dtos::{
-        email::Email, guest_user::GuestUser,
-        guest_user_on_account::GuestUserOnAccount, profile::LicensedResources,
+        email::Email,
+        guest_flags_change_request::{
+            GuestFlagsChangeRequest, RequestedGuestFlags,
+        },
+        guest_user::GuestUser,
+        guest_user_on_account::GuestUserOnAccount,
+        profile::LicensedResources,
         security_group::PermissionedRole,
     },
     models::AccountLifeCycle,
@@ -25,7 +32,6 @@ use myc_http_tools::{
     wrappers::default_response_to_http_response::{
         delete_response_kind, fetch_many_response_kind,
         get_or_create_response_kind, handle_mapped_error,
-        updating_response_kind,
     },
 };
 use mycelium_base::dtos::PaginatedRecord;
@@ -63,8 +69,51 @@ pub struct UpdateFlagsFromSubscriptionAccountBody {
     /// The email of the guest to update. Required when several guests share
     /// the role on the account.
     email: Option<String>,
+
+    /// Permit flags replacing the current ones. Cannot be combined with the
+    /// partial lists.
     permit_flags: Option<Vec<String>>,
+
+    /// Deny flags replacing the current ones. Cannot be combined with the
+    /// partial lists.
     deny_flags: Option<Vec<String>>,
+
+    /// Permit flags to add to the current ones.
+    #[schema(max_items = 256)]
+    add_permit_flags: Option<Vec<String>>,
+
+    /// Permit flags to remove from the current ones. Absent flags are
+    /// ignored.
+    #[schema(max_items = 256)]
+    remove_permit_flags: Option<Vec<String>>,
+
+    /// Deny flags to add to the current ones.
+    #[schema(max_items = 256)]
+    add_deny_flags: Option<Vec<String>>,
+
+    /// Deny flags to remove from the current ones. Absent flags are ignored.
+    #[schema(max_items = 256)]
+    remove_deny_flags: Option<Vec<String>>,
+}
+
+impl UpdateFlagsFromSubscriptionAccountBody {
+    /// The replacing and partial lists, as sent
+    fn flags_change_request(&self) -> GuestFlagsChangeRequest {
+        GuestFlagsChangeRequest {
+            replace: RequestedGuestFlags {
+                permit: self.permit_flags.to_owned(),
+                deny: self.deny_flags.to_owned(),
+            },
+            add: RequestedGuestFlags {
+                permit: self.add_permit_flags.to_owned(),
+                deny: self.add_deny_flags.to_owned(),
+            },
+            remove: RequestedGuestFlags {
+                permit: self.remove_permit_flags.to_owned(),
+                deny: self.remove_deny_flags.to_owned(),
+            },
+        }
+    }
 }
 
 #[derive(Deserialize, ToSchema, IntoParams)]
@@ -216,6 +265,7 @@ pub async fn guest_user_url(
     profile: MyceliumProfileData,
     life_cycle_settings: web::Data<AccountLifeCycle>,
     sql_app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (account_id, role_id) = path.to_owned();
 
@@ -226,6 +276,8 @@ pub async fn guest_user_url(
         }
         Ok(res) => res,
     };
+
+    let affected = AffectedProfiles::of_email(body.email.to_owned());
 
     match guest_user_to_subscription_account(
         profile.to_profile(),
@@ -242,16 +294,31 @@ pub async fn guest_user_url(
     )
     .await
     {
-        Ok(res) => get_or_create_response_kind(res),
+        Ok(res) => {
+            affected.evict(&eviction).await;
+            get_or_create_response_kind(res)
+        }
         Err(err) => handle_mapped_error(err),
     }
 }
 
-/// Guest a user to work on account.
+/// Update the permit and deny flags of a guest on a subscription account.
 ///
-/// This action gives the ability of the target account (specified through
-/// the `account` argument) to perform actions specified in the `role`
-/// path argument.
+/// The body takes one of two forms, which cannot be mixed:
+///
+/// - Replace: `permitFlags` and `denyFlags` replace the current lists. An
+///   omitted list is replaced by an empty one.
+/// - Partial: `addPermitFlags`, `removePermitFlags`, `addDenyFlags` and
+///   `removeDenyFlags` are merged into the current lists. Removing a flag
+///   the guest does not have is ignored.
+///
+/// `MYC00048` (400) refuses mixing the two forms, a list with more than 256
+/// items, a flag both added and removed in the same kind, and a flag to
+/// remove that is empty or longer than 256 characters. `MYC00045` (400)
+/// refuses added or replacing flags outside the guest flag alphabet.
+///
+/// The response is the guest with its flag lists after the change, also
+/// when the change was a no-op.
 #[utoipa::path(
     patch,
     operation_id = "update_flags_from_subscription_account",
@@ -305,6 +372,7 @@ pub async fn update_flags_from_subscription_account_url(
     body: web::Json<UpdateFlagsFromSubscriptionAccountBody>,
     profile: MyceliumProfileData,
     sql_app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (account_id, role_id) = path.to_owned();
 
@@ -317,14 +385,11 @@ pub async fn update_flags_from_subscription_account_url(
         None => None,
     };
 
-    let permit_flags = body.permit_flags.to_owned().unwrap_or_default();
-    let deny_flags = body.deny_flags.to_owned().unwrap_or_default();
+    let flags_change_request = body.flags_change_request();
 
-    let revocation = FederatedAccessRevocation::of_account(
-        sql_app_module.get_ref(),
-        account_id,
-    )
-    .await;
+    let revocation =
+        AffectedProfiles::of_account(sql_app_module.get_ref(), account_id)
+            .await;
 
     match update_flags_from_subscription_account(
         profile.to_profile(),
@@ -332,17 +397,28 @@ pub async fn update_flags_from_subscription_account_url(
         role_id,
         account_id,
         guest_email,
-        permit_flags,
-        deny_flags,
+        flags_change_request,
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
     )
     .await
     {
-        Ok(res) => {
-            revocation.queue(sql_app_module.get_ref()).await;
-            updating_response_kind(res)
+        Ok(update) => {
+            if update.changed {
+                AffectedProfiles::of_flags_update(
+                    sql_app_module.get_ref(),
+                    body.email.to_owned(),
+                    role_id,
+                )
+                .await
+                .evict(&eviction)
+                .await;
+                revocation
+                    .queue_federated_revocation(sql_app_module.get_ref())
+                    .await;
+            }
+            HttpResponse::Accepted().json(update.guest)
         }
         Err(err) => handle_mapped_error(err),
     }
@@ -396,11 +472,11 @@ pub async fn uninvite_guest_url(
     query: web::Query<GuestUserBody>,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
+    eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
     let (account_id, role_id) = path.to_owned();
 
-    let revocation =
-        FederatedAccessRevocation::of_email(query.email.to_owned());
+    let affected = AffectedProfiles::of_email(query.email.to_owned());
 
     match revoke_user_guest_to_subscription_account(
         profile.to_profile(),
@@ -413,7 +489,10 @@ pub async fn uninvite_guest_url(
     .await
     {
         Ok(res) => {
-            revocation.queue(app_module.get_ref()).await;
+            affected.evict(&eviction).await;
+            affected
+                .queue_federated_revocation(app_module.get_ref())
+                .await;
             delete_response_kind(res)
         }
         Err(err) => handle_mapped_error(err),
