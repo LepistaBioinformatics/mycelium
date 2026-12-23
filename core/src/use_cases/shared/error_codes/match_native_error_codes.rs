@@ -119,7 +119,7 @@ mod tests {
 
         assert!(public.iter().all(|native| !native.is_internal));
         assert!(internal.iter().all(|native| native.is_internal));
-        assert_eq!(public.len(), 38);
+        assert_eq!(public.len(), 39);
         assert_eq!(internal.len(), 7);
 
         Ok(())

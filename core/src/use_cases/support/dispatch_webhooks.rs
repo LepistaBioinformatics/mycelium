@@ -1,3 +1,4 @@
+use super::set_aside_hooks_with_non_literal_secret::set_aside_hooks_with_non_literal_secret;
 use crate::{
     domain::{
         dtos::{
@@ -101,6 +102,13 @@ pub async fn dispatch_webhooks(
     };
 
     tracing::info!("Found {} webhooks to dispatch", hooks.len());
+
+    // ? -----------------------------------------------------------------------
+    // ? Never resolve an env or Vault token stored through the API
+    // ? -----------------------------------------------------------------------
+
+    let (hooks, refused_responses) =
+        set_aside_hooks_with_non_literal_secret(hooks);
 
     // ? -----------------------------------------------------------------------
     // ? Pre-fetch the system DEK once for all webhook secrets
@@ -243,7 +251,7 @@ pub async fn dispatch_webhooks(
     // ? Propagate responses
     // ? -----------------------------------------------------------------------
 
-    let mut responses = Vec::<HookResponse>::new();
+    let mut responses: Vec<HookResponse> = refused_responses;
     for hook_future in join_all(bodies).await {
         let hook_res = match hook_future {
             Ok(res) => res,
