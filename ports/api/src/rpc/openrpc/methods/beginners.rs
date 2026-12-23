@@ -98,7 +98,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Deletes the account associated with the current user. Restricted to the account owner (accountId must match authenticated user's account).",
             "tags": [{ "name": "beginners" }, { "name": "accounts" }],
             "params": [{ "name": "params", "required": true, "schema": delete_my_account_schema }],
-            "result": { "name": "result", "description": "Deletion result (DeletionResponseKind)", "schema": { "type": "object" } },
+            "result": { "name": "result", "description": "null on success (DeletionResponseKind)", "schema": { "type": "null" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
@@ -126,7 +126,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "tags": [{ "name": "beginners" }, { "name": "telegram" }],
             "params": [{ "name": "params", "description": "Tenant and initData", "required": true, "schema": link_telegram_schema }],
             "result": { "name": "result", "description": "null on success", "schema": { "type": "null" } },
-            "errors": [{ "code": -32602, "message": "Invalid params, invalid initData or Telegram not configured for the tenant" }, { "code": -32603, "message": "Already linked or Telegram id in use" }]
+            "errors": [{ "code": -32602, "message": "Invalid params, invalid initData or Telegram not configured for the tenant" }, { "code": 409, "message": "MYC00050: the account already has a Telegram identity, or the Telegram id is linked to another account" }]
         }),
         serde_json::json!({
             "name": method_names::BEGINNERS_TELEGRAM_UNLINK,
@@ -135,7 +135,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "tags": [{ "name": "beginners" }, { "name": "telegram" }],
             "params": [],
             "result": { "name": "result", "description": "null on success", "schema": { "type": "null" } },
-            "errors": [{ "code": -32603, "message": "Telegram identity not linked" }]
+            "errors": [{ "code": -32602, "message": "MYC00051: the account has no Telegram identity" }]
         }),
         serde_json::json!({
             "name": method_names::BEGINNERS_META_UPDATE,
@@ -152,7 +152,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Deletes a metadata key for the current account.",
             "tags": [{ "name": "beginners" }, { "name": "meta" }],
             "params": [{ "name": "params", "description": "Meta key", "required": true, "schema": delete_account_meta_schema }],
-            "result": { "name": "result", "description": "Deletion result (DeletionResponseKind)", "schema": { "type": "object" } },
+            "result": { "name": "result", "description": "The string \"Deleted\" on success, or { \"NotDeleted\": [id, reason] } when nothing was deleted (DeletionResponseKind as serialized by serde)", "schema": { "type": ["string", "object"] } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
@@ -215,7 +215,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Sets the token expiration to now, making it immediately invalid while keeping it visible in the listing.",
             "tags": [{ "name": "beginners" }, { "name": "tokens" }],
             "params": [{ "name": "params", "required": true, "schema": revoke_connection_string_schema }],
-            "result": { "name": "result", "description": "Deletion result (DeletionResponseKind)", "schema": { "type": "object" } },
+            "result": { "name": "result", "description": "null once the expiration is set to now; the token row is kept", "schema": { "type": "null" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
@@ -224,7 +224,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Permanently removes a connection string row owned by the current account.",
             "tags": [{ "name": "beginners" }, { "name": "tokens" }],
             "params": [{ "name": "params", "required": true, "schema": delete_connection_string_schema }],
-            "result": { "name": "result", "description": "Deletion result (DeletionResponseKind)", "schema": { "type": "object" } },
+            "result": { "name": "result", "description": "null once the token row is deleted", "schema": { "type": "null" } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({

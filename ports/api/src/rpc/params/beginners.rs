@@ -138,6 +138,7 @@ pub struct CreateNotificationConnectionStringParams {
     #[schemars(
         description = "Expiration time in seconds. Must be positive and not above the instance maxConnectionStringTtlInDays"
     )]
+    #[schemars(range(min = 1))]
     pub expiration: i64,
     #[schemars(
         description = "Tenant the string is bound to. Required when the service recipientPolicy is tenantMembers"
@@ -199,9 +200,11 @@ pub struct TotpDisableParams {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ListLoginActivityParams {
     #[schemars(description = "Page number, starting at 1 (default 1)")]
+    #[schemars(range(min = 1))]
     pub page: Option<i32>,
 
     #[schemars(description = "Events per page (default 10, at most 100)")]
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
 }
 

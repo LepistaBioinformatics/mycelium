@@ -59,7 +59,9 @@ pub struct ListAccountsByTypeParams {
     pub role_name: Option<String>,
     pub read_role_id: Option<Uuid>,
     pub write_role_id: Option<Uuid>,
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
+    #[schemars(range(min = 0))]
     pub skip: Option<i32>,
 }
 
@@ -206,7 +208,9 @@ pub struct RevokeUserGuestToSubscriptionAccountParams {
 pub struct ListGuestOnSubscriptionAccountParams {
     pub tenant_id: Uuid,
     pub account_id: Uuid,
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
+    #[schemars(range(min = 0))]
     pub skip: Option<i32>,
 }
 
@@ -221,7 +225,9 @@ pub struct SubscriptionsManagerListGuestRolesParams {
     pub name: Option<String>,
     pub slug: Option<String>,
     pub system: Option<bool>,
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
+    #[schemars(range(min = 0))]
     pub skip: Option<i32>,
 }
 

@@ -35,7 +35,9 @@ pub struct ListTenantParams {
             must match the same tag"
     )]
     pub tag_meta: Option<String>,
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
+    #[schemars(range(min = 0))]
     pub skip: Option<i32>,
 }
 

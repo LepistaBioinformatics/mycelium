@@ -209,6 +209,8 @@ pub fn handle_mapped_error(err: MappedErrors) -> HttpResponse {
         (MYC00045, HttpResponse::BadRequest()),
         (MYC00048, HttpResponse::BadRequest()),
         (MYC00049, HttpResponse::PreconditionFailed()),
+        (MYC00050, HttpResponse::Conflict()),
+        (MYC00051, HttpResponse::NotFound()),
     ];
 
     for (code, mut response) in error_maps {
@@ -261,6 +263,8 @@ mod tests {
             (MYC00045, StatusCode::BAD_REQUEST),
             (MYC00048, StatusCode::BAD_REQUEST),
             (MYC00049, StatusCode::PRECONDITION_FAILED),
+            (MYC00050, StatusCode::CONFLICT),
+            (MYC00051, StatusCode::NOT_FOUND),
         ];
 
         for (code, expected) in cases {

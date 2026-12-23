@@ -47,6 +47,48 @@ fn ensure_schema_safe_for_titleizer(value: &mut serde_json::Value) {
     }
 }
 
+/// Rewrites the integer formats schemars emits for Rust integer types
+/// (`uint32`, `uint`, `int8`, ...) to the two formats OpenAPI defines,
+/// `int32` and `int64`. Unsigned formats also get `minimum: 0` unless schemars
+/// already set a lower bound.
+fn normalize_integer_formats(value: &mut serde_json::Value) {
+    if let Some(obj) = value.as_object_mut() {
+        normalize_integer_format(obj);
+        for v in obj.values_mut() {
+            normalize_integer_formats(v);
+        }
+        return;
+    }
+
+    if let Some(arr) = value.as_array_mut() {
+        for v in arr.iter_mut() {
+            normalize_integer_formats(v);
+        }
+    }
+}
+
+fn normalize_integer_format(
+    obj: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    let Some(format) = obj.get("format").and_then(|f| f.as_str()) else {
+        return;
+    };
+
+    let (openapi_format, unsigned) = match format {
+        "int8" | "int16" => ("int32", false),
+        "int" => ("int64", false),
+        "uint8" | "uint16" | "uint32" => ("int32", true),
+        "uint" | "uint64" => ("int64", true),
+        _ => return,
+    };
+
+    obj.insert("format".into(), openapi_format.into());
+
+    if unsigned && !obj.contains_key("minimum") {
+        obj.insert("minimum".into(), 0.into());
+    }
+}
+
 pub(crate) fn ensure_schema_safe_for_openrpc_generator(
     spec: &mut serde_json::Value,
 ) {
@@ -66,5 +108,106 @@ pub fn param_schema_value<T: JsonSchema>() -> serde_json::Value {
     let mut value = serde_json::to_value(&root)
         .expect("param schema must serialize to JSON");
     remove_null_values(&mut value);
+    normalize_integer_formats(&mut value);
     value
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[allow(dead_code)]
+    #[derive(JsonSchema)]
+    struct IntegerParams {
+        small: u8,
+        medium: u16,
+        id: u32,
+        big: u64,
+        size: usize,
+        offset: Option<usize>,
+        signed: i32,
+        signed_big: i64,
+        signed_size: isize,
+        tiny: i8,
+        nested: Vec<IntegerItem>,
+    }
+
+    #[allow(dead_code)]
+    #[derive(JsonSchema)]
+    struct IntegerItem {
+        id: u32,
+    }
+
+    fn collect_formats(value: &serde_json::Value, formats: &mut Vec<String>) {
+        if let Some(obj) = value.as_object() {
+            if let Some(format) = obj.get("format").and_then(|f| f.as_str()) {
+                formats.push(format.to_string());
+            }
+            obj.values().for_each(|v| collect_formats(v, formats));
+            return;
+        }
+
+        if let Some(arr) = value.as_array() {
+            arr.iter().for_each(|v| collect_formats(v, formats));
+        }
+    }
+
+    #[test]
+    fn only_openapi_integer_formats_are_emitted() {
+        let schema = param_schema_value::<IntegerParams>();
+        let mut formats = Vec::new();
+        collect_formats(&schema, &mut formats);
+
+        assert!(!formats.is_empty());
+        assert!(
+            formats.iter().all(|f| f == "int32" || f == "int64"),
+            "unexpected formats: {formats:?}"
+        );
+    }
+
+    #[test]
+    fn unsigned_integers_map_to_signed_formats_with_a_zero_minimum() {
+        let schema = param_schema_value::<IntegerParams>();
+        let properties = &schema["properties"];
+
+        for (name, format) in [
+            ("small", "int32"),
+            ("medium", "int32"),
+            ("id", "int32"),
+            ("big", "int64"),
+            ("size", "int64"),
+            ("offset", "int64"),
+        ] {
+            assert_eq!(properties[name]["format"], format, "{name}");
+            assert_eq!(properties[name]["minimum"], json!(0), "{name}");
+        }
+
+        assert_eq!(
+            schema["$defs"]["IntegerItem"]["properties"]["id"]["format"],
+            "int32"
+        );
+        assert_eq!(
+            schema["$defs"]["IntegerItem"]["properties"]["id"]["minimum"],
+            json!(0)
+        );
+    }
+
+    #[test]
+    fn signed_integers_get_no_zero_minimum() {
+        let schema = param_schema_value::<IntegerParams>();
+        let properties = &schema["properties"];
+
+        for (name, format) in [
+            ("signed", "int32"),
+            ("signed_big", "int64"),
+            ("signed_size", "int64"),
+        ] {
+            assert_eq!(properties[name]["format"], format, "{name}");
+            assert!(properties[name].get("minimum").is_none(), "{name}");
+        }
+
+        assert_eq!(properties["tiny"]["format"], "int32");
+        assert_eq!(properties["tiny"]["minimum"], json!(-128));
+    }
 }

@@ -16,8 +16,10 @@ pub struct ListRoutesParams {
     #[schemars(description = "Filter by service name")]
     pub name: Option<String>,
     #[schemars(description = "Page size for pagination")]
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
     #[schemars(description = "Number of records to skip")]
+    #[schemars(range(min = 0))]
     pub skip: Option<i32>,
 }
 
@@ -33,8 +35,10 @@ pub struct ListServicesParams {
     #[schemars(description = "Filter by service name")]
     pub name: Option<String>,
     #[schemars(description = "Page size for pagination")]
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
     #[schemars(description = "Number of records to skip")]
+    #[schemars(range(min = 0))]
     pub skip: Option<i32>,
 }
 

@@ -29,8 +29,10 @@ pub struct ListGuestRolesParams {
     #[schemars(description = "Filter by system role flag")]
     pub system: Option<bool>,
     #[schemars(description = "Page size for pagination")]
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
     #[schemars(description = "Number of records to skip")]
+    #[schemars(range(min = 0))]
     pub skip: Option<i32>,
 }
 

@@ -115,7 +115,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Lists webhook execution events newest first, with optional trigger and status filters and pagination. Exposes the dispatching state and delivery counts only, never payloads, target URLs or response bodies.",
             "tags": [{ "name": "systemManager" }, { "name": "webhooks" }],
             "params": [{ "name": "params", "required": false, "schema": list_webhook_executions_schema }],
-            "result": { "name": "result", "description": "Paginated execution events (FetchManyResponseKind)", "schema": { "type": "object" } },
+            "result": { "name": "result", "description": "Paginated execution events: an object with count, skip, size and records; null when no event matches", "schema": { "type": ["object", "null"], "properties": { "count": { "type": "integer", "format": "int64" }, "skip": { "type": ["integer", "null"], "format": "int64" }, "size": { "type": ["integer", "null"], "format": "int64" }, "records": { "type": "array", "items": { "type": "object" } } }, "required": ["count", "skip", "size", "records"] } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
@@ -124,7 +124,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Counts webhook execution events by trigger and status, optionally since a given time.",
             "tags": [{ "name": "systemManager" }, { "name": "webhooks" }],
             "params": [{ "name": "params", "required": false, "schema": summarize_webhook_executions_schema }],
-            "result": { "name": "result", "description": "Counts per trigger and status (FetchManyResponseKind)", "schema": { "type": "array" } },
+            "result": { "name": "result", "description": "Counts per trigger and status, as a plain (not paginated) array; null when there are no events", "schema": { "type": ["array", "null"], "items": { "type": "object" } } },
             "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
         }),
     ]
