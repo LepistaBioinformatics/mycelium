@@ -52,6 +52,7 @@ impl UserFetching for UserFetchingSqlDbRepository {
 
         let result = user_model::table
             .filter(user_model::email.eq(email.email()))
+            .order((user_model::account_id.is_null(), user_model::created))
             .inner_join(identity_provider_model::table)
             .select((
                 UserModel::as_select(),
@@ -184,6 +185,7 @@ impl UserFetching for UserFetchingSqlDbRepository {
 
         let result = user_model::table
             .filter(user_model::email.eq(email.email()))
+            .order((user_model::account_id.is_null(), user_model::created))
             .inner_join(identity_provider_model::table)
             .select((
                 UserModel::as_select(),

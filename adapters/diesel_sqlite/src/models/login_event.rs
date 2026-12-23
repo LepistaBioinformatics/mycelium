@@ -18,4 +18,5 @@ pub(crate) struct LoginEventRow {
     pub is_new_device: bool,
     pub alert_sent: bool,
     pub created_at: String,
+    pub email: Option<String>,
 }

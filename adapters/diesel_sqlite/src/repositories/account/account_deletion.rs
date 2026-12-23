@@ -1,6 +1,5 @@
 use crate::{
     config::SqliteDbPoolProvider,
-    models::user::User as UserModel,
     repositories::internal_error::InternalError,
     schema::{
         account as account_model, account_tag as account_tag_model,
@@ -111,34 +110,7 @@ impl AccountDeletion for AccountDeletionSqlDbRepository {
                     .execute(conn)
                     .map_err(InternalError::from);
 
-            let optional_user = user_model::table
-                .filter(user_model::account_id.eq(&account_id_text))
-                .select(UserModel::as_select())
-                .first::<UserModel>(conn)
-                .optional()
-                .map_err(InternalError::from)?;
-
-            if let Some(user) = optional_user {
-                let user_id = format!("{}-deleted", user.id);
-
-                let _ = diesel::update(
-                    user_model::table
-                        .filter(user_model::account_id.eq(&account_id_text)),
-                )
-                .set((
-                    user_model::username.eq(user_id.to_owned()),
-                    user_model::email.eq(user_id.to_owned()),
-                    user_model::first_name.eq(""),
-                    user_model::last_name.eq(""),
-                    user_model::is_active.eq(false),
-                    user_model::is_principal.eq(false),
-                    user_model::updated.eq(Some(naive_timestamp_to_text(
-                        &Local::now().naive_utc(),
-                    ))),
-                ))
-                .execute(conn)
-                .map_err(InternalError::from);
-            }
+            anonymize_users(conn, &account_id_text)?;
 
             //
             // Remove all associated tags
@@ -290,5 +262,129 @@ impl AccountDeletion for AccountDeletionSqlDbRepository {
                     .as_error()
             }
         }
+    }
+}
+
+/// Anonymizes every user of the account (one per address of the account),
+/// each as `{user_id}-deleted`, which stays unique per user
+fn anonymize_users(
+    conn: &mut SqliteConnection,
+    account_id_text: &str,
+) -> Result<(), InternalError> {
+    let user_ids = user_model::table
+        .filter(user_model::account_id.eq(account_id_text))
+        .select(user_model::id)
+        .load::<String>(conn)?;
+
+    for user_id in user_ids {
+        anonymize_user(conn, &user_id)?;
+    }
+
+    Ok(())
+}
+
+fn anonymize_user(
+    conn: &mut SqliteConnection,
+    user_id: &str,
+) -> Result<(), InternalError> {
+    let deleted_id = format!("{user_id}-deleted");
+
+    diesel::update(user_model::table.find(user_id))
+        .set((
+            user_model::username.eq(deleted_id.to_owned()),
+            user_model::email.eq(deleted_id),
+            user_model::first_name.eq(""),
+            user_model::last_name.eq(""),
+            user_model::is_active.eq(false),
+            user_model::is_principal.eq(false),
+            user_model::updated
+                .eq(Some(naive_timestamp_to_text(&Local::now().naive_utc()))),
+        ))
+        .execute(conn)?;
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{schema::user, test_support::setup_temp_db};
+
+    use mycelium_base::utils::errors::MappedErrors;
+
+    fn seed_user(
+        conn: &mut SqliteConnection,
+        email: &str,
+        account_id: &str,
+    ) -> String {
+        let user_id = uuid_to_text(&Uuid::new_v4());
+
+        diesel::insert_into(user::table)
+            .values((
+                user::id.eq(&user_id),
+                user::username.eq("user-01"),
+                user::email.eq(email),
+                user::first_name.eq("User"),
+                user::last_name.eq("One"),
+                user::created
+                    .eq(naive_timestamp_to_text(&Local::now().naive_utc())),
+                user::account_id.eq(account_id),
+            ))
+            .execute(conn)
+            .unwrap();
+
+        user_id
+    }
+
+    #[tokio::test]
+    async fn soft_delete_anonymizes_every_user_of_the_account(
+    ) -> Result<(), MappedErrors> {
+        let db = setup_temp_db();
+        let conn = &mut db.provider.get_pool().get().unwrap();
+        let account_id = Uuid::new_v4();
+        let account_id_text = uuid_to_text(&account_id);
+
+        diesel::insert_into(account_model::table)
+            .values((
+                account_model::id.eq(&account_id_text),
+                account_model::name.eq("account-01"),
+                account_model::slug.eq("account-01"),
+                account_model::created
+                    .eq(naive_timestamp_to_text(&Local::now().naive_utc())),
+                account_model::account_type
+                    .eq(serde_json::to_string(&AccountType::User).unwrap()),
+            ))
+            .execute(conn)
+            .unwrap();
+
+        let user_ids = [
+            seed_user(conn, "user-01@example.com", &account_id_text),
+            seed_user(conn, "user-02@example.com", &account_id_text),
+        ];
+
+        let response = AccountDeletionSqlDbRepository {
+            db_config: db.provider.clone(),
+        }
+        .soft_delete_account(
+            account_id,
+            AccountType::User,
+            RelatedAccounts::AllowedAccounts(vec![account_id]),
+        )
+        .await?;
+
+        assert!(matches!(response, DeletionResponseKind::Deleted));
+
+        for user_id in user_ids {
+            let (email, is_active) = user::table
+                .find(&user_id)
+                .select((user::email, user::is_active))
+                .first::<(String, bool)>(conn)
+                .unwrap();
+
+            assert_eq!(email, format!("{user_id}-deleted"));
+            assert!(!is_active);
+        }
+
+        Ok(())
     }
 }

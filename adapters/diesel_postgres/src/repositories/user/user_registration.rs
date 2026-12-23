@@ -56,6 +56,7 @@ impl UserRegistration for UserRegistrationSqlDbRepository {
         // Check if user exists
         let existing_user = user_model::table
             .filter(user_model::email.eq(user.email.email()))
+            .order((user_model::account_id.is_null(), user_model::created))
             .select(UserModel::as_select())
             .first::<UserModel>(conn)
             .optional()
