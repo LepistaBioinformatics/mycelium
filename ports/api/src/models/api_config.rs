@@ -117,7 +117,10 @@ pub struct CacheConfig {
     /// rename and delete; account status changes, rename and delete;
     /// privilege upgrades and downgrades; and a login that activates the
     /// user as principal. Changes made directly in the database still wait
-    /// for this TTL.
+    /// for this TTL. Every JSON-RPC method and OpenAPI operation is
+    /// classified as evicting or not in
+    /// `profile_cache/eviction_classification`, and a test fails when one is
+    /// missing.
     pub profile_ttl: Option<u64>,
 }
 

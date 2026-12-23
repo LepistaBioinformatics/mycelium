@@ -6,8 +6,13 @@
 //! bumps the counter, so every cached entry of that user turns stale at once,
 //! with no key scan. `profileTtl` stays the upper bound for changes made
 //! outside the gateway.
+//!
+//! Which API operations evict is listed, and tested, in
+//! `eviction_classification`; a new mutation must be classified there.
 
 mod cached_profile_payload;
+#[cfg(test)]
+mod eviction_classification;
 mod profile_cache_eviction;
 mod profile_cache_keys;
 mod read_cached_profile;
