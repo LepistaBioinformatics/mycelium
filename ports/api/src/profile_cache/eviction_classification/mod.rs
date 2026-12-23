@@ -107,7 +107,3 @@ const FEDERATED_GRANTS: Eviction = Eviction::DoesNotEvict(
 const LICENSE_POLICY: Eviction = Eviction::DoesNotEvict(
     "the policy is applied after the cache, never cached (GLA-09)",
 );
-
-const TENANT_CREATION_GAP: Eviction = Eviction::DoesNotEvict(
-    "known gap: the new owner's tenantsOwnership waits for profileTtl",
-);
