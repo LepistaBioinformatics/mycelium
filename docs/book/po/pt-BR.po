@@ -970,16 +970,16 @@ msgstr ""
 "está:"
 
 #: src/04-configuration.md:11
-msgid "Three ways to set a value"
-msgstr "Três formas de definir um valor"
+msgid "Four ways to set a value"
+msgstr "Quatro formas de definir um valor"
 
 #: src/04-configuration.md:13
 msgid ""
 "Every setting can be defined directly in TOML, via an environment variable, "
-"or via Vault:"
+"via a file, or via Vault:"
 msgstr ""
 "Cada configuração pode ser definida diretamente no TOML, via variável de "
-"ambiente ou via Vault:"
+"ambiente, via arquivo ou via Vault:"
 
 #: src/04-configuration.md:15
 msgid ""
@@ -990,7 +990,10 @@ msgid ""
 "# From an environment variable\n"
 "tokenSecret = { env = \"MYC_TOKEN_SECRET\" }\n"
 "\n"
-"# From HashiCorp Vault (recommended for production)\n"
+"# From a file (recommended for production)\n"
+"tokenSecret = { file = \"/run/secrets/token_secret\" }\n"
+"\n"
+"# From HashiCorp Vault\n"
 "tokenSecret = { vault = { path = \"myc/core/accountLifeCycle\", key = "
 "\"tokenSecret\" } }\n"
 "```"
@@ -1002,18 +1005,124 @@ msgstr ""
 "# A partir de uma variável de ambiente\n"
 "tokenSecret = { env = \"MYC_TOKEN_SECRET\" }\n"
 "\n"
-"# A partir do HashiCorp Vault (recomendado para produção)\n"
+"# A partir de um arquivo (recomendado para produção)\n"
+"tokenSecret = { file = \"/run/secrets/token_secret\" }\n"
+"\n"
+"# A partir do HashiCorp Vault\n"
 "tokenSecret = { vault = { path = \"myc/core/accountLifeCycle\", key = "
 "\"tokenSecret\" } }\n"
 "```"
 
-#: src/04-configuration.md:26
+#: src/04-configuration.md:30
 msgid ""
-"Vault values are resolved at runtime — you don't need to restart after "
-"changing a secret in Vault."
+"File and Vault values are resolved at runtime — you don't need to restart "
+"after changing the file or the secret in Vault."
 msgstr ""
-"Os valores do Vault são resolvidos em tempo de execução — não é necessário "
-"reiniciar após alterar um segredo no Vault."
+"Os valores de arquivo e do Vault são resolvidos em tempo de execução — não é"
+" necessário reiniciar após alterar o arquivo ou o segredo no Vault."
+
+#: src/04-configuration.md:33
+msgid "Secrets from files"
+msgstr "Segredos a partir de arquivos"
+
+#: src/04-configuration.md:35
+msgid ""
+"Every platform can hand a secret to a process as a file, so `file` lets the "
+"platform protect the secret and leaves no credential in the gateway:"
+msgstr ""
+"Toda plataforma consegue entregar um segredo a um processo como arquivo; "
+"assim, `file` deixa a proteção do segredo com a plataforma e não deixa "
+"nenhuma credencial no gateway:"
+
+#: src/04-configuration.md:38
+msgid ""
+"the file is read on each use, so a rotated file applies without a restart;"
+msgstr ""
+"o arquivo é lido a cada uso, então um arquivo trocado vale sem reiniciar;"
+
+#: src/04-configuration.md:39
+msgid ""
+"one trailing line ending (`\\n` or `\\r\\n`) is trimmed; any other "
+"whitespace is kept;"
+msgstr ""
+"uma quebra de linha final (`\\n` ou `\\r\\n`) é removida; qualquer outro "
+"espaço em branco é mantido;"
+
+#: src/04-configuration.md:40
+msgid ""
+"it must be a regular file (symlinks are followed) of at most 64 KiB, in "
+"UTF-8, and not empty or blank;"
+msgstr ""
+"deve ser um arquivo comum (links simbólicos são seguidos) de no máximo 64 "
+"KiB, em UTF-8, e não pode estar vazio nem em branco;"
+
+#: src/04-configuration.md:42
+msgid ""
+"rotate it atomically: write a new file and rename it over the old one "
+"(Kubernetes already swaps Secret volumes atomically), so the gateway never "
+"reads a half-written secret;"
+msgstr ""
+"troque-o de forma atômica: grave um arquivo novo e renomeie-o por cima do "
+"antigo (o Kubernetes já troca os volumes de Secret de forma atômica), para "
+"que o gateway nunca leia um segredo gravado pela metade;"
+
+#: src/04-configuration.md:41
+msgid ""
+"a relative path is resolved against `$CREDENTIALS_DIRECTORY`, set by "
+"systemd; without it, a relative path is an error;"
+msgstr ""
+"um caminho relativo é resolvido a partir de `$CREDENTIALS_DIRECTORY`, "
+"definido pelo systemd; sem ele, um caminho relativo é um erro;"
+
+#: src/04-configuration.md:43
+msgid "errors name the path and the cause, never the content."
+msgstr "os erros informam o caminho e a causa, nunca o conteúdo."
+
+#: src/04-configuration.md:45
+msgid ""
+"Prefer `file` to `env` for production secrets: an environment variable can "
+"be read from `/proc/<pid>/environ`, is inherited by child processes and "
+"shows up in configuration dumps."
+msgstr ""
+"Prefira `file` a `env` para segredos de produção: uma variável de ambiente "
+"pode ser lida em `/proc/<pid>/environ`, é herdada pelos processos filhos e "
+"aparece em dumps de configuração."
+
+#: src/04-configuration.md:48
+msgid ""
+"**Kubernetes.** Mount a Secret as a volume. Do not use `subPath`: a "
+"`subPath` mount is not updated when the Secret changes."
+msgstr ""
+"**Kubernetes.** Monte um Secret como volume. Não use `subPath`: uma montagem"
+" com `subPath` não é atualizada quando o Secret muda."
+
+#: src/04-configuration.md:69
+msgid ""
+"The Secret can come from the External Secrets Operator or the Secrets Store "
+"CSI Driver. Enable encryption at rest with a KMS provider so it is not "
+"stored in plain text in etcd."
+msgstr ""
+"O Secret pode vir do External Secrets Operator ou do Secrets Store CSI "
+"Driver. Ative a criptografia em repouso com um provedor KMS para que ele não"
+" fique em texto aberto no etcd."
+
+#: src/04-configuration.md:72
+msgid ""
+"**Docker / Swarm / Compose.** Secrets are mounted under "
+"`/run/secrets/<name>`:"
+msgstr ""
+"**Docker / Swarm / Compose.** Os segredos são montados em "
+"`/run/secrets/<name>`:"
+
+#: src/04-configuration.md:78
+msgid ""
+"**systemd.** `LoadCredential=` (or `LoadCredentialEncrypted=`, sealed with "
+"the TPM2 or the host key by `systemd-creds encrypt`) exposes the credential "
+"under `$CREDENTIALS_DIRECTORY`; use a relative path:"
+msgstr ""
+"**systemd.** `LoadCredential=` (ou `LoadCredentialEncrypted=`, selado com o "
+"TPM2 ou a chave do host por `systemd-creds encrypt`) expõe a credencial em "
+"`$CREDENTIALS_DIRECTORY`; use um caminho relativo:"
 
 #: src/04-configuration.md:30
 msgid "What do I actually need to configure?"
@@ -1153,10 +1262,22 @@ msgid "`token`"
 msgstr "`token`"
 
 #: src/04-configuration.md:63
-msgid "Vault auth token. Use env var or Vault for this value in production"
+msgid ""
+"Vault auth token. Use `file` or `env` in production; it cannot come from "
+"Vault itself"
 msgstr ""
-"Token de autenticação do Vault. Use variável de ambiente ou Vault para esse "
-"valor em produção"
+"Token de autenticação do Vault. Use `file` ou `env` em produção; ele não "
+"pode vir do próprio Vault"
+
+#: src/04-configuration.md:127
+msgid ""
+"With Vault Agent (or OpenBao Agent) auto-auth, point `token` at the agent's "
+"token sink. The file is read on each request, so the renewed token is picked"
+" up without a restart:"
+msgstr ""
+"Com o auto-auth do Vault Agent (ou OpenBao Agent), aponte `token` para o "
+"token sink do agente. O arquivo é lido a cada requisição, então o token "
+"renovado é usado sem reiniciar:"
 
 #: src/04-configuration.md:67
 msgid "`[core.accountLifeCycle]` — Identity and email settings"
