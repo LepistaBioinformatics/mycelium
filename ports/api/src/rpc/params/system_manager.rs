@@ -22,7 +22,9 @@ pub struct ListErrorCodesParams {
     pub prefix: Option<String>,
     pub code: Option<i32>,
     pub is_internal: Option<bool>,
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
+    #[schemars(range(min = 0))]
     pub skip: Option<i32>,
 }
 
@@ -75,7 +77,9 @@ pub struct ListWebhooksParams {
     pub name: Option<String>,
     #[schemars(description = "e.g. subscriptionAccount.created")]
     pub trigger: Option<String>,
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
+    #[schemars(range(min = 0))]
     pub skip: Option<i32>,
 }
 
@@ -88,7 +92,12 @@ pub struct ListWebhookExecutionsParams {
         description = "pending, processing, success, failed, exhausted, skipped or unknown"
     )]
     pub status: Option<String>,
+    #[schemars(
+        description = "Events per page (default 20); values below 1 are raised to 1 and values above 100 are lowered to 100"
+    )]
+    #[schemars(range(min = 0))]
     pub page_size: Option<i32>,
+    #[schemars(range(min = 0))]
     pub skip: Option<i32>,
 }
 

@@ -12180,11 +12180,11 @@ msgstr ""
 
 #: src/10-alternative-idps.md:195
 msgid ""
-"Returns `409` if Maria already has a Telegram link, or if Telegram ID "
-"`98765432` is already linked to another Mycelium account."
+"Returns `409` (`MYC00050`) if Maria already has a Telegram link, or if "
+"Telegram ID `98765432` is already linked to another Mycelium account."
 msgstr ""
-"Retorna `409` se Maria já tem um link do Telegram, ou se o ID do Telegram "
-"`98765432` já está vinculado a outra conta do Mycelium."
+"Retorna `409` (`MYC00050`) se Maria já tem um link do Telegram, ou se o ID "
+"do Telegram `98765432` já está vinculado a outra conta do Mycelium."
 
 #: src/10-alternative-idps.md:197
 msgid "Returns `422` if Carlos hasn't completed admin Step 1."
@@ -12193,6 +12193,10 @@ msgstr "Retorna `422` se Carlos não concluiu o Passo 1 de administrador."
 #: src/10-alternative-idps.md:199
 msgid "To remove the link later:"
 msgstr "Para remover o vínculo posteriormente:"
+
+#: src/10-alternative-idps.md:207
+msgid "Returns `404` (`MYC00051`) if Maria's account has no Telegram link."
+msgstr "Retorna `404` (`MYC00051`) se a conta de Maria não tem link do Telegram."
 
 #: src/10-alternative-idps.md:208
 msgid "Use Case A — Employee Mini App Calling Protected APIs"
@@ -15013,6 +15017,41 @@ msgstr ""
 "convidado de novo e tente outra vez. Retornado com HTTP `412` (JSON-RPC "
 "`409`)"
 
+#: src/17-error-codes.md:65
+msgid ""
+"Telegram identity linking (see [Alternative IdPs](./10-alternative-idps.md)) "
+"adds two public codes:"
+msgstr ""
+"A vinculação de identidade do Telegram (veja [IdPs Alternativos](./10-"
+"alternative-idps.md)) adiciona dois códigos públicos:"
+
+#: src/17-error-codes.md:69
+msgid "`MYC00050`"
+msgstr "`MYC00050`"
+
+#: src/17-error-codes.md:69
+msgid ""
+"Telegram identity already linked: the account already has a Telegram "
+"identity, or the Telegram id is linked to another account. Nothing is "
+"written. Returned with HTTP `409` (JSON-RPC `409`)"
+msgstr ""
+"Identidade do Telegram já vinculada: a conta já tem uma identidade do "
+"Telegram, ou o id do Telegram está vinculado a outra conta. Nada é gravado. "
+"Retornado com HTTP `409` (JSON-RPC `409`)"
+
+#: src/17-error-codes.md:70
+msgid "`MYC00051`"
+msgstr "`MYC00051`"
+
+#: src/17-error-codes.md:70
+msgid ""
+"Telegram identity not linked: an unlink was requested for an account that "
+"has no Telegram identity. Returned with HTTP `404` (JSON-RPC `-32602`)"
+msgstr ""
+"Identidade do Telegram não vinculada: foi pedida a desvinculação de uma conta "
+"que não tem identidade do Telegram. Retornado com HTTP `404` (JSON-RPC "
+"`-32602`)"
+
 #: src/17-error-codes.md:64
 msgid ""
 "Native codes are never reused or renumbered. Codes that are no longer "
@@ -15567,6 +15606,31 @@ msgstr ""
 msgid "\"rpc.discover\""
 msgstr "\"rpc.discover\""
 
+#: src/14-json-rpc.md:53
+msgid ""
+"Parameter schemas are generated from the gateway's parameter types, so they "
+"carry the real types and bounds. Many result schemas are opaque on "
+"purpose: they declare `type: object` (or `array`) with an empty `properties` "
+"map instead of listing the fields. The result types live in the domain core, "
+"which has no JSON Schema support. The empty `properties` map is kept for code "
+"generators such as `open-rpc-generator`. For the fields of a result, read the "
+"schema of the matching REST operation in the OpenAPI document: a JSON-RPC "
+"result carries the same fields as the response body of its REST mirror. "
+"Fetch methods return `null` when nothing is found, even where the result "
+"schema does not list `null`."
+msgstr ""
+"Os esquemas de parâmetros são gerados a partir dos tipos de parâmetro do "
+"gateway, então trazem os tipos e limites reais. Muitos esquemas de "
+"resultado são opacos de propósito: declaram `type: object` (ou `array`) com "
+"um mapa `properties` vazio em vez de listar os campos. Os tipos de resultado "
+"ficam no núcleo de domínio, que não tem suporte a JSON Schema. O mapa "
+"`properties` vazio é mantido para geradores de código como o "
+"`open-rpc-generator`. Para os campos de um resultado, leia o esquema da "
+"operação REST correspondente no documento OpenAPI: um resultado JSON-RPC traz "
+"os mesmos campos que o corpo da resposta do seu espelho REST. Métodos de "
+"busca retornam `null` quando nada é encontrado, mesmo quando o esquema de "
+"resultado não lista `null`."
+
 #: src/14-json-rpc.md:55
 msgid "Method Reference"
 msgstr "Referência de Métodos"
@@ -15941,11 +16005,19 @@ msgstr "Remove o usuário do Telegram da conta de quem chama"
 
 #: src/14-json-rpc.md:166
 msgid ""
-"REST mirrors: `POST` and `DELETE /_adm/auth/telegram/link`. Logging in with "
-"Telegram and the bot webhook are unauthenticated and stay REST only."
+"`beginners.telegram.link` fails with `409` (`MYC00050`) when the account "
+"already has a Telegram identity or the Telegram id is linked to another "
+"account. `beginners.telegram.unlink` fails with `-32602` (`MYC00051`) when "
+"the account has no Telegram identity. REST mirrors: `POST` and `DELETE /_adm/"
+"auth/telegram/link`. Logging in with Telegram and the bot webhook are "
+"unauthenticated and stay REST only."
 msgstr ""
-"Espelhos REST: `POST` e `DELETE /_adm/auth/telegram/link`. O login com "
-"Telegram e o webhook do bot não são autenticados e continuam apenas em REST."
+"`beginners.telegram.link` falha com `409` (`MYC00050`) quando a conta já tem "
+"uma identidade do Telegram ou o id do Telegram está vinculado a outra conta. "
+"`beginners.telegram.unlink` falha com `-32602` (`MYC00051`) quando a conta "
+"não tem identidade do Telegram. Espelhos REST: `POST` e `DELETE /_adm/auth/"
+"telegram/link`. O login com Telegram e o webhook do bot não são autenticados "
+"e continuam apenas em REST."
 
 #: src/14-json-rpc.md:169
 msgid "**Users and authentication**"

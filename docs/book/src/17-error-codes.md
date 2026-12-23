@@ -62,6 +62,14 @@ codes:
 | `MYC00048` | Invalid guest flags change: the call mixes `permitFlags` / `denyFlags` with `addPermitFlags`, `removePermitFlags`, `addDenyFlags` or `removeDenyFlags`, names the same flag in the add and the remove list of one kind, sends more than 256 items in one partial list, or sends a flag to remove that is empty or longer than 256 characters. Nothing is read or stored. Returned with HTTP `400` (JSON-RPC `-32602`) |
 | `MYC00049` | Guest flags changed since they were read: a guest flag update sent `ifMatch` (or, on REST, an `If-Match` header) that differs from the `flagsEtag` of the guest's current lists. Nothing is written; read the guest again and retry. Returned with HTTP `412` (JSON-RPC `409`) |
 
+Telegram identity linking (see [Alternative IdPs](./10-alternative-idps.md)) adds two public
+codes:
+
+| Code | Meaning |
+|---|---|
+| `MYC00050` | Telegram identity already linked: the account already has a Telegram identity, or the Telegram id is linked to another account. Nothing is written. Returned with HTTP `409` (JSON-RPC `409`) |
+| `MYC00051` | Telegram identity not linked: an unlink was requested for an account that has no Telegram identity. Returned with HTTP `404` (JSON-RPC `-32602`) |
+
 Native codes are never reused or renumbered. Codes that are no longer emitted stay reserved
 and are marked deprecated:
 

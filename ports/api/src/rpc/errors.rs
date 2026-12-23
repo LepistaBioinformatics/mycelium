@@ -37,11 +37,12 @@ pub fn mapped_errors_to_jsonrpc_error(err: MappedErrors) -> JsonRpcError {
         types::codes::INTERNAL_ERROR
     } else if err.is_in(vec![
         MYC00002, MYC00003, MYC00014, MYC00015, MYC00017, MYC00018, MYC00049,
+        MYC00050,
     ]) {
         409
     } else if err.is_in(vec![
         MYC00005, MYC00006, MYC00008, MYC00009, MYC00011, MYC00013, MYC00016,
-        MYC00021, MYC00022, MYC00023, MYC00035, MYC00045, MYC00048,
+        MYC00021, MYC00022, MYC00023, MYC00035, MYC00045, MYC00048, MYC00051,
     ]) {
         types::codes::INVALID_PARAMS
     } else if err.is_in(vec![MYC00019, MYC00020, MYC00036, MYC00037]) {
@@ -105,5 +106,18 @@ mod tests {
     #[test]
     fn stale_guest_flags_are_a_conflict() {
         assert_eq!(rpc_code_of(NativeErrorCodes::MYC00049), 409);
+    }
+
+    #[test]
+    fn telegram_identity_already_linked_is_a_conflict() {
+        assert_eq!(rpc_code_of(NativeErrorCodes::MYC00050), 409);
+    }
+
+    #[test]
+    fn telegram_identity_not_linked_is_an_invalid_params_error() {
+        assert_eq!(
+            rpc_code_of(NativeErrorCodes::MYC00051),
+            types::codes::INVALID_PARAMS
+        );
     }
 }

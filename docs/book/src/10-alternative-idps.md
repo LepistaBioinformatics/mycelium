@@ -192,8 +192,8 @@ What Mycelium does:
 Maria only does this once. The link is stored on her personal account and is valid across all
 tenants she belongs to.
 
-- Returns `409` if Maria already has a Telegram link, or if Telegram ID `98765432` is already
-  linked to another Mycelium account.
+- Returns `409` (`MYC00050`) if Maria already has a Telegram link, or if Telegram ID `98765432`
+  is already linked to another Mycelium account.
 - Returns `422` if Carlos hasn't completed admin Step 1.
 
 To remove the link later:
@@ -202,6 +202,8 @@ To remove the link later:
 DELETE /auth/telegram/link
 Authorization: Bearer <maria-jwt>
 ```
+
+- Returns `404` (`MYC00051`) if Maria's account has no Telegram link.
 
 ---
 

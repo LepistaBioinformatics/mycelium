@@ -408,6 +408,24 @@ pub enum NativeErrorCodes {
     /// is_native: true
     ///
     MYC00049,
+
+    ///
+    /// code: "MYC00050",
+    /// message: "Telegram identity already linked.",
+    /// details: "Dispatched when a Telegram identity link is refused because the account already has a Telegram identity, or because the Telegram id is already linked to another account. Nothing is written. Returned with HTTP 409 (JSON-RPC 409).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00050,
+
+    ///
+    /// code: "MYC00051",
+    /// message: "Telegram identity not linked.",
+    /// details: "Dispatched when a Telegram identity unlink is requested for an account that has no Telegram identity. Nothing is changed. Returned with HTTP 404 (JSON-RPC -32602).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00051,
 }
 
 impl NativeErrorCodes {
@@ -474,6 +492,8 @@ impl NativeErrorCodes {
             Self::MYC00047 => "MYC00047",
             Self::MYC00048 => "MYC00048",
             Self::MYC00049 => "MYC00049",
+            Self::MYC00050 => "MYC00050",
+            Self::MYC00051 => "MYC00051",
         }
     }
 
@@ -741,6 +761,18 @@ impl NativeErrorCodes {
                 "Guest flags changed since they were read.".to_string(),
                 true,
             )?.with_details("Dispatched when a guest flag update sends `ifMatch` (or, on REST, an `If-Match` header) that differs from the `flagsEtag` of the guest's current permit and deny lists: the lists changed since the caller read them. The comparison runs under the same row lock as the write, and nothing is written. Read the flags again and retry. Returned with HTTP 412 (JSON-RPC 409).".to_string())),
+            Self::MYC00050 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                50,
+                "Telegram identity already linked.".to_string(),
+                true,
+            )?.with_details("Dispatched when a Telegram identity link is refused because the account already has a Telegram identity, or because the Telegram id is already linked to another account. Nothing is written. Returned with HTTP 409 (JSON-RPC 409).".to_string())),
+            Self::MYC00051 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                51,
+                "Telegram identity not linked.".to_string(),
+                true,
+            )?.with_details("Dispatched when a Telegram identity unlink is requested for an account that has no Telegram identity. Nothing is changed. Returned with HTTP 404 (JSON-RPC -32602).".to_string())),
         }
     }
 

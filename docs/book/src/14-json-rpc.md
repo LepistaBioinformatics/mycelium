@@ -50,6 +50,15 @@ schemas, and result schemas.
 { "jsonrpc": "2.0", "method": "rpc.discover", "params": {}, "id": 1 }
 ```
 
+Parameter schemas are generated from the gateway's parameter types, so they carry the real
+types and bounds. Many result schemas are opaque on purpose: they declare `type: object`
+(or `array`) with an empty `properties` map instead of listing the fields. The result types live
+in the domain core, which has no JSON Schema support. The empty `properties` map is kept for code
+generators such as `open-rpc-generator`. For the fields of a result, read the schema of the
+matching REST operation in the OpenAPI document: a JSON-RPC result carries the same fields as the
+response body of its REST mirror. Fetch methods return `null` when nothing is found, even where
+the result schema does not list `null`.
+
 ---
 
 ## Method Reference
@@ -163,7 +172,10 @@ REST mirror: `GET /_adm/beginners/users/login-activity?page=&pageSize=`. See
 | `beginners.telegram.link` | `tenantId`, `initData` | Verify the Mini App initData against the tenant's bot and link the Telegram user to the caller's account |
 | `beginners.telegram.unlink` | none | Remove the Telegram user from the caller's account |
 
-REST mirrors: `POST` and `DELETE /_adm/auth/telegram/link`. Logging in with Telegram and the
+`beginners.telegram.link` fails with `409` (`MYC00050`) when the account already has a Telegram
+identity or the Telegram id is linked to another account. `beginners.telegram.unlink` fails with
+`-32602` (`MYC00051`) when the account has no Telegram identity. REST mirrors: `POST` and
+`DELETE /_adm/auth/telegram/link`. Logging in with Telegram and the
 bot webhook are unauthenticated and stay REST only.
 
 **Users and authentication**
