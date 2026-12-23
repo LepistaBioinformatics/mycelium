@@ -435,6 +435,69 @@ pub enum NativeErrorCodes {
     /// is_native: true
     ///
     MYC00052,
+
+    ///
+    /// code: "MYC00053",
+    /// message: "Address already on this account.",
+    /// details: "Dispatched when a user asks to add an email address that is already one of the addresses of their own account. No code is sent. Returned with HTTP 409 (JSON-RPC 409).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00053,
+
+    ///
+    /// code: "MYC00054",
+    /// message: "Account address limit reached.",
+    /// details: "Dispatched when a user asks to add an email address to an account that already has the maximum number of addresses (10, the principal included). No code is sent. Returned with HTTP 409 (JSON-RPC 409).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00054,
+
+    ///
+    /// code: "MYC00055",
+    /// message: "Invalid account email code.",
+    /// details: "Dispatched when confirming an address addition with a code that is wrong, expired, already used or out of attempts, or when the address is not available. Nothing is added. Returned with HTTP 400 (JSON-RPC -32602).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00055,
+
+    ///
+    /// code: "MYC00056",
+    /// message: "The principal address cannot be removed.",
+    /// details: "Dispatched when a user asks to remove the principal address of their account. Make another address the principal first. Returned with HTTP 409 (JSON-RPC 409).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00056,
+
+    ///
+    /// code: "MYC00057",
+    /// message: "The address of the current session cannot be removed.",
+    /// details: "Dispatched when a user asks to remove the address they signed in with. Sign in with another address of the account first. Returned with HTTP 409 (JSON-RPC 409).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00057,
+
+    ///
+    /// code: "MYC00058",
+    /// message: "The address owns a tenant.",
+    /// details: "Dispatched when a user asks to remove an address of their account that owns a tenant. Transfer the tenant ownership first. Returned with HTTP 409 (JSON-RPC 409).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00058,
+
+    ///
+    /// code: "MYC00059",
+    /// message: "Too many address verification codes requested.",
+    /// details: "Dispatched when a code for the same account and address was requested less than 60 seconds ago, or the account already has 5 unexpired codes. No code is sent; retry later. Returned with HTTP 429 (JSON-RPC 429).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00059,
 }
 
 impl NativeErrorCodes {
@@ -504,6 +567,13 @@ impl NativeErrorCodes {
             Self::MYC00050 => "MYC00050",
             Self::MYC00051 => "MYC00051",
             Self::MYC00052 => "MYC00052",
+            Self::MYC00053 => "MYC00053",
+            Self::MYC00054 => "MYC00054",
+            Self::MYC00055 => "MYC00055",
+            Self::MYC00056 => "MYC00056",
+            Self::MYC00057 => "MYC00057",
+            Self::MYC00058 => "MYC00058",
+            Self::MYC00059 => "MYC00059",
         }
     }
 
@@ -789,6 +859,48 @@ impl NativeErrorCodes {
                 "Secret token must be a literal value.".to_string(),
                 true,
             )?.with_details("Dispatched when a webhook secret sent through the API has an environment or Vault reference as its token instead of a literal value. Nothing is stored. A stored webhook secret with such a token is refused at dispatch: that webhook is not called. Returned with HTTP 400 (JSON-RPC -32602).".to_string())),
+            Self::MYC00053 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                53,
+                "Address already on this account.".to_string(),
+                true,
+            )?.with_details("Dispatched when a user asks to add an email address that is already one of the addresses of their own account. No code is sent. Returned with HTTP 409 (JSON-RPC 409).".to_string())),
+            Self::MYC00054 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                54,
+                "Account address limit reached.".to_string(),
+                true,
+            )?.with_details("Dispatched when a user asks to add an email address to an account that already has the maximum number of addresses (10, the principal included). No code is sent. Returned with HTTP 409 (JSON-RPC 409).".to_string())),
+            Self::MYC00055 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                55,
+                "Invalid account email code.".to_string(),
+                true,
+            )?.with_details("Dispatched when confirming an address addition with a code that is wrong, expired, already used or out of attempts, or when the address is not available. Nothing is added. Returned with HTTP 400 (JSON-RPC -32602).".to_string())),
+            Self::MYC00056 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                56,
+                "The principal address cannot be removed.".to_string(),
+                true,
+            )?.with_details("Dispatched when a user asks to remove the principal address of their account. Make another address the principal first. Returned with HTTP 409 (JSON-RPC 409).".to_string())),
+            Self::MYC00057 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                57,
+                "The address of the current session cannot be removed.".to_string(),
+                true,
+            )?.with_details("Dispatched when a user asks to remove the address they signed in with. Sign in with another address of the account first. Returned with HTTP 409 (JSON-RPC 409).".to_string())),
+            Self::MYC00058 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                58,
+                "The address owns a tenant.".to_string(),
+                true,
+            )?.with_details("Dispatched when a user asks to remove an address of their account that owns a tenant. Transfer the tenant ownership first. Returned with HTTP 409 (JSON-RPC 409).".to_string())),
+            Self::MYC00059 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                59,
+                "Too many address verification codes requested.".to_string(),
+                true,
+            )?.with_details("Dispatched when a code for the same account and address was requested less than 60 seconds ago, or the account already has 5 unexpired codes. No code is sent; retry later. Returned with HTTP 429 (JSON-RPC 429).".to_string())),
         }
     }
 

@@ -212,6 +212,13 @@ pub fn handle_mapped_error(err: MappedErrors) -> HttpResponse {
         (MYC00050, HttpResponse::Conflict()),
         (MYC00051, HttpResponse::NotFound()),
         (MYC00052, HttpResponse::BadRequest()),
+        (MYC00053, HttpResponse::Conflict()),
+        (MYC00054, HttpResponse::Conflict()),
+        (MYC00055, HttpResponse::BadRequest()),
+        (MYC00056, HttpResponse::Conflict()),
+        (MYC00057, HttpResponse::Conflict()),
+        (MYC00058, HttpResponse::Conflict()),
+        (MYC00059, HttpResponse::TooManyRequests()),
     ];
 
     for (code, mut response) in error_maps {
@@ -267,6 +274,13 @@ mod tests {
             (MYC00050, StatusCode::CONFLICT),
             (MYC00051, StatusCode::NOT_FOUND),
             (MYC00052, StatusCode::BAD_REQUEST),
+            (MYC00053, StatusCode::CONFLICT),
+            (MYC00054, StatusCode::CONFLICT),
+            (MYC00055, StatusCode::BAD_REQUEST),
+            (MYC00056, StatusCode::CONFLICT),
+            (MYC00057, StatusCode::CONFLICT),
+            (MYC00058, StatusCode::CONFLICT),
+            (MYC00059, StatusCode::TOO_MANY_REQUESTS),
         ];
 
         for (code, expected) in cases {

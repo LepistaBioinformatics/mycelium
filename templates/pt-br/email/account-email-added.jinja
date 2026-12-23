@@ -1,0 +1,29 @@
+{% extends "pt-br/email/base.jinja" %}
+
+{% block title %}Endereço de Email Adicionado à Sua Conta{% endblock title %}
+
+{% block contenttitle %}Endereço de Email Adicionado à Sua Conta{% endblock contenttitle %}
+
+{% block contenttable %}
+<tr>
+  <td style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 14px; color: #555555; line-height: 1.6; padding-bottom: 24px;">
+    O endereço <strong style="color: #1a1a1a;">{{ added_email }}</strong> foi adicionado à sua conta <strong style="color: #1a1a1a;">{{ domain_name }}</strong>. Agora você pode entrar com ele, e ele compartilha os acessos da conta.
+  </td>
+</tr>
+<tr>
+  <td>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td width="3" bgcolor="#fca5a5"
+          style="background-color: #fca5a5; width: 3px; font-size: 0; line-height: 0;">&#8203;</td>
+        <td bgcolor="#fef2f2"
+          style="background-color: #fef2f2; padding: 10px 12px;">
+          <span style="font-family: 'Inter', 'Open Sans', Helvetica, Arial, sans-serif; font-size: 12.5px; color: #7f1d1d; line-height: 1.5;">
+            Não foi você? Remova o endereço da sua conta e proteja suas contas de email imediatamente.
+          </span>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>
+{% endblock contenttable %}

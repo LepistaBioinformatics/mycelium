@@ -1,9 +1,10 @@
 // ? ---------------------------------------------------------------------------
 // ? EmailOwnershipTokenMeta
 //
-// One-time 6-digit code emailed to prove ownership of an address (staff
-// bootstrap). The `code` + `email` pair is consumed on verify (record
-// deleted), so the code is single-use.
+// One-time 6-digit code emailed to prove ownership of an address. Without
+// `account_id` it is the staff bootstrap code; with it, the code confirms
+// adding the address to that account and nothing else. The `code` + `email`
+// pair is consumed on verify (record deleted), so the code is single-use.
 //
 // Each wrong code submitted for an email counts as a failed attempt on every
 // active record of that email. A record is discarded once it reaches
@@ -19,6 +20,7 @@ use crate::domain::dtos::email::Email;
 use rand::random;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
+use uuid::Uuid;
 
 /// Wrong codes tolerated before an email ownership record is discarded.
 pub const MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS: u8 = 5;
@@ -34,6 +36,11 @@ pub struct EmailOwnershipTokenMeta {
     /// Wrong codes submitted for this email while the record was active.
     #[serde(default)]
     pub failed_attempts: u8,
+
+    /// The account the address is being added to. `None` for the staff
+    /// bootstrap code, which never confirms an account email addition.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<Uuid>,
 }
 
 impl EmailOwnershipTokenMeta {
@@ -42,6 +49,15 @@ impl EmailOwnershipTokenMeta {
             email,
             code: format!("{:06}", random::<u32>() % 1_000_000),
             failed_attempts: 0,
+            account_id: None,
+        }
+    }
+
+    /// A code confirming the addition of `email` to `account_id`.
+    pub fn new_for_account(email: Email, account_id: Uuid) -> Self {
+        Self {
+            account_id: Some(account_id),
+            ..Self::new(email)
         }
     }
 
@@ -53,7 +69,20 @@ impl EmailOwnershipTokenMeta {
     /// of attempts and must be discarded.
     pub fn register_failed_attempt(&mut self) -> bool {
         self.failed_attempts = self.failed_attempts.saturating_add(1);
+        self.is_exhausted()
+    }
+
+    /// The record ran out of attempts: its code is never accepted again.
+    pub fn is_exhausted(&self) -> bool {
         self.failed_attempts >= MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS
+    }
+
+    /// Whether an exhausted record is deleted. An account email code is
+    /// kept until it expires instead, so it still counts toward the request
+    /// throttle: deleting it would let a caller request a new code right
+    /// after spending the attempts of the previous one.
+    pub fn is_deleted_when_exhausted(&self) -> bool {
+        self.account_id.is_none()
     }
 }
 
@@ -147,6 +176,35 @@ mod tests {
         }
 
         assert!(meta.register_failed_attempt());
+    }
+
+    #[test]
+    fn test_bootstrap_meta_serializes_without_account_id() {
+        let meta = EmailOwnershipTokenMeta::new(test_email());
+        let json = serde_json::to_value(&meta).unwrap();
+
+        assert!(json.get("accountId").is_none(), "json: {json}");
+
+        let restored: EmailOwnershipTokenMeta =
+            serde_json::from_value(json).unwrap();
+
+        assert_eq!(restored.account_id, None);
+    }
+
+    #[test]
+    fn test_account_meta_round_trips_account_id() {
+        let account_id = Uuid::new_v4();
+        let meta =
+            EmailOwnershipTokenMeta::new_for_account(test_email(), account_id);
+        let json = serde_json::to_value(&meta).unwrap();
+
+        assert_eq!(json["accountId"], account_id.to_string());
+
+        let restored: EmailOwnershipTokenMeta =
+            serde_json::from_value(json).unwrap();
+
+        assert_eq!(restored.account_id, Some(account_id));
+        assert_eq!(restored.code, meta.code);
     }
 
     #[test]

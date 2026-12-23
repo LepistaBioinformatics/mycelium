@@ -76,6 +76,18 @@ Webhook secrets stored through the API take a literal token only:
 |---|---|
 | `MYC00052` | Secret token must be a literal value: a webhook secret sent on create or update has an `env` or `vault` reference as its token. Nothing is stored. A webhook stored earlier with such a token is not called; its propagation is recorded with status `400` and this code. Returned with HTTP `400` (JSON-RPC `-32602`) |
 
+Account email addresses (several addresses on one account) add seven public codes:
+
+| Code | Meaning |
+|---|---|
+| `MYC00053` | Address already on this account: the address to add is already one of the addresses of the caller's account. No code is sent. Returned with HTTP `409` (JSON-RPC `409`) |
+| `MYC00054` | Account address limit reached: the account already has 10 addresses, the principal included. No code is sent. Returned with HTTP `409` (JSON-RPC `409`) |
+| `MYC00055` | Invalid account email code: the confirmation code is wrong, expired, already used or out of attempts, or the address is not available. Nothing is added. Returned with HTTP `400` (JSON-RPC `-32602`) |
+| `MYC00056` | The principal address cannot be removed: make another address the principal first. Returned with HTTP `409` (JSON-RPC `409`) |
+| `MYC00057` | The address of the current session cannot be removed: sign in with another address of the account first. Returned with HTTP `409` (JSON-RPC `409`) |
+| `MYC00058` | The address owns a tenant: transfer the tenant ownership before removing the address. Returned with HTTP `409` (JSON-RPC `409`) |
+| `MYC00059` | Too many address verification codes requested: a code for the same account and address was requested less than 60 seconds ago, or the account already has 5 unexpired codes. No code is sent; retry later. Returned with HTTP `429` (JSON-RPC `429`) |
+
 Native codes are never reused or renumbered. Codes that are no longer emitted stay reserved
 and are marked deprecated:
 

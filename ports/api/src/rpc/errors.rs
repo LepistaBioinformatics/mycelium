@@ -31,25 +31,28 @@ pub fn mapped_errors_to_jsonrpc_error(err: MappedErrors) -> JsonRpcError {
 
     use myc_core::domain::dtos::native_error_codes::NativeErrorCodes::*;
 
-    let code =
-        if err.is_in(vec![MYC00001, MYC00004, MYC00007, MYC00010, MYC00012]) {
-            types::codes::INTERNAL_ERROR
-        } else if err.is_in(vec![
-            MYC00002, MYC00003, MYC00014, MYC00015, MYC00017, MYC00018,
-            MYC00049, MYC00050,
-        ]) {
-            409
-        } else if err.is_in(vec![
-            MYC00005, MYC00006, MYC00008, MYC00009, MYC00011, MYC00013,
-            MYC00016, MYC00021, MYC00022, MYC00023, MYC00035, MYC00045,
-            MYC00048, MYC00051, MYC00052,
-        ]) {
-            types::codes::INVALID_PARAMS
-        } else if err.is_in(vec![MYC00019, MYC00020, MYC00036, MYC00037]) {
-            types::codes::FORBIDDEN
-        } else {
-            types::codes::INTERNAL_ERROR
-        };
+    let code = if err
+        .is_in(vec![MYC00001, MYC00004, MYC00007, MYC00010, MYC00012])
+    {
+        types::codes::INTERNAL_ERROR
+    } else if err.is_in(vec![
+        MYC00002, MYC00003, MYC00014, MYC00015, MYC00017, MYC00018, MYC00049,
+        MYC00050, MYC00053, MYC00054, MYC00056, MYC00057, MYC00058,
+    ]) {
+        409
+    } else if err.is_in(vec![
+        MYC00005, MYC00006, MYC00008, MYC00009, MYC00011, MYC00013, MYC00016,
+        MYC00021, MYC00022, MYC00023, MYC00035, MYC00045, MYC00048, MYC00051,
+        MYC00052, MYC00055,
+    ]) {
+        types::codes::INVALID_PARAMS
+    } else if err.is_in(vec![MYC00019, MYC00020, MYC00036, MYC00037]) {
+        types::codes::FORBIDDEN
+    } else if err.is_in(vec![MYC00059]) {
+        429
+    } else {
+        types::codes::INTERNAL_ERROR
+    };
 
     JsonRpcError {
         code,
@@ -127,5 +130,24 @@ mod tests {
             rpc_code_of(NativeErrorCodes::MYC00052),
             types::codes::INVALID_PARAMS
         );
+    }
+
+    #[test]
+    fn account_email_errors_map_to_their_buckets() {
+        for code in [
+            NativeErrorCodes::MYC00053,
+            NativeErrorCodes::MYC00054,
+            NativeErrorCodes::MYC00056,
+            NativeErrorCodes::MYC00057,
+            NativeErrorCodes::MYC00058,
+        ] {
+            assert_eq!(rpc_code_of(code), 409, "code {code:?}");
+        }
+
+        assert_eq!(
+            rpc_code_of(NativeErrorCodes::MYC00055),
+            types::codes::INVALID_PARAMS
+        );
+        assert_eq!(rpc_code_of(NativeErrorCodes::MYC00059), 429);
     }
 }

@@ -33,4 +33,18 @@ pub trait UserUpdating: Interface + Send + Sync {
         expected: MultiFactorAuthentication,
         mfa: MultiFactorAuthentication,
     ) -> Result<bool, MappedErrors>;
+
+    /// Make `new_principal_id` the principal user of `account_id`
+    ///
+    /// In one transaction: the old principal becomes non-principal, the new
+    /// one principal; the MFA moves to the new principal (cleared on the old
+    /// one); known devices move too (the old principal's devices whose digest
+    /// the new one already knows are dropped), and so do the login events.
+    /// Returns `false` (nothing written) when the user is not a non-principal
+    /// user of the account, or the account has no principal.
+    async fn transfer_principal(
+        &self,
+        account_id: Uuid,
+        new_principal_id: Uuid,
+    ) -> Result<bool, MappedErrors>;
 }

@@ -158,6 +158,29 @@ mod tests {
         > {
             unimplemented!()
         }
+
+        async fn list_account_users(
+            &self,
+            _: uuid::Uuid,
+        ) -> Result<
+            Vec<crate::domain::dtos::user::User>,
+            mycelium_base::utils::errors::MappedErrors,
+        > {
+            unimplemented!()
+        }
+
+        async fn get_not_redacted_principal_of_account(
+            &self,
+            _: uuid::Uuid,
+        ) -> Result<
+            mycelium_base::entities::FetchResponseKind<
+                crate::domain::dtos::user::User,
+                String,
+            >,
+            mycelium_base::utils::errors::MappedErrors,
+        > {
+            unimplemented!()
+        }
     }
 
     struct MockTenantRegistration {

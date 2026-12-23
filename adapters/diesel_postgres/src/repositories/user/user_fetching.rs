@@ -1,3 +1,4 @@
+use super::map_user_row_to_dto::map_user_row_to_dto;
 use crate::{
     models::{
         config::DbPoolProvider,
@@ -243,5 +244,71 @@ impl UserFetching for UserFetchingSqlDbRepository {
                 Ok(FetchResponseKind::Found(user))
             }
         }
+    }
+
+    #[tracing::instrument(name = "list_account_users", skip_all)]
+    async fn list_account_users(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Vec<User>, MappedErrors> {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            fetching_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        let records = user_model::table
+            .filter(user_model::account_id.eq(account_id))
+            .order((user_model::is_principal.desc(), user_model::created))
+            .inner_join(identity_provider_model::table)
+            .select((
+                UserModel::as_select(),
+                IdentityProviderModel::as_select(),
+            ))
+            .load::<(UserModel, IdentityProviderModel)>(conn)
+            .map_err(|e| {
+                fetching_err(format!("Failed to list account users: {}", e))
+            })?;
+
+        records
+            .into_iter()
+            .map(|(user, provider)| map_user_row_to_dto(user, provider, true))
+            .collect()
+    }
+
+    #[tracing::instrument(
+        name = "get_not_redacted_principal_of_account",
+        skip_all
+    )]
+    async fn get_not_redacted_principal_of_account(
+        &self,
+        account_id: Uuid,
+    ) -> Result<FetchResponseKind<User, String>, MappedErrors> {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            fetching_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        let record = user_model::table
+            .filter(user_model::account_id.eq(account_id))
+            .filter(user_model::is_principal.eq(true))
+            .order(user_model::created)
+            .inner_join(identity_provider_model::table)
+            .select((
+                UserModel::as_select(),
+                IdentityProviderModel::as_select(),
+            ))
+            .first::<(UserModel, IdentityProviderModel)>(conn)
+            .optional()
+            .map_err(|e| {
+                fetching_err(format!("Failed to fetch the principal: {}", e))
+            })?;
+
+        let Some((user, provider)) = record else {
+            return Ok(FetchResponseKind::NotFound(None));
+        };
+
+        Ok(FetchResponseKind::Found(map_user_row_to_dto(
+            user, provider, false,
+        )?))
     }
 }

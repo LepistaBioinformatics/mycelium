@@ -1,0 +1,117 @@
+// ? ---------------------------------------------------------------------------
+// ? Issue an account email code
+//
+// Throttle check, replacement of the earlier codes of the same account and
+// address, and insert, in one IMMEDIATE transaction: it takes the write lock
+// before the check, so two concurrent requests cannot both pass it.
+//
+// A code issued less than the cooldown ago is one that expires less than the
+// cooldown before the new one: every account email code has the same
+// lifetime, so the table needs no creation time.
+//
+// ? ---------------------------------------------------------------------------
+
+use crate::{schema::token, types::naive_timestamp_to_text};
+
+use chrono::{DateTime, Duration, Local, Utc};
+use diesel::{
+    prelude::*,
+    sql_types::{BigInt, Text},
+    SqliteConnection,
+};
+use myc_core::domain::dtos::token::{
+    AccountEmailCodeIssuance, EmailOwnershipTokenMeta,
+    ACCOUNT_EMAIL_CODE_COOLDOWN_SECONDS, MAX_PENDING_ACCOUNT_EMAIL_CODES,
+};
+use uuid::Uuid;
+
+#[derive(QueryableByName)]
+struct PendingCodes {
+    #[diesel(sql_type = BigInt)]
+    recent: i64,
+
+    #[diesel(sql_type = BigInt)]
+    pending: i64,
+}
+
+const PENDING_CODES_SQL: &str = r#"
+    SELECT
+        COALESCE(SUM(
+            json_extract(meta, '$.email.username') = ?
+            AND json_extract(meta, '$.email.domain') = ?
+            AND expiration > ?
+        ), 0) AS recent,
+        COUNT(*) AS pending
+    FROM token
+    WHERE json_extract(meta, '$.accountId') = ?
+    AND json_extract(meta, '$.code') IS NOT NULL
+    AND expiration > ?
+    "#;
+
+const DELETE_EARLIER_CODES_SQL: &str = r#"
+    DELETE FROM token
+    WHERE json_extract(meta, '$.accountId') = ?
+    AND json_extract(meta, '$.email.username') = ?
+    AND json_extract(meta, '$.email.domain') = ?
+    "#;
+
+pub(super) fn issue_account_email_code(
+    conn: &mut SqliteConnection,
+    meta: &EmailOwnershipTokenMeta,
+    account_id: Uuid,
+    expires: DateTime<Local>,
+) -> Result<AccountEmailCodeIssuance, diesel::result::Error> {
+    conn.immediate_transaction(|conn| {
+        if is_throttled(conn, meta, account_id, expires)? {
+            return Ok(AccountEmailCodeIssuance::Throttled);
+        }
+
+        diesel::sql_query(DELETE_EARLIER_CODES_SQL)
+            .bind::<Text, _>(account_id.to_string())
+            .bind::<Text, _>(&meta.email.username)
+            .bind::<Text, _>(&meta.email.domain)
+            .execute(conn)?;
+
+        insert_code(conn, meta, expires)?;
+
+        Ok(AccountEmailCodeIssuance::Created)
+    })
+}
+
+fn is_throttled(
+    conn: &mut SqliteConnection,
+    meta: &EmailOwnershipTokenMeta,
+    account_id: Uuid,
+    expires: DateTime<Local>,
+) -> Result<bool, diesel::result::Error> {
+    let cooldown_ends_at =
+        expires - Duration::seconds(ACCOUNT_EMAIL_CODE_COOLDOWN_SECONDS);
+
+    let codes = diesel::sql_query(PENDING_CODES_SQL)
+        .bind::<Text, _>(&meta.email.username)
+        .bind::<Text, _>(&meta.email.domain)
+        .bind::<Text, _>(naive_timestamp_to_text(&cooldown_ends_at.naive_utc()))
+        .bind::<Text, _>(account_id.to_string())
+        .bind::<Text, _>(naive_timestamp_to_text(&Utc::now().naive_utc()))
+        .get_result::<PendingCodes>(conn)?;
+
+    Ok(codes.recent > 0 || codes.pending >= MAX_PENDING_ACCOUNT_EMAIL_CODES)
+}
+
+fn insert_code(
+    conn: &mut SqliteConnection,
+    meta: &EmailOwnershipTokenMeta,
+    expires: DateTime<Local>,
+) -> Result<(), diesel::result::Error> {
+    let meta_text = serde_json::to_string(meta)
+        .map_err(|e| diesel::result::Error::SerializationError(Box::new(e)))?;
+
+    diesel::insert_into(token::table)
+        .values((
+            token::meta.eq(meta_text),
+            token::expiration.eq(naive_timestamp_to_text(&expires.naive_utc())),
+        ))
+        .execute(conn)?;
+
+    Ok(())
+}

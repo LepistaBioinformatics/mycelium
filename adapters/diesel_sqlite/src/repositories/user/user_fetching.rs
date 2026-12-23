@@ -111,9 +111,70 @@ impl UserFetching for UserFetchingSqlDbRepository {
             false,
         )?))
     }
+
+    #[tracing::instrument(name = "list_account_users", skip_all)]
+    async fn list_account_users(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Vec<User>, MappedErrors> {
+        self.account_users(account_id, false)?
+            .into_iter()
+            .map(|(user, provider)| map_user_row_to_dto(user, provider, true))
+            .collect()
+    }
+
+    #[tracing::instrument(
+        name = "get_not_redacted_principal_of_account",
+        skip_all
+    )]
+    async fn get_not_redacted_principal_of_account(
+        &self,
+        account_id: Uuid,
+    ) -> Result<FetchResponseKind<User, String>, MappedErrors> {
+        let Some((user, provider)) =
+            self.account_users(account_id, true)?.into_iter().next()
+        else {
+            return Ok(FetchResponseKind::NotFound(None));
+        };
+
+        Ok(FetchResponseKind::Found(map_user_row_to_dto(
+            user, provider, false,
+        )?))
+    }
 }
 
 impl UserFetchingSqlDbRepository {
+    fn account_users(
+        &self,
+        account_id: Uuid,
+        principal_only: bool,
+    ) -> Result<Vec<(UserModel, IdentityProviderModel)>, MappedErrors> {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            fetching_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        let mut query = user::table
+            .filter(user::account_id.eq(uuid_to_text(&account_id)))
+            .order((user::is_principal.desc(), user::created))
+            .inner_join(identity_provider::table)
+            .select((
+                UserModel::as_select(),
+                IdentityProviderModel::as_select(),
+            ))
+            .into_boxed();
+
+        if principal_only {
+            query = query.filter(user::is_principal.eq(true));
+        }
+
+        query
+            .load::<(UserModel, IdentityProviderModel)>(conn)
+            .map_err(|e| {
+                fetching_err(format!("Failed to list account users: {}", e))
+            })
+    }
+
     fn find_by_email(
         &self,
         conn: &mut diesel::SqliteConnection,

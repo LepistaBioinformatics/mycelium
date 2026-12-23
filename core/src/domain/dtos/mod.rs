@@ -41,6 +41,7 @@ pub mod resolved_http_secret;
 pub mod resource_audit_log;
 pub mod route;
 pub mod route_retry_policy;
+pub mod secondary_user_attachment;
 pub mod security_group;
 pub mod send_service_email_request;
 pub mod service;

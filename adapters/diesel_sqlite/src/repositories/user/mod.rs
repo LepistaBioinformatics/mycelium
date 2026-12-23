@@ -1,4 +1,8 @@
+#[cfg(test)]
+mod account_users_test;
+mod attach_secondary_user;
 mod shared;
+mod transfer_principal;
 
 mod user_deletion;
 mod user_fetching;

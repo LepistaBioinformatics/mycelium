@@ -23,6 +23,7 @@ use serde_json::{from_value, to_value};
 use shaku::Component;
 use std::sync::Arc;
 use tracing::error;
+use uuid::Uuid;
 
 #[derive(Component)]
 #[shaku(interface = TokenInvalidation)]
@@ -42,39 +43,40 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
         email: &Email,
         code: &str,
     ) -> Result<FetchResponseKind<(), String>, MappedErrors> {
+        self.consume_code(email, None, code)
+    }
+
+    #[tracing::instrument(
+        name = "get_and_invalidate_account_email_code",
+        skip_all
+    )]
+    async fn get_and_invalidate_account_email_code(
+        &self,
+        account_id: Uuid,
+        email: &Email,
+        code: &str,
+    ) -> Result<FetchResponseKind<(), String>, MappedErrors> {
+        self.consume_code(email, Some(account_id), code)
+    }
+}
+
+impl TokenInvalidationSqlDbRepository {
+    /// Consume `code` among the active codes of `email` bound to
+    /// `account_id` (`None`: the bootstrap codes, bound to no account)
+    fn consume_code(
+        &self,
+        email: &Email,
+        account_id: Option<Uuid>,
+        code: &str,
+    ) -> Result<FetchResponseKind<(), String>, MappedErrors> {
         let conn = &mut self.db_config.get_pool().get().map_err(|e| {
             fetching_err(format!("Failed to get DB connection: {}", e))
                 .with_code(NativeErrorCodes::MYC00001)
         })?;
 
-        let username = email.username.to_owned();
-        let domain = email.domain.to_owned();
-        let code_val = code.to_owned();
-
         let result: Result<bool, diesel::result::Error> =
             conn.transaction(|conn| {
-                // ? -----------------------------------------------------------
-                // ? Lock the active code records of the email, so concurrent
-                // ? guesses queue on the counter. Records still holding a
-                // ? legacy display token (token not null) are
-                // ? never accepted.
-                // ? -----------------------------------------------------------
-
-                let sql = r#"
-                    SELECT id, expiration, meta
-                    FROM token
-                    WHERE meta->>'code' IS NOT NULL
-                    AND meta->'email'->>'username' = $1
-                    AND meta->'email'->>'domain' = $2
-                    AND (meta->>'token') IS NULL
-                    AND expiration > now()
-                    FOR UPDATE
-                    "#;
-
-                let tokens = diesel::sql_query(sql)
-                    .bind::<Text, _>(&username)
-                    .bind::<Text, _>(&domain)
-                    .load::<TokenModel>(conn)
+                let tokens = lock_active_codes(conn, email, account_id)
                     .map_err(|e| {
                         error!(
                             "Error fetching email ownership code token: {}",
@@ -83,9 +85,7 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
                         diesel::result::Error::RollbackTransaction
                     })?;
 
-                consume_or_penalize_email_ownership_codes(
-                    conn, tokens, &code_val,
-                )
+                consume_or_penalize_email_ownership_codes(conn, tokens, code)
             });
 
         match result {
@@ -103,11 +103,59 @@ impl TokenInvalidation for TokenInvalidationSqlDbRepository {
 }
 
 // ? ---------------------------------------------------------------------------
+// ? Active codes of an email
+//
+// Locks the active code records of the email, so concurrent guesses queue on
+// the counter. Records still holding a legacy display token (token not null)
+// are never accepted. A bootstrap lookup only sees records bound to no
+// account; an account lookup only the records of that account.
+//
+// ? ---------------------------------------------------------------------------
+
+const ACTIVE_CODES_SQL: &str = r#"
+    SELECT id, expiration, meta
+    FROM token
+    WHERE meta->>'code' IS NOT NULL
+    AND meta->'email'->>'username' = $1
+    AND meta->'email'->>'domain' = $2
+    AND (meta->>'token') IS NULL
+    AND expiration > now()
+    "#;
+
+fn lock_active_codes(
+    conn: &mut PgConnection,
+    email: &Email,
+    account_id: Option<Uuid>,
+) -> Result<Vec<TokenModel>, diesel::result::Error> {
+    let Some(account_id) = account_id else {
+        let sql = format!(
+            "{ACTIVE_CODES_SQL} AND (meta->>'accountId') IS NULL FOR UPDATE"
+        );
+
+        return diesel::sql_query(sql)
+            .bind::<Text, _>(&email.username)
+            .bind::<Text, _>(&email.domain)
+            .load::<TokenModel>(conn);
+    };
+
+    let sql =
+        format!("{ACTIVE_CODES_SQL} AND (meta->>'accountId') = $3 FOR UPDATE");
+
+    diesel::sql_query(sql)
+        .bind::<Text, _>(&email.username)
+        .bind::<Text, _>(&email.domain)
+        .bind::<Text, _>(account_id.to_string())
+        .load::<TokenModel>(conn)
+}
+
+// ? ---------------------------------------------------------------------------
 // ? Email ownership code check
 // ? ---------------------------------------------------------------------------
 
 /// Delete the record holding `code` and return `true`. When no record holds
-/// it, count a failed attempt on every record and delete the exhausted ones.
+/// it, count a failed attempt on every record and delete the exhausted ones
+/// (account email codes stay, exhausted, until they expire). Exhausted
+/// records are never accepted.
 fn consume_or_penalize_email_ownership_codes(
     conn: &mut PgConnection,
     tokens: Vec<TokenModel>,
@@ -122,7 +170,9 @@ fn consume_or_penalize_email_ownership_codes(
                 diesel::result::Error::RollbackTransaction
             })?;
 
-        records.push((token.id, meta));
+        if !meta.is_exhausted() {
+            records.push((token.id, meta));
+        }
     }
 
     if let Some((id, _)) =
@@ -146,7 +196,7 @@ fn penalize_email_ownership_record(
     id: i32,
     meta: &mut EmailOwnershipTokenMeta,
 ) -> Result<(), diesel::result::Error> {
-    if meta.register_failed_attempt() {
+    if meta.register_failed_attempt() && meta.is_deleted_when_exhausted() {
         diesel::delete(token_model::table.find(id)).execute(conn)?;
         return Ok(());
     }

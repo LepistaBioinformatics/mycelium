@@ -95,6 +95,29 @@ mod tests {
         ) -> Result<FetchResponseKind<User, String>, MappedErrors> {
             Ok(FetchResponseKind::NotFound(None))
         }
+
+        async fn list_account_users(
+            &self,
+            _: uuid::Uuid,
+        ) -> Result<
+            Vec<crate::domain::dtos::user::User>,
+            mycelium_base::utils::errors::MappedErrors,
+        > {
+            unimplemented!()
+        }
+
+        async fn get_not_redacted_principal_of_account(
+            &self,
+            _: uuid::Uuid,
+        ) -> Result<
+            mycelium_base::entities::FetchResponseKind<
+                crate::domain::dtos::user::User,
+                String,
+            >,
+            mycelium_base::utils::errors::MappedErrors,
+        > {
+            unimplemented!()
+        }
     }
 
     struct EchoUserRegistration;
@@ -109,6 +132,17 @@ mod tests {
             created.id = Some(Uuid::new_v4());
 
             Ok(GetOrCreateResponseKind::Created(created))
+        }
+
+        async fn attach_secondary_user(
+            &self,
+            _: uuid::Uuid,
+            _: crate::domain::dtos::email::Email,
+        ) -> Result<
+            crate::domain::dtos::secondary_user_attachment::SecondaryUserAttachment,
+            mycelium_base::utils::errors::MappedErrors,
+        >{
+            unimplemented!()
         }
     }
 
@@ -137,6 +171,14 @@ mod tests {
             _: MultiFactorAuthentication,
             _: MultiFactorAuthentication,
         ) -> Result<bool, MappedErrors> {
+            unimplemented!()
+        }
+
+        async fn transfer_principal(
+            &self,
+            _: uuid::Uuid,
+            _: uuid::Uuid,
+        ) -> Result<bool, mycelium_base::utils::errors::MappedErrors> {
             unimplemented!()
         }
     }
