@@ -399,6 +399,15 @@ pub enum NativeErrorCodes {
     /// is_native: true
     ///
     MYC00048,
+
+    ///
+    /// code: "MYC00049",
+    /// message: "Guest flags changed since they were read.",
+    /// details: "Dispatched when a guest flag update sends `ifMatch` (or, on REST, an `If-Match` header) that differs from the `flagsEtag` of the guest's current permit and deny lists: the lists changed since the caller read them. The comparison runs under the same row lock as the write, and nothing is written. Read the flags again and retry. Returned with HTTP 412 (JSON-RPC 409).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00049,
 }
 
 impl NativeErrorCodes {
@@ -464,6 +473,7 @@ impl NativeErrorCodes {
             Self::MYC00046 => "MYC00046",
             Self::MYC00047 => "MYC00047",
             Self::MYC00048 => "MYC00048",
+            Self::MYC00049 => "MYC00049",
         }
     }
 
@@ -725,6 +735,12 @@ impl NativeErrorCodes {
                 "Invalid guest flags change.".to_string(),
                 true,
             )?.with_details("Dispatched when a guest flag update mixes the replacing lists (`permitFlags`, `denyFlags`) with the partial lists (`addPermitFlags`, `removePermitFlags`, `addDenyFlags`, `removeDenyFlags`), names the same flag in the add and the remove list of one kind, sends more than 256 items in one list, or sends a flag to remove that is empty or longer than 256 characters. Nothing is read or stored.".to_string())),
+            Self::MYC00049 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                49,
+                "Guest flags changed since they were read.".to_string(),
+                true,
+            )?.with_details("Dispatched when a guest flag update sends `ifMatch` (or, on REST, an `If-Match` header) that differs from the `flagsEtag` of the guest's current permit and deny lists: the lists changed since the caller read them. The comparison runs under the same row lock as the write, and nothing is written. Read the flags again and retry. Returned with HTTP 412 (JSON-RPC 409).".to_string())),
         }
     }
 

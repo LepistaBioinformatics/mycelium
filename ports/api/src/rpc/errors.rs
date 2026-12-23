@@ -36,7 +36,7 @@ pub fn mapped_errors_to_jsonrpc_error(err: MappedErrors) -> JsonRpcError {
     {
         types::codes::INTERNAL_ERROR
     } else if err.is_in(vec![
-        MYC00002, MYC00003, MYC00014, MYC00015, MYC00017, MYC00018,
+        MYC00002, MYC00003, MYC00014, MYC00015, MYC00017, MYC00018, MYC00049,
     ]) {
         409
     } else if err.is_in(vec![
@@ -100,5 +100,10 @@ mod tests {
             rpc_code_of(NativeErrorCodes::MYC00048),
             types::codes::INVALID_PARAMS
         );
+    }
+
+    #[test]
+    fn stale_guest_flags_are_a_conflict() {
+        assert_eq!(rpc_code_of(NativeErrorCodes::MYC00049), 409);
     }
 }

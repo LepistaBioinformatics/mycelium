@@ -19,7 +19,8 @@ impl RequestedGuestFlags {
 ///
 /// `replace` carries `permitFlags`/`denyFlags`; `add` and `remove` carry the
 /// partial lists (`addPermitFlags`, `addDenyFlags`, `removePermitFlags`,
-/// `removeDenyFlags`). The two forms cannot be mixed.
+/// `removeDenyFlags`). The two forms cannot be mixed. `if_match` carries the
+/// optional `ifMatch` precondition, with either form.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct GuestFlagsChangeRequest {
     /// The lists replacing the current ones
@@ -30,6 +31,10 @@ pub struct GuestFlagsChangeRequest {
 
     /// The flags to remove from the current ones
     pub remove: RequestedGuestFlags,
+
+    /// The `flagsEtag` the caller read; the change applies only while the
+    /// current lists still have it
+    pub if_match: Option<String>,
 }
 
 impl GuestFlagsChangeRequest {

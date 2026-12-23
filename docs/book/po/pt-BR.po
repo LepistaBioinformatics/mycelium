@@ -7436,11 +7436,11 @@ msgstr ""
 msgid ""
 "`subscriptionsManager.guests.listGuestOnSubscriptionAccount` returns each "
 "guest's `permitFlags` and `denyFlags` for that account (empty lists when "
-"none)."
+"none), and their `flagsEtag`."
 msgstr ""
 "`subscriptionsManager.guests.listGuestOnSubscriptionAccount` retorna as "
 "`permitFlags` e `denyFlags` de cada convidado nessa conta (listas vazias "
-"quando não há nenhuma)."
+"quando não há nenhuma) e o `flagsEtag` delas."
 
 #: src/15-account-types.md:208
 msgid "Adding and removing single flags"
@@ -7532,11 +7532,82 @@ msgstr ""
 
 #: src/15-account-types.md:251
 msgid ""
-"The response is the guest with its lists after the change, also when nothing "
-"changed. A call that changes nothing stores nothing."
+"The response is the guest with its lists after the change and their "
+"`flagsEtag`, also when nothing changed. A call that changes nothing stores "
+"nothing."
 msgstr ""
-"A resposta é o convidado com as listas após a alteração, também quando nada "
-"mudou. Uma chamada que não muda nada não grava nada."
+"A resposta é o convidado com as listas após a alteração e o `flagsEtag` "
+"delas, também quando nada mudou. Uma chamada que não muda nada não grava "
+"nada."
+
+#: src/15-account-types.md:254
+msgid "Replacing the lists without losing a concurrent change"
+msgstr "Substituir as listas sem perder uma alteração concorrente"
+
+#: src/15-account-types.md:256
+msgid ""
+"A client that reads the lists, edits them and sends them back with "
+"`permitFlags` / `denyFlags` can overwrite a change made in between. To "
+"refuse the call in that case, send back the `flagsEtag` it read as `ifMatch`:"
+msgstr ""
+"Um cliente que lê as listas, as edita e as envia de volta com `permitFlags` "
+"/ `denyFlags` pode sobrescrever uma alteração feita nesse meio-tempo. Para "
+"que a chamada seja recusada nesse caso, envie de volta como `ifMatch` o "
+"`flagsEtag` que foi lido:"
+
+#: src/15-account-types.md:271
+msgid "\"ifMatch\""
+msgstr "\"ifMatch\""
+
+#: src/15-account-types.md:271
+msgid "\"43bd60be0f5fd79c9d7cc9b64f230ee1fbd386d8c3e9b07df50e56039d881aae\""
+msgstr "\"43bd60be0f5fd79c9d7cc9b64f230ee1fbd386d8c3e9b07df50e56039d881aae\""
+
+#: src/15-account-types.md:276
+msgid ""
+"`flagsEtag` comes with each guest of `listGuestOnSubscriptionAccount` and "
+"with every flag update response. It is the lowercase hex SHA-256 of the "
+"compact JSON array `[permitFlags, denyFlags]` (for example "
+"`[[\"alpha\",\"beta\"],[\"gamma\"]]`), so it changes whenever a list or "
+"its order changes. A guest with no flags has the tag of `[[],[]]`."
+msgstr ""
+"O `flagsEtag` vem com cada convidado de `listGuestOnSubscriptionAccount` e "
+"com toda resposta de atualização de flags. Ele é o SHA-256 em hexadecimal "
+"minúsculo do array JSON compacto `[permitFlags, denyFlags]` (por exemplo "
+"`[[\"alpha\",\"beta\"],[\"gamma\"]]`), então muda sempre que uma lista "
+"ou a ordem dela muda. Um convidado sem flags tem a tag de `[[],[]]`."
+
+#: src/15-account-types.md:280
+msgid ""
+"The call is applied only while the guest's current lists still have that "
+"tag. The check runs under the same row lock as the write. When the lists "
+"changed, the call is refused with `MYC00049` (HTTP `412`, JSON-RPC `409`) "
+"and nothing is written: read the guest again and retry."
+msgstr ""
+"A chamada só é aplicada enquanto as listas atuais do convidado ainda têm "
+"essa tag. A verificação roda sob o mesmo lock de linha da gravação. Quando "
+"as listas mudaram, a chamada é recusada com `MYC00049` (HTTP `412`, JSON-RPC "
+"`409`) e nada é gravado: leia o convidado de novo e tente outra vez."
+
+#: src/15-account-types.md:284
+msgid ""
+"`ifMatch` is optional and also works with the partial form. Without it, the "
+"call behaves as described above. A call that changes nothing with a "
+"matching `ifMatch` still succeeds."
+msgstr ""
+"`ifMatch` é opcional e também funciona com a forma parcial. Sem ele, a "
+"chamada se comporta como descrito acima. Uma chamada que não muda nada com "
+"um `ifMatch` correspondente ainda é bem-sucedida."
+
+#: src/15-account-types.md:286
+msgid ""
+"On REST, send `ifMatch` in the body or the `If-Match` header. The body field "
+"wins when both are sent. Quotes around the header value are dropped, and `If-"
+"Match: *` sets no condition."
+msgstr ""
+"Em REST, envie `ifMatch` no corpo ou no cabeçalho `If-Match`. O campo do "
+"corpo prevalece quando os dois são enviados. Aspas em volta do valor do "
+"cabeçalho são descartadas, e `If-Match: *` não impõe condição."
 
 #: src/15-account-types.md:254
 msgid ""
@@ -14878,6 +14949,23 @@ msgstr ""
 "remover vazia ou com mais de 256 caracteres. Nada é lido nem gravado. "
 "Retornado com HTTP `400` (JSON-RPC `-32602`)"
 
+#: src/17-error-codes.md:63
+msgid "`MYC00049`"
+msgstr "`MYC00049`"
+
+#: src/17-error-codes.md:63
+msgid ""
+"Guest flags changed since they were read: a guest flag update sent "
+"`ifMatch` (or, on REST, an `If-Match` header) that differs from the "
+"`flagsEtag` of the guest's current lists. Nothing is written; read the guest "
+"again and retry. Returned with HTTP `412` (JSON-RPC `409`)"
+msgstr ""
+"Flags de convidado alteradas desde a leitura: uma atualização de flags de "
+"convidado enviou `ifMatch` (ou, em REST, um cabeçalho `If-Match`) diferente "
+"do `flagsEtag` das listas atuais do convidado. Nada é gravado; leia o "
+"convidado de novo e tente outra vez. Retornado com HTTP `412` (JSON-RPC "
+"`409`)"
+
 #: src/17-error-codes.md:64
 msgid ""
 "Native codes are never reused or renumbered. Codes that are no longer "
@@ -16065,14 +16153,17 @@ msgid ""
 "Replace a guest's `permitFlags` and `denyFlags`, or add and remove single "
 "flags with `addPermitFlags`, `removePermitFlags`, `addDenyFlags` and "
 "`removeDenyFlags`; `email` picks the guest and is required when several "
-"guests share the role on the account (see [Per-guest flags](./15-account-"
-"types.md#per-guest-flags))"
+"guests share the role on the account; the optional `ifMatch` applies the "
+"change only while the lists still have that `flagsEtag` (see [Per-guest "
+"flags](./15-account-types.md#per-guest-flags))"
 msgstr ""
 "Substituir as `permitFlags` e `denyFlags` de um convidado, ou adicionar e "
 "remover flags individuais com `addPermitFlags`, `removePermitFlags`, "
 "`addDenyFlags` e `removeDenyFlags`; `email` escolhe o convidado e é "
-"obrigatório quando vários convidados compartilham o papel na conta (veja "
-"[Flags por convidado](./15-account-types.md#flags-por-convidado))"
+"obrigatório quando vários convidados compartilham o papel na conta; o "
+"`ifMatch` opcional aplica a alteração só enquanto as listas ainda têm esse "
+"`flagsEtag` (veja [Flags por convidado](./15-account-types.md#flags-por-"
+"convidado))"
 
 #: src/14-json-rpc.md:249
 msgid "`subscriptionsManager.guests.revokeUserGuestToSubscriptionAccount`"
@@ -16088,11 +16179,11 @@ msgstr "`subscriptionsManager.guests.listGuestOnSubscriptionAccount`"
 
 #: src/14-json-rpc.md:250
 msgid ""
-"List guests on a subscription account, each with its `permitFlags` and "
-"`denyFlags` there"
+"List guests on a subscription account, each with its `permitFlags`, "
+"`denyFlags` and `flagsEtag` there"
 msgstr ""
 "Listar os convidados de uma conta de assinatura, cada um com suas "
-"`permitFlags` e `denyFlags` nessa conta"
+"`permitFlags`, `denyFlags` e `flagsEtag` nessa conta"
 
 #: src/14-json-rpc.md:252
 msgid "**Guest roles**"

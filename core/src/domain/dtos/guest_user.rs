@@ -1,4 +1,7 @@
-use super::{account::Account, email::Email, guest_role::GuestRole};
+use super::{
+    account::Account, email::Email, guest_flags_change::GuestFlags,
+    guest_flags_etag::GuestFlagsEtag, guest_role::GuestRole,
+};
 
 use chrono::{DateTime, Local};
 use mycelium_base::{
@@ -58,6 +61,14 @@ pub struct GuestUser {
     ///
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deny_flags: Option<Vec<String>>,
+
+    /// The tag of the guest's flag lists on the listed account
+    ///
+    /// Send it back as `ifMatch` to replace the lists only if nobody changed
+    /// them since. Filled only when guests are listed for one account.
+    ///
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flags_etag: Option<GuestFlagsEtag>,
 }
 
 impl GuestUser {
@@ -81,6 +92,25 @@ impl GuestUser {
         }
     }
 
+    /// The guest with the tag of its flag lists, when the lists are present
+    ///
+    /// A missing list counts as empty.
+    pub fn with_flags_etag(self) -> Self {
+        if self.permit_flags.is_none() && self.deny_flags.is_none() {
+            return self;
+        }
+
+        let flags = GuestFlags {
+            permit: self.permit_flags.to_owned().unwrap_or_default(),
+            deny: self.deny_flags.to_owned().unwrap_or_default(),
+        };
+
+        Self {
+            flags_etag: Some(GuestFlagsEtag::of(&flags)),
+            ..self
+        }
+    }
+
     pub fn new_unverified(
         email: Email,
         guest_role: Parent<GuestRole, Uuid>,
@@ -96,6 +126,7 @@ impl GuestUser {
             was_verified: false,
             permit_flags: None,
             deny_flags: None,
+            flags_etag: None,
         }
     }
 
@@ -118,6 +149,7 @@ impl GuestUser {
             was_verified,
             permit_flags: None,
             deny_flags: None,
+            flags_etag: None,
         }
     }
 }

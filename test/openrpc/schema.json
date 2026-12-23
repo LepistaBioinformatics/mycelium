@@ -2007,7 +2007,7 @@
             ]
         },
         {
-            "description": "Updates the permit and deny flags of a guest on a subscription account. Send either the replacing lists (permitFlags, denyFlags; an omitted list is replaced by an empty one) or the partial lists (addPermitFlags, removePermitFlags, addDenyFlags, removeDenyFlags; merged into the current lists, and removing a flag the guest does not have is ignored), never both. Errors under -32602: MYC00048 (replacing and partial lists mixed, a list with more than 256 items, a flag both added and removed in the same kind, or a flag to remove that is empty or longer than 256 characters), MYC00045 (an added or replacing flag outside the guest flag alphabet).",
+            "description": "Updates the permit and deny flags of a guest on a subscription account. Send either the replacing lists (permitFlags, denyFlags; an omitted list is replaced by an empty one) or the partial lists (addPermitFlags, removePermitFlags, addDenyFlags, removeDenyFlags; merged into the current lists, and removing a flag the guest does not have is ignored), never both. Errors under -32602: MYC00048 (replacing and partial lists mixed, a list with more than 256 items, a flag both added and removed in the same kind, or a flag to remove that is empty or longer than 256 characters), MYC00045 (an added or replacing flag outside the guest flag alphabet). Optional ifMatch, with either form: the flagsEtag read with the guest; the change applies only while the guest's current lists still have it, compared under the same row lock as the write. Without ifMatch there is no precondition. A no-op with a matching ifMatch succeeds. Errors under 409: MYC00049 (ifMatch differs from the current flagsEtag; nothing is written).",
             "errors": [
                 {
                     "code": -32602,
@@ -2016,6 +2016,10 @@
                 {
                     "code": -32401,
                     "message": "Forbidden"
+                },
+                {
+                    "code": 409,
+                    "message": "Conflict"
                 }
             ],
             "name": "subscriptionsManager.guests.updateFlagsFromSubscriptionAccount",
@@ -2065,6 +2069,12 @@
                             },
                             "email": {
                                 "description": "Email of the guest to update; required when several guests share the role on the account",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "ifMatch": {
+                                "description": "The flagsEtag read with the guest (from listGuestOnSubscriptionAccount or a previous update); the change applies only while the guest's current lists still have it, otherwise it is refused with MYC00049 and nothing is written. Optional, with either form",
                                 "nullable": true,
                                 "properties": {},
                                 "type": "string"
@@ -2123,7 +2133,7 @@
                 }
             ],
             "result": {
-                "description": "The guest with its flag lists after the change, also when the change was a no-op",
+                "description": "The guest with its flag lists after the change, also when the change was a no-op, and flagsEtag, the tag of those lists to send back as ifMatch",
                 "name": "result",
                 "schema": {
                     "properties": {},
@@ -2210,7 +2220,7 @@
             ]
         },
         {
-            "description": "Lists guest users on a subscription account with optional pagination.",
+            "description": "Lists guest users on a subscription account with optional pagination. Each guest carries its permitFlags and denyFlags on the account and flagsEtag, the tag of those lists to send as ifMatch to subscriptionsManager.guests.updateFlagsFromSubscriptionAccount.",
             "errors": [
                 {
                     "code": -32602,

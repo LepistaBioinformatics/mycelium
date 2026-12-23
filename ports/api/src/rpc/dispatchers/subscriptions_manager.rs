@@ -33,7 +33,9 @@ use myc_core::{
         actors::SystemActor,
         dtos::{
             account::VerboseStatus, account_type::AccountType, email::Email,
-            guest_role::Permission, security_group::PermissionedRole, tag::Tag,
+            guest_role::Permission,
+            guest_user_on_account_with_flags_etag::GuestUserOnAccountWithFlagsEtag,
+            security_group::PermissionedRole, tag::Tag,
         },
     },
     models::AccountLifeCycle,
@@ -368,7 +370,10 @@ pub async fn dispatch_subscriptions_manager(
                     .queue_federated_revocation(app_module.get_ref())
                     .await;
             }
-            serde_json::to_value(update.guest).map_err(|e| JsonRpcError {
+            serde_json::to_value(GuestUserOnAccountWithFlagsEtag::from(
+                update.guest,
+            ))
+            .map_err(|e| JsonRpcError {
                 code: types::codes::INTERNAL_ERROR,
                 message: e.to_string(),
                 data: None,
@@ -517,6 +522,7 @@ mod tests {
 
     use myc_core::domain::dtos::{
         guest_flags_change::GuestFlags,
+        guest_flags_etag::GuestFlagsEtag,
         profile::{LicensedResource, LicensedResources, Profile},
         resource_audit_log::{
             ResourceAuditEventKind, ResourceAuditResourceType,
@@ -645,5 +651,72 @@ mod tests {
         .unwrap();
 
         assert!(stored.audit_events().is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_update_result_carries_the_etag_of_the_new_lists() {
+        let stored = StoredGuest::with_flags(GuestFlags::default());
+
+        let result = update_flags(
+            &stored,
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            json!({ "permitFlags": ["feature-01"] }),
+        )
+        .await
+        .unwrap();
+
+        let expected = GuestFlagsEtag::of(&GuestFlags {
+            permit: strings(&["feature-01"]),
+            deny: vec![],
+        });
+        assert_eq!(result["permitFlags"], json!(["feature-01"]));
+        assert_eq!(result["guestUserId"], json!(stored.guest_user_id));
+        assert_eq!(result["flagsEtag"], json!(expected.as_str()));
+    }
+
+    #[tokio::test]
+    async fn a_stale_if_match_is_a_conflict_and_records_nothing() {
+        let stored = StoredGuest::with_flags(GuestFlags {
+            permit: strings(&["feature-01"]),
+            deny: vec![],
+        });
+
+        let error = update_flags(
+            &stored,
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            json!({ "permitFlags": ["feature-02"], "ifMatch": "stale" }),
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(error.code, 409);
+        assert_eq!(error.data, Some(json!({ "code": "MYC00049" })));
+        assert!(stored.audit_events().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_matching_if_match_applies_the_change() {
+        let current = GuestFlags {
+            permit: strings(&["feature-01"]),
+            deny: vec![],
+        };
+        let stored = StoredGuest::with_flags(current.clone());
+
+        let result = update_flags(
+            &stored,
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            json!({
+                "permitFlags": ["feature-02"],
+                "ifMatch": GuestFlagsEtag::of(&current).as_str(),
+            }),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(result["permitFlags"], json!(["feature-02"]));
+        assert_eq!(stored.audit_events().len(), 1);
     }
 }

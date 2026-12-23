@@ -203,7 +203,7 @@ subscriptions manager sets them with `subscriptionsManager.guests.updateFlagsFro
 - Every flag must match `^[a-z0-9][a-z0-9._:-]{0,63}$`. Otherwise the whole call is refused with
   `MYC00045` (HTTP `400`, JSON-RPC `-32602`) and nothing is stored.
 - `subscriptionsManager.guests.listGuestOnSubscriptionAccount` returns each guest's
-  `permitFlags` and `denyFlags` for that account (empty lists when none).
+  `permitFlags` and `denyFlags` for that account (empty lists when none), and their `flagsEtag`.
 
 #### Adding and removing single flags
 
@@ -248,8 +248,8 @@ tenant in `x-mycelium-tenant-id`):
 - Added flags must match the flag pattern above (`MYC00045`). Removed flags are matched as
   given, with any value of 1 to 256 characters accepted, so flags stored before the pattern
   existed can still be removed.
-- The response is the guest with its lists after the change, also when nothing changed. A call
-  that changes nothing stores nothing.
+- The response is the guest with its lists after the change and their `flagsEtag`, also when
+  nothing changed. A call that changes nothing stores nothing.
 
 A successful flag update, in either form, evicts the guest's cached profile, so the guest's next
 request carries the new flags (see [Profile cache](./04-configuration.md#profile-cache)).
@@ -262,6 +262,42 @@ Flags reach downstream services in `x-mycelium-profile`, as the `permitFlags` an
 of each license record in `licensedResources`. The SDKs filter on them with
 `has_permit_flags` / `has_not_deny_flags` (Python), `hasPermitFlags` / `hasNotDenyFlags`
 (JavaScript) and `HasPermitFlags` / `HasNotDenyFlags` (Go).
+
+#### Replacing the lists without losing a concurrent change
+
+A client that reads the lists, edits them and sends them back with `permitFlags` / `denyFlags`
+can overwrite a change made in between. To refuse the call in that case, send back the
+`flagsEtag` it read as `ifMatch`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "subscriptionsManager.guests.updateFlagsFromSubscriptionAccount",
+  "params": {
+    "tenantId": "...",
+    "accountId": "...",
+    "roleId": "...",
+    "email": "guest-01@example.com",
+    "permitFlags": ["feature-01", "feature-03"],
+    "denyFlags": [],
+    "ifMatch": "43bd60be0f5fd79c9d7cc9b64f230ee1fbd386d8c3e9b07df50e56039d881aae"
+  },
+  "id": 1
+}
+```
+
+- `flagsEtag` comes with each guest of `listGuestOnSubscriptionAccount` and with every flag
+  update response. It is the lowercase hex SHA-256 of the compact JSON array
+  `[permitFlags, denyFlags]` (for example `[["alpha","beta"],["gamma"]]`), so it changes
+  whenever a list or its order changes. A guest with no flags has the tag of `[[],[]]`.
+- The call is applied only while the guest's current lists still have that tag. The check runs
+  under the same row lock as the write. When the lists changed, the call is refused with
+  `MYC00049` (HTTP `412`, JSON-RPC `409`) and nothing is written: read the guest again and
+  retry.
+- `ifMatch` is optional and also works with the partial form. Without it, the call behaves as
+  described above. A call that changes nothing with a matching `ifMatch` still succeeds.
+- On REST, send `ifMatch` in the body or the `If-Match` header. The body field wins when both
+  are sent. Quotes around the header value are dropped, and `If-Match: *` sets no condition.
 
 ### Pending invitations and license verification
 

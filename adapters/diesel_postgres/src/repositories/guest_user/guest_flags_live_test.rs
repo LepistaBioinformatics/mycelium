@@ -1,7 +1,7 @@
 //! Live Postgres tests of the guest flags (#264): written through the
 //! repositories, read back as plain strings through `licensed_resources`, by
 //! email and in the per-account listing; changed in place under a row lock
-//! (#281)
+//! (#281), with an optional `ifMatch` precondition (#284)
 
 use super::{
     GuestUserFetchingSqlDbRepository,
@@ -25,16 +25,21 @@ use myc_core::domain::{
     dtos::{
         email::Email,
         guest_flags_change::{GuestFlags, GuestFlagsChange},
+        guest_flags_etag::GuestFlagsEtag,
         guest_flags_transition::GuestFlagsTransition,
         guest_user_on_account::GuestUserOnAccount,
+        native_error_codes::NativeErrorCodes,
     },
     entities::{
         GuestUserFetching, GuestUserOnAccountFetching,
         GuestUserOnAccountUpdating, LicensedResourcesFetching,
     },
 };
-use mycelium_base::entities::{
-    FetchManyResponseKind, FetchResponseKind, UpdatingResponseKind,
+use mycelium_base::{
+    entities::{
+        FetchManyResponseKind, FetchResponseKind, UpdatingResponseKind,
+    },
+    utils::errors::MappedErrors,
 };
 use std::sync::{Arc, Once};
 use uuid::Uuid;
@@ -401,12 +406,22 @@ async fn change_flags(
     guest_user_id: Uuid,
     change: GuestFlagsChange,
 ) -> UpdatingResponseKind<GuestFlagsTransition> {
+    change_flags_if_match(guests, guest_user_id, change, None)
+        .await
+        .unwrap()
+}
+
+async fn change_flags_if_match(
+    guests: &Guests,
+    guest_user_id: Uuid,
+    change: GuestFlagsChange,
+    expected_etag: Option<GuestFlagsEtag>,
+) -> Result<UpdatingResponseKind<GuestFlagsTransition>, MappedErrors> {
     GuestUserOnAccountUpdatingSqlDbRepository {
         db_config: guests.db.clone(),
     }
-    .change_flags(guest_user_id, guests.account_id, change)
+    .change_flags(guest_user_id, guests.account_id, change, expected_etag)
     .await
-    .unwrap()
 }
 
 #[derive(QueryableByName)]
@@ -588,8 +603,103 @@ async fn changing_an_unknown_guest_is_an_error() {
         Uuid::new_v4(),
         guests.account_id,
         partial((&["alpha"], &[]), (&[], &[])),
+        None,
     )
     .await;
 
     assert!(response.is_err());
+}
+
+// ? ----------------------------------------------------------------------------
+// ? ifMatch precondition (#284)
+// ? ----------------------------------------------------------------------------
+
+#[tokio::test]
+async fn a_stale_etag_writes_nothing_and_is_refused_with_myc00049() {
+    let Some(db) = live_pool() else { return };
+    let guests = seed_guests(db);
+    let (guest_01_id, guest_01_email) = guests.guest_01.clone();
+    set_flags(&guests, guest_01_id, &["alpha"], &["beta"]).await;
+    let version = row_version(&guests, guest_01_id);
+    let read_before = GuestFlagsEtag::of(&guest_flags(&["alpha"], &[]));
+
+    let error = change_flags_if_match(
+        &guests,
+        guest_01_id,
+        GuestFlagsChange::Replace(guest_flags(&["gamma"], &[])),
+        Some(read_before),
+    )
+    .await
+    .unwrap_err();
+
+    assert!(error.has_str_code(NativeErrorCodes::MYC00049.as_str()));
+    assert_eq!(row_version(&guests, guest_01_id), version);
+    assert_eq!(
+        licensed_flags(&guests, &guest_01_email).await,
+        (Some(strings(&["alpha"])), Some(strings(&["beta"])))
+    );
+}
+
+#[tokio::test]
+async fn a_matching_etag_applies_the_change() {
+    let Some(db) = live_pool() else { return };
+    let guests = seed_guests(db);
+    let (guest_01_id, guest_01_email) = guests.guest_01.clone();
+    set_flags(&guests, guest_01_id, &["alpha"], &["beta"]).await;
+
+    let response = change_flags_if_match(
+        &guests,
+        guest_01_id,
+        GuestFlagsChange::Replace(guest_flags(&["gamma"], &[])),
+        Some(GuestFlagsEtag::of(&guest_flags(&["alpha"], &["beta"]))),
+    )
+    .await
+    .unwrap();
+
+    assert!(matches!(response, UpdatingResponseKind::Updated(..)));
+    assert_eq!(
+        licensed_flags(&guests, &guest_01_email).await,
+        (Some(strings(&["gamma"])), None)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn concurrent_replaces_with_one_etag_apply_once() {
+    let Some(db) = live_pool() else { return };
+    let guests = Arc::new(seed_guests(db));
+    let (guest_01_id, _) = guests.guest_01.clone();
+    let read_before = GuestFlagsEtag::of(&GuestFlags::default());
+
+    let tasks: Vec<_> = (0..10)
+        .map(|index| {
+            let guests = guests.clone();
+            let read_before = read_before.clone();
+            let flag = format!("flag-{index:02}");
+
+            tokio::spawn(async move {
+                change_flags_if_match(
+                    &guests,
+                    guest_01_id,
+                    GuestFlagsChange::Replace(guest_flags(&[&flag], &[])),
+                    Some(read_before),
+                )
+                .await
+            })
+        })
+        .collect();
+
+    let mut applied = 0;
+    for task in tasks {
+        match task.await.unwrap() {
+            Ok(response) => {
+                assert!(matches!(response, UpdatingResponseKind::Updated(..)));
+                applied += 1;
+            }
+            Err(error) => {
+                assert!(error.has_str_code(NativeErrorCodes::MYC00049.as_str()))
+            }
+        }
+    }
+
+    assert_eq!(applied, 1);
 }
