@@ -15,7 +15,8 @@ const CREDENTIALS_DIRECTORY: &str = "CREDENTIALS_DIRECTORY";
 ///
 /// A relative path is resolved against `$CREDENTIALS_DIRECTORY`. Only a
 /// regular file (symlinks followed) of at most 64 KiB, in UTF-8, is accepted;
-/// one trailing line ending is trimmed. Errors name the path and the cause,
+/// one trailing line ending is trimmed. An empty or blank secret (for example
+/// a file caught mid-write) is refused. Errors name the path and the cause,
 /// never the content.
 pub(crate) fn read_secret_file(path: &str) -> Result<String, MappedErrors> {
     let resolved = resolve_secret_file_path(path)?;
@@ -36,7 +37,13 @@ pub(crate) fn read_secret_file(path: &str) -> Result<String, MappedErrors> {
     let content = String::from_utf8(bytes)
         .or_else(|_| secret_file_error(path, "not UTF-8".to_string()))?;
 
-    Ok(trim_one_line_ending(content))
+    let secret = trim_one_line_ending(content);
+
+    if secret.trim().is_empty() {
+        return secret_file_error(path, "empty".to_string());
+    }
+
+    Ok(secret)
 }
 
 fn read_at_most_the_limit(
@@ -195,6 +202,13 @@ mod tests {
 
         let err = message(read_secret_file(dir.to_str().unwrap()));
         assert!(err.contains("not a regular file"));
+
+        for (name, content) in
+            [("empty", ""), ("newline", "\n"), ("blank", " \t")]
+        {
+            let path = write(&dir, name, content.as_bytes());
+            assert!(message(read_secret_file(&path)).contains("empty"));
+        }
 
         let path = write(&dir, "latin1", b"s\xe9cret-05");
         let err = message(read_secret_file(&path));

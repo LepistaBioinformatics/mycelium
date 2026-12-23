@@ -1051,10 +1051,20 @@ msgstr ""
 #: src/04-configuration.md:40
 msgid ""
 "it must be a regular file (symlinks are followed) of at most 64 KiB, in "
-"UTF-8;"
+"UTF-8, and not empty or blank;"
 msgstr ""
 "deve ser um arquivo comum (links simbólicos são seguidos) de no máximo 64 "
-"KiB, em UTF-8;"
+"KiB, em UTF-8, e não pode estar vazio nem em branco;"
+
+#: src/04-configuration.md:42
+msgid ""
+"rotate it atomically: write a new file and rename it over the old one "
+"(Kubernetes already swaps Secret volumes atomically), so the gateway never "
+"reads a half-written secret;"
+msgstr ""
+"troque-o de forma atômica: grave um arquivo novo e renomeie-o por cima do "
+"antigo (o Kubernetes já troca os volumes de Secret de forma atômica), para "
+"que o gateway nunca leia um segredo gravado pela metade;"
 
 #: src/04-configuration.md:41
 msgid ""

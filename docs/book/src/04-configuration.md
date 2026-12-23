@@ -37,7 +37,10 @@ secret and leaves no credential in the gateway:
 
 - the file is read on each use, so a rotated file applies without a restart;
 - one trailing line ending (`\n` or `\r\n`) is trimmed; any other whitespace is kept;
-- it must be a regular file (symlinks are followed) of at most 64 KiB, in UTF-8;
+- it must be a regular file (symlinks are followed) of at most 64 KiB, in UTF-8, and not empty
+  or blank;
+- rotate it atomically: write a new file and rename it over the old one (Kubernetes already
+  swaps Secret volumes atomically), so the gateway never reads a half-written secret;
 - a relative path is resolved against `$CREDENTIALS_DIRECTORY`, set by systemd; without it, a
   relative path is an error;
 - errors name the path and the cause, never the content.
