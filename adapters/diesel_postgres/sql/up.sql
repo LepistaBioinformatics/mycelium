@@ -448,6 +448,12 @@ ALTER TABLE public.user ADD CONSTRAINT user_pk PRIMARY KEY (id);
 ALTER TABLE public.user ADD CONSTRAINT unique_email_account UNIQUE (email, account_id);
 ALTER TABLE public.user ADD CONSTRAINT fk_user_account FOREIGN KEY (account_id) REFERENCES account(id);
 
+-- An email belongs to at most one account; rows without an account may repeat
+-- it (see migration 20261223_01)
+CREATE UNIQUE INDEX IF NOT EXISTS unique_user_email_with_account
+    ON public.user (email)
+    WHERE account_id IS NOT NULL;
+
 -- Identity provider table constraints
 ALTER TABLE identity_provider ADD CONSTRAINT identity_provider_pk PRIMARY KEY (user_id);
 ALTER TABLE identity_provider ADD CONSTRAINT unique_user_name UNIQUE (user_id, name);
@@ -837,7 +843,8 @@ CREATE INDEX IF NOT EXISTS federation_grant_translation_peer_idx
 -- Login tracking (new-device login alert): the devices each user logged in
 -- from (device cookie digest, or browser/OS fingerprint per channel) and one
 -- row per successful login. Personal data, purged by retention. See migration
--- 20261130_01.
+-- 20261130_01; `login_event.email` (the address used to sign in) comes from
+-- 20261223_01.
 CREATE TABLE IF NOT EXISTS known_device (
     id                UUID        PRIMARY KEY,
     user_id           UUID        NOT NULL REFERENCES public.user (id) ON DELETE CASCADE,
@@ -871,7 +878,8 @@ CREATE TABLE IF NOT EXISTS login_event (
     city             TEXT,
     is_new_device    BOOLEAN     NOT NULL,
     alert_sent       BOOLEAN     NOT NULL DEFAULT false,
-    created_at       TIMESTAMPTZ NOT NULL
+    created_at       TIMESTAMPTZ NOT NULL,
+    email            TEXT
 );
 
 CREATE INDEX IF NOT EXISTS login_event_user_created_idx

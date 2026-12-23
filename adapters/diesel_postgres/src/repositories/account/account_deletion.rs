@@ -1,9 +1,6 @@
 use super::account_type_containment::account_type_containment;
 use crate::{
-    models::{
-        config::DbPoolProvider, internal_error::InternalError,
-        user::User as UserModel,
-    },
+    models::{config::DbPoolProvider, internal_error::InternalError},
     schema::{
         account as account_model, account_tag as account_tag_model,
         guest_user_on_account as guest_user_on_account_model,
@@ -249,7 +246,7 @@ fn soft_delete_in_transaction(
         ))
         .execute(conn)?;
 
-    anonymize_user(conn, account_id, now)?;
+    anonymize_users(conn, account_id, now)?;
 
     diesel::delete(account_tag_model::table)
         .filter(account_tag_model::account_id.eq(account_id))
@@ -266,23 +263,33 @@ fn soft_delete_in_transaction(
     Ok(updated)
 }
 
-fn anonymize_user(
+/// Anonymizes every user of the account (one per address of the account),
+/// each as `{user_id}-deleted`, which stays unique per user
+fn anonymize_users(
     conn: &mut PgConnection,
     account_id: Uuid,
     now: Option<NaiveDateTime>,
 ) -> Result<(), InternalError> {
-    let Some(user) = user_model::table
+    let user_ids = user_model::table
         .filter(user_model::account_id.eq(account_id))
-        .select(UserModel::as_select())
-        .first::<UserModel>(conn)
-        .optional()?
-    else {
-        return Ok(());
-    };
+        .select(user_model::id)
+        .load::<Uuid>(conn)?;
 
-    let deleted_id = format!("{}-deleted", user.id);
+    for user_id in user_ids {
+        anonymize_user(conn, user_id, now)?;
+    }
 
-    diesel::update(user_model::table.find(user.id))
+    Ok(())
+}
+
+fn anonymize_user(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    now: Option<NaiveDateTime>,
+) -> Result<(), InternalError> {
+    let deleted_id = format!("{}-deleted", user_id);
+
+    diesel::update(user_model::table.find(user_id))
         .set((
             user_model::username.eq(deleted_id.to_owned()),
             user_model::email.eq(deleted_id),

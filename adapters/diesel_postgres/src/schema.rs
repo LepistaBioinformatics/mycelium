@@ -480,6 +480,7 @@ diesel::table! {
         is_new_device -> Bool,
         alert_sent -> Bool,
         created_at -> Timestamptz,
+        email -> Nullable<Text>,
     }
 }
 

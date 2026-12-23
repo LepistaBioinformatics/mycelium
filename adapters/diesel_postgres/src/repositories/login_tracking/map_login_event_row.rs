@@ -27,6 +27,7 @@ pub(super) fn login_event_to_row(event: LoginEvent) -> LoginEventRow {
         is_new_device: event.is_new_device,
         alert_sent: event.alert_sent,
         created_at: event.created_at,
+        email: None,
     }
 }
 

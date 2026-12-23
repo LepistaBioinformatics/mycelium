@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod account_email_live_test;
 mod user_deletion;
 mod user_fetching;
 mod user_registration;

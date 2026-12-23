@@ -57,8 +57,11 @@ const TABLES: &str = r#"
         created TIMESTAMPTZ DEFAULT now(),
         updated TIMESTAMPTZ DEFAULT NULL,
         mfa JSONB,
-        account_id UUID DEFAULT NULL
+        account_id UUID DEFAULT NULL,
+        CONSTRAINT unique_email_account UNIQUE (email, account_id)
     );
+    CREATE UNIQUE INDEX unique_user_email_with_account
+        ON "user" (email) WHERE account_id IS NOT NULL;
     CREATE TABLE account_tag (
         id UUID DEFAULT gen_random_uuid(),
         value VARCHAR(64) NOT NULL,
@@ -115,8 +118,9 @@ fn live_pool() -> Option<DbPool> {
     Some(pool)
 }
 
-/// A user account with its user, a tag, a guest and a tenant management link
-fn seed_account(pool: &DbPool, with_user: bool) -> Uuid {
+/// A user account with `users` users (one per address), a tag, a guest and a
+/// tenant management link
+fn seed_account(pool: &DbPool, users: usize) -> Uuid {
     let conn = &mut pool.get().unwrap();
     let account_id = Uuid::new_v4();
     let account_type = serde_json::to_value(AccountType::User).unwrap();
@@ -137,15 +141,26 @@ fn seed_account(pool: &DbPool, with_user: bool) -> Uuid {
         "INSERT INTO manager_account_on_tenant (tenant_id, account_id)
          VALUES (gen_random_uuid(), $1)",
     ];
-    let user = "INSERT INTO \"user\"
-        (username, email, first_name, last_name, is_principal, account_id)
-        VALUES ('user-01', 'user-01@example.com', 'User', 'One', true, $1)";
 
-    for statement in links.iter().chain(with_user.then_some(&user)) {
-        sql_query(*statement)
+    for statement in links {
+        sql_query(statement)
             .bind::<SqlUuid, _>(account_id)
             .execute(conn)
             .unwrap();
+    }
+
+    for index in 1..=users {
+        sql_query(
+            "INSERT INTO \"user\"
+                (username, email, first_name, last_name, is_principal,
+                 account_id)
+             VALUES ('user-01', $1, 'User', 'One', $2, $3)",
+        )
+        .bind::<Text, _>(format!("user-{index:02}-{account_id}@example.com"))
+        .bind::<Bool, _>(index == 1)
+        .bind::<SqlUuid, _>(account_id)
+        .execute(conn)
+        .unwrap();
     }
 
     account_id
@@ -213,7 +228,7 @@ fn assert_soft_deleted(pool: &DbPool, account_id: Uuid) {
 #[tokio::test]
 async fn soft_deletes_an_account_with_its_user() {
     let Some(pool) = live_pool() else { return };
-    let account_id = seed_account(&pool, true);
+    let account_id = seed_account(&pool, 1);
 
     let response = soft_delete(&pool, account_id).await;
 
@@ -221,10 +236,45 @@ async fn soft_deletes_an_account_with_its_user() {
     assert_soft_deleted(&pool, account_id);
 }
 
+#[derive(QueryableByName, Debug, PartialEq)]
+struct AnonymizedUser {
+    #[diesel(sql_type = Text)]
+    username: String,
+    #[diesel(sql_type = Text)]
+    email: String,
+    #[diesel(sql_type = Text)]
+    expected: String,
+}
+
+#[tokio::test]
+async fn soft_deletes_an_account_with_every_user_of_its_emails() {
+    let Some(pool) = live_pool() else { return };
+    let account_id = seed_account(&pool, 2);
+
+    let response = soft_delete(&pool, account_id).await;
+
+    assert!(matches!(response, DeletionResponseKind::Deleted));
+    assert_soft_deleted(&pool, account_id);
+
+    let users: Vec<AnonymizedUser> = sql_query(
+        r#"SELECT username, email, id::text || '-deleted' AS expected
+           FROM "user" WHERE account_id = $1"#,
+    )
+    .bind::<SqlUuid, _>(account_id)
+    .load(&mut pool.get().unwrap())
+    .unwrap();
+
+    assert_eq!(users.len(), 2);
+    for user in users {
+        assert_eq!(user.username, user.expected);
+        assert_eq!(user.email, user.expected);
+    }
+}
+
 #[tokio::test]
 async fn soft_deletes_an_account_without_a_user() {
     let Some(pool) = live_pool() else { return };
-    let account_id = seed_account(&pool, false);
+    let account_id = seed_account(&pool, 0);
 
     let response = soft_delete(&pool, account_id).await;
 
