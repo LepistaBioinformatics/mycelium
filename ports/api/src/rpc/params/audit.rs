@@ -7,9 +7,8 @@ use uuid::Uuid;
 /// the invalid-params message and the parsing in the dispatcher all derive
 /// from this list, so they cannot drift apart.
 ///
-/// `federationResolution` and `federationTranslation` are not accepted over
-/// JSON-RPC (REST accepts every `ResourceAuditResourceType`).
-pub(crate) const RPC_AUDIT_RESOURCE_TYPES: [ResourceAuditResourceType; 7] = [
+/// It holds every `ResourceAuditResourceType`, as REST accepts.
+pub(crate) const RPC_AUDIT_RESOURCE_TYPES: [ResourceAuditResourceType; 9] = [
     ResourceAuditResourceType::Account,
     ResourceAuditResourceType::AccountMeta,
     ResourceAuditResourceType::User,
@@ -17,6 +16,8 @@ pub(crate) const RPC_AUDIT_RESOURCE_TYPES: [ResourceAuditResourceType; 7] = [
     ResourceAuditResourceType::TenantMeta,
     ResourceAuditResourceType::GuestRole,
     ResourceAuditResourceType::Webhook,
+    ResourceAuditResourceType::FederationResolution,
+    ResourceAuditResourceType::FederationTranslation,
 ];
 
 /// The camelCase wire names of [`RPC_AUDIT_RESOURCE_TYPES`], as serde writes
@@ -76,9 +77,9 @@ mod tests {
             | ResourceAuditResourceType::Tenant
             | ResourceAuditResourceType::TenantMeta
             | ResourceAuditResourceType::GuestRole
-            | ResourceAuditResourceType::Webhook => true,
-            ResourceAuditResourceType::FederationResolution
-            | ResourceAuditResourceType::FederationTranslation => false,
+            | ResourceAuditResourceType::Webhook
+            | ResourceAuditResourceType::FederationResolution
+            | ResourceAuditResourceType::FederationTranslation => true,
         }
     }
 
@@ -120,7 +121,9 @@ mod tests {
                 "tenant",
                 "tenantMeta",
                 "guestRole",
-                "webhook"
+                "webhook",
+                "federationResolution",
+                "federationTranslation"
             ])
         );
     }
@@ -131,7 +134,7 @@ mod tests {
             assert!(parse_rpc_audit_resource_type(&name).is_some(), "{name}");
         }
 
-        assert!(parse_rpc_audit_resource_type("federationResolution").is_none());
+        assert!(parse_rpc_audit_resource_type("federationResolution").is_some());
         assert!(parse_rpc_audit_resource_type("Account").is_none());
         assert!(parse_rpc_audit_resource_type("unknown").is_none());
     }

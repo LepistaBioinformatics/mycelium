@@ -470,7 +470,9 @@
                                     "tenant",
                                     "tenantMeta",
                                     "guestRole",
-                                    "webhook"
+                                    "webhook",
+                                    "federationResolution",
+                                    "federationTranslation"
                                 ],
                                 "properties": {},
                                 "type": "string"
