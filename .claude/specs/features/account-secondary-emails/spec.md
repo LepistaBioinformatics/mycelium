@@ -42,7 +42,7 @@ so that I can sign in with it later.
 **Acceptance Criteria** (`MAIL-*`):
 
 1. MAIL-01: WHEN a user with an account requests to add an address THEN the system SHALL send
-   a 6-digit code to that address, valid for the same lifetime as the staff bootstrap email
+   an 8-digit code to that address, valid for the same lifetime as the staff bootstrap email
    code and bounded by `MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS` failed attempts.
 2. MAIL-02: The code SHALL be bound to the purpose "add account email", the caller's account
    id and the address. A hosted-login or bootstrap code SHALL NOT confirm an addition, and an
@@ -63,8 +63,14 @@ so that I can sign in with it later.
 8. MAIL-08: WHEN an address is added THEN the profile cache entries of every address of the
    account SHALL be invalidated.
 9. MAIL-09: WHEN a code for the same account and address was issued less than 60 seconds
-   ago, or the account already has 5 unexpired codes THEN the request SHALL be refused with
-   a native error code and no mail sent.
+   ago, OR the account already has 5 unexpired codes, OR the address already has, over every
+   account, 5 unexpired codes or 5 wrong codes entered against its unexpired codes THEN the
+   request SHALL be refused with a native error code and no mail sent. A code replaced by a
+   newer one for the same account and address SHALL never be accepted again and SHALL keep
+   counting toward these limits until it expires (requesting a new code does not restore
+   spent attempts). These are issuance conditions: codes already issued keep their own 5
+   attempts, so one address takes at most 25 wrong codes (5 codes x 5 attempts) within one
+   code lifetime.
 
 **Independent Test**: Sign in as user A, add address B, read the code from the mail sink,
 confirm; the list operation shows A (principal) and B.

@@ -1,10 +1,15 @@
 // ? ---------------------------------------------------------------------------
 // ? EmailOwnershipTokenMeta
 //
-// One-time 6-digit code emailed to prove ownership of an address. Without
-// `account_id` it is the staff bootstrap code; with it, the code confirms
-// adding the address to that account and nothing else. The `code` + `email`
-// pair is consumed on verify (record deleted), so the code is single-use.
+// One-time code emailed to prove ownership of an address. Without
+// `account_id` it is the staff bootstrap code (6 digits); with it, the code
+// (8 digits) confirms adding the address to that account and nothing else.
+// The `code` + `email` pair is consumed on verify (record deleted), so the
+// code is single-use.
+//
+// A newer account code for the same account and address supersedes the
+// earlier one: the earlier record is kept, never accepted, until it expires,
+// so it still counts toward the issuance limits.
 //
 // Each wrong code submitted for an email counts as a failed attempt on every
 // active record of that email. A record is discarded once it reaches
@@ -30,7 +35,8 @@ pub const MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS: u8 = 5;
 pub struct EmailOwnershipTokenMeta {
     pub email: Email,
 
-    /// 6-digit code sent by email. Consumed on verify.
+    /// Code sent by email: 6 digits for the bootstrap code, 8 for an
+    /// account email code. Consumed on verify.
     pub code: String,
 
     /// Wrong codes submitted for this email while the record was active.
@@ -41,6 +47,11 @@ pub struct EmailOwnershipTokenMeta {
     /// bootstrap code, which never confirms an account email addition.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account_id: Option<Uuid>,
+
+    /// A newer code for the same account and address replaced this one. It
+    /// is never accepted again but kept until it expires.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub superseded: bool,
 }
 
 impl EmailOwnershipTokenMeta {
@@ -50,14 +61,18 @@ impl EmailOwnershipTokenMeta {
             code: format!("{:06}", random::<u32>() % 1_000_000),
             failed_attempts: 0,
             account_id: None,
+            superseded: false,
         }
     }
 
-    /// A code confirming the addition of `email` to `account_id`.
+    /// An 8-digit code confirming the addition of `email` to `account_id`.
     pub fn new_for_account(email: Email, account_id: Uuid) -> Self {
         Self {
+            email,
+            code: format!("{:08}", random::<u32>() % 100_000_000),
+            failed_attempts: 0,
             account_id: Some(account_id),
-            ..Self::new(email)
+            superseded: false,
         }
     }
 
@@ -75,6 +90,12 @@ impl EmailOwnershipTokenMeta {
     /// The record ran out of attempts: its code is never accepted again.
     pub fn is_exhausted(&self) -> bool {
         self.failed_attempts >= MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS
+    }
+
+    /// The record may still be consumed and is penalized by wrong codes:
+    /// neither exhausted nor superseded.
+    pub fn is_consumable(&self) -> bool {
+        !self.is_exhausted() && !self.superseded
     }
 
     /// Whether an exhausted record is deleted. An account email code is
@@ -205,6 +226,55 @@ mod tests {
 
         assert_eq!(restored.account_id, Some(account_id));
         assert_eq!(restored.code, meta.code);
+    }
+
+    #[test]
+    fn test_account_meta_code_always_eight_digits() {
+        for _ in 0..50 {
+            let meta = EmailOwnershipTokenMeta::new_for_account(
+                test_email(),
+                Uuid::new_v4(),
+            );
+
+            assert_eq!(meta.code.len(), 8, "code: {}", meta.code);
+            assert!(meta.code.chars().all(|c| c.is_ascii_digit()));
+        }
+    }
+
+    #[test]
+    fn test_meta_omits_superseded_until_set() {
+        let mut meta =
+            EmailOwnershipTokenMeta::new_for_account(test_email(), Uuid::nil());
+        let json = serde_json::to_value(&meta).unwrap();
+
+        assert!(json.get("superseded").is_none(), "json: {json}");
+        assert!(meta.is_consumable());
+
+        meta.superseded = true;
+        let json = serde_json::to_value(&meta).unwrap();
+
+        assert_eq!(json["superseded"], true);
+
+        let restored: EmailOwnershipTokenMeta =
+            serde_json::from_value(json).unwrap();
+
+        assert!(restored.superseded);
+        assert!(!restored.is_consumable());
+    }
+
+    #[test]
+    fn test_meta_without_superseded_reads_as_live() {
+        let restored: EmailOwnershipTokenMeta =
+            serde_json::from_value(serde_json::json!({
+                "email": { "username": "test", "domain": "example.com" },
+                "code": "12345678",
+                "failedAttempts": 1,
+                "accountId": Uuid::nil(),
+            }))
+            .unwrap();
+
+        assert!(!restored.superseded);
+        assert!(restored.is_consumable());
     }
 
     #[test]

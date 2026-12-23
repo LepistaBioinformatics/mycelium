@@ -154,8 +154,8 @@ fn lock_active_codes(
 
 /// Delete the record holding `code` and return `true`. When no record holds
 /// it, count a failed attempt on every record and delete the exhausted ones
-/// (account email codes stay, exhausted, until they expire). Exhausted
-/// records are never accepted.
+/// (account email codes stay, exhausted, until they expire). Exhausted and
+/// superseded records are never accepted nor penalized.
 fn consume_or_penalize_email_ownership_codes(
     conn: &mut PgConnection,
     tokens: Vec<TokenModel>,
@@ -170,7 +170,7 @@ fn consume_or_penalize_email_ownership_codes(
                 diesel::result::Error::RollbackTransaction
             })?;
 
-        if !meta.is_exhausted() {
+        if meta.is_consumable() {
             records.push((token.id, meta));
         }
     }

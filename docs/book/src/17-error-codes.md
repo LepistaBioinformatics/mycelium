@@ -86,7 +86,7 @@ Account email addresses (several addresses on one account) add seven public code
 | `MYC00056` | The principal address cannot be removed: make another address the principal first. Returned with HTTP `409` (JSON-RPC `409`) |
 | `MYC00057` | The address of the current session cannot be removed: sign in with another address of the account first. Returned with HTTP `409` (JSON-RPC `409`) |
 | `MYC00058` | The address owns a tenant: transfer the tenant ownership before removing the address. Returned with HTTP `409` (JSON-RPC `409`) |
-| `MYC00059` | Too many address verification codes requested: a code for the same account and address was requested less than 60 seconds ago, or the account already has 5 unexpired codes. No code is sent; retry later. Returned with HTTP `429` (JSON-RPC `429`) |
+| `MYC00059` | Too many address verification codes requested: a code for the same account and address was requested less than 60 seconds ago, the account already has 5 unexpired codes, or the address already has, over every account, 5 unexpired codes or 5 wrong codes entered against its unexpired codes. Replaced codes count until they expire. No code is sent; retry later. Returned with HTTP `429` (JSON-RPC `429`) |
 
 Native codes are never reused or renumbered. Codes that are no longer emitted stay reserved
 and are marked deprecated:

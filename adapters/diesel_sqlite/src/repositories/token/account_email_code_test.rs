@@ -13,7 +13,7 @@ use myc_core::domain::{
         token::{
             AccountEmailCodeIssuance, EmailOwnershipTokenMeta,
             MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS,
-            MAX_PENDING_ACCOUNT_EMAIL_CODES,
+            MAX_PENDING_ACCOUNT_EMAIL_CODES, MAX_PENDING_ADDRESS_EMAIL_CODES,
         },
     },
     entities::{TokenInvalidation, TokenRegistration},
@@ -210,7 +210,7 @@ async fn exhaust(
     code: &str,
 ) {
     let wrong =
-        format!("{:06}", (code.parse::<u32>().unwrap() + 1) % 1_000_000);
+        format!("{:08}", (code.parse::<u32>().unwrap() + 1) % 100_000_000);
 
     for _ in 0..MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS {
         assert!(!consume(repositories, account_id, address, &wrong).await);
@@ -231,7 +231,7 @@ async fn wrong_codes_exhaust_an_account_code() {
 }
 
 #[tokio::test]
-async fn an_exhausted_code_still_throttles_new_requests() {
+async fn spent_attempts_block_new_codes_for_the_address() {
     let repositories = repositories();
     let account_id = Uuid::new_v4();
     let address = "user-02@example.com";
@@ -242,12 +242,123 @@ async fn an_exhausted_code_still_throttles_new_requests() {
 
     let (retry, _) =
         issue(&repositories, account_id, address, in_minutes(15)).await;
-    let (later, new_code) =
+    let (later, _) =
         issue(&repositories, account_id, address, in_minutes(17)).await;
+    let (other_account, _) =
+        issue(&repositories, Uuid::new_v4(), address, in_minutes(17)).await;
 
     assert_eq!(retry, AccountEmailCodeIssuance::Throttled);
-    assert_eq!(later, AccountEmailCodeIssuance::Created);
-    assert!(consume(&repositories, account_id, address, &new_code).await);
+    assert_eq!(later, AccountEmailCodeIssuance::Throttled);
+    assert_eq!(other_account, AccountEmailCodeIssuance::Throttled);
+}
+
+#[tokio::test]
+async fn a_superseded_code_is_refused_even_when_right() {
+    let repositories = repositories();
+    let account_id = Uuid::new_v4();
+    let address = "user-02@example.com";
+
+    let (_, first) =
+        issue(&repositories, account_id, address, in_minutes(15)).await;
+    let (_, second) =
+        issue(&repositories, account_id, address, in_minutes(17)).await;
+
+    assert!(!consume(&repositories, account_id, address, &first).await);
+    assert!(!consume(&repositories, account_id, address, &first).await);
+    assert!(consume(&repositories, account_id, address, &second).await);
+}
+
+#[tokio::test]
+async fn superseded_codes_still_count_toward_the_limits() {
+    let repositories = repositories();
+    let account_id = Uuid::new_v4();
+    let address = "user-02@example.com";
+
+    for index in 0..MAX_PENDING_ADDRESS_EMAIL_CODES {
+        let (issuance, _) = issue(
+            &repositories,
+            account_id,
+            address,
+            in_minutes(15 + 2 * index),
+        )
+        .await;
+
+        assert_eq!(issuance, AccountEmailCodeIssuance::Created);
+    }
+
+    let (issuance, _) =
+        issue(&repositories, account_id, address, in_minutes(30)).await;
+
+    assert_eq!(issuance, AccountEmailCodeIssuance::Throttled);
+}
+
+#[tokio::test]
+async fn reissuing_does_not_restore_spent_attempts() {
+    let repositories = repositories();
+    let account_id = Uuid::new_v4();
+    let address = "user-02@example.com";
+
+    let (_, code) =
+        issue(&repositories, account_id, address, in_minutes(15)).await;
+    let wrong =
+        format!("{:08}", (code.parse::<u32>().unwrap() + 1) % 100_000_000);
+
+    for _ in 1..MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS {
+        assert!(!consume(&repositories, account_id, address, &wrong).await);
+    }
+
+    let (second, second_code) =
+        issue(&repositories, account_id, address, in_minutes(17)).await;
+
+    assert_eq!(second, AccountEmailCodeIssuance::Created);
+    assert!(!consume(&repositories, account_id, address, &wrong).await);
+
+    let (third, _) =
+        issue(&repositories, account_id, address, in_minutes(19)).await;
+
+    assert_eq!(third, AccountEmailCodeIssuance::Throttled);
+    assert!(consume(&repositories, account_id, address, &second_code).await);
+}
+
+#[tokio::test]
+async fn accounts_share_the_budget_of_one_address() {
+    let repositories = repositories();
+    let address = "user-02@example.com";
+
+    for _ in 0..MAX_PENDING_ADDRESS_EMAIL_CODES {
+        let (issuance, _) =
+            issue(&repositories, Uuid::new_v4(), address, in_minutes(15)).await;
+
+        assert_eq!(issuance, AccountEmailCodeIssuance::Created);
+    }
+
+    let (issuance, _) =
+        issue(&repositories, Uuid::new_v4(), address, in_minutes(15)).await;
+    let (other_address, _) = issue(
+        &repositories,
+        Uuid::new_v4(),
+        "user-03@example.com",
+        in_minutes(15),
+    )
+    .await;
+
+    assert_eq!(issuance, AccountEmailCodeIssuance::Throttled);
+    assert_eq!(other_address, AccountEmailCodeIssuance::Created);
+}
+
+#[tokio::test]
+async fn account_codes_have_eight_digits() {
+    let repositories = repositories();
+    let (_, code) = issue(
+        &repositories,
+        Uuid::new_v4(),
+        "user-02@example.com",
+        in_minutes(15),
+    )
+    .await;
+
+    assert_eq!(code.len(), 8);
+    assert!(code.chars().all(|c| c.is_ascii_digit()));
 }
 
 #[tokio::test]

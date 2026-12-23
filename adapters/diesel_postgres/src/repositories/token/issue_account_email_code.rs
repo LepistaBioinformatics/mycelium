@@ -1,11 +1,16 @@
 // ? ---------------------------------------------------------------------------
 // ? Issue an account email code
 //
-// Throttle check, replacement of the earlier codes of the same account and
-// address, and insert, in one transaction. A transaction-scoped advisory lock
-// on the account serializes concurrent requests of one account, so two of
-// them cannot both pass the check (`FOR UPDATE` locks nothing when no row
-// exists yet).
+// Throttle check, supersession of the earlier codes of the same account and
+// address, and insert, in one transaction. Transaction-scoped advisory locks
+// on the account, then on the address (always in that order, so two requests
+// cannot deadlock), serialize concurrent requests of one account and of one
+// address, so two of them cannot both pass the check (`FOR UPDATE` locks
+// nothing when no row exists yet).
+//
+// Superseded codes are kept, never accepted, until they expire: they still
+// count toward every limit, so requesting a new code does not restore the
+// attempts spent on the previous one.
 //
 // A code issued less than the cooldown ago is one that expires less than the
 // cooldown before the new one: every account email code has the same
@@ -23,7 +28,9 @@ use diesel::{
 };
 use myc_core::domain::dtos::token::{
     AccountEmailCodeIssuance, EmailOwnershipTokenMeta,
-    ACCOUNT_EMAIL_CODE_COOLDOWN_SECONDS, MAX_PENDING_ACCOUNT_EMAIL_CODES,
+    ACCOUNT_EMAIL_CODE_COOLDOWN_SECONDS,
+    MAX_FAILED_ADDRESS_EMAIL_CODE_ATTEMPTS, MAX_PENDING_ACCOUNT_EMAIL_CODES,
+    MAX_PENDING_ADDRESS_EMAIL_CODES,
 };
 use serde_json::to_value;
 use uuid::Uuid;
@@ -51,12 +58,41 @@ const PENDING_CODES_SQL: &str = r#"
     AND expiration > now()
     "#;
 
-const DELETE_EARLIER_CODES_SQL: &str = r#"
-    DELETE FROM token
+#[derive(QueryableByName)]
+struct AddressCodes {
+    #[diesel(sql_type = BigInt)]
+    pending: i64,
+
+    #[diesel(sql_type = BigInt)]
+    failed_attempts: i64,
+}
+
+/// Unexpired account codes of the address, over every account, superseded
+/// or exhausted ones included
+const ADDRESS_CODES_SQL: &str = r#"
+    SELECT
+        COUNT(*) AS pending,
+        COALESCE(SUM(COALESCE((meta->>'failedAttempts')::bigint, 0)), 0)
+            ::bigint AS failed_attempts
+    FROM token
+    WHERE meta->>'accountId' IS NOT NULL
+    AND meta->>'code' IS NOT NULL
+    AND meta->'email'->>'username' = $1
+    AND meta->'email'->>'domain' = $2
+    AND expiration > now()
+    "#;
+
+const SUPERSEDE_EARLIER_CODES_SQL: &str = r#"
+    UPDATE token
+    SET meta = jsonb_set(meta, '{superseded}', 'true'::jsonb)
     WHERE meta->>'accountId' = $1
+    AND meta->>'code' IS NOT NULL
     AND meta->'email'->>'username' = $2
     AND meta->'email'->>'domain' = $3
+    AND expiration > now()
     "#;
+
+const LOCK_SQL: &str = "SELECT pg_advisory_xact_lock(hashtext($1))";
 
 pub(super) fn issue_account_email_code(
     conn: &mut PgConnection,
@@ -65,15 +101,24 @@ pub(super) fn issue_account_email_code(
     expires: DateTime<Local>,
 ) -> Result<AccountEmailCodeIssuance, diesel::result::Error> {
     conn.transaction(|conn| {
-        diesel::sql_query("SELECT pg_advisory_xact_lock(hashtext($1))")
+        diesel::sql_query(LOCK_SQL)
             .bind::<Text, _>(format!("account-email-code:{account_id}"))
             .execute(conn)?;
 
-        if is_throttled(conn, meta, account_id, expires)? {
+        diesel::sql_query(LOCK_SQL)
+            .bind::<Text, _>(format!(
+                "account-email-code-address:{}@{}",
+                meta.email.username, meta.email.domain
+            ))
+            .execute(conn)?;
+
+        if is_throttled(conn, meta, account_id, expires)?
+            || is_address_throttled(conn, meta)?
+        {
             return Ok(AccountEmailCodeIssuance::Throttled);
         }
 
-        diesel::sql_query(DELETE_EARLIER_CODES_SQL)
+        diesel::sql_query(SUPERSEDE_EARLIER_CODES_SQL)
             .bind::<Text, _>(account_id.to_string())
             .bind::<Text, _>(&meta.email.username)
             .bind::<Text, _>(&meta.email.domain)
@@ -102,6 +147,19 @@ fn is_throttled(
         .get_result::<PendingCodes>(conn)?;
 
     Ok(codes.recent > 0 || codes.pending >= MAX_PENDING_ACCOUNT_EMAIL_CODES)
+}
+
+fn is_address_throttled(
+    conn: &mut PgConnection,
+    meta: &EmailOwnershipTokenMeta,
+) -> Result<bool, diesel::result::Error> {
+    let codes = diesel::sql_query(ADDRESS_CODES_SQL)
+        .bind::<Text, _>(&meta.email.username)
+        .bind::<Text, _>(&meta.email.domain)
+        .get_result::<AddressCodes>(conn)?;
+
+    Ok(codes.pending >= MAX_PENDING_ADDRESS_EMAIL_CODES
+        || codes.failed_attempts >= MAX_FAILED_ADDRESS_EMAIL_CODE_ATTEMPTS)
 }
 
 fn insert_code(

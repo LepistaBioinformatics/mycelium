@@ -493,7 +493,7 @@ pub enum NativeErrorCodes {
     ///
     /// code: "MYC00059",
     /// message: "Too many address verification codes requested.",
-    /// details: "Dispatched when a code for the same account and address was requested less than 60 seconds ago, or the account already has 5 unexpired codes. No code is sent; retry later. Returned with HTTP 429 (JSON-RPC 429).",
+    /// details: "Dispatched when a code for the same account and address was requested less than 60 seconds ago, the account already has 5 unexpired codes, or the address already has, over every account, 5 unexpired codes or 5 wrong codes entered against its unexpired codes. Replaced codes count until they expire. No code is sent; retry later. Returned with HTTP 429 (JSON-RPC 429).",
     /// is_internal: false,
     /// is_native: true
     ///
