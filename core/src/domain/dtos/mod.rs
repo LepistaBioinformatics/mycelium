@@ -3,6 +3,7 @@ pub mod account_type;
 pub mod callback;
 pub mod email;
 pub mod email_attachment;
+pub mod ensured_principal_user;
 pub mod error_code;
 pub mod error_code_filters;
 pub mod federation;

@@ -4,9 +4,11 @@ use super::{
     render_link_page::{render_link_error, render_link_page},
 };
 use crate::{
+    affected_profiles::AffectedProfiles,
     federation::{link_callback_url, PreparedFederation, LINK_LOGIN_CLIENT_ID},
     login_tracking::record_login,
     models::active_backend_modules::SqlAppModule,
+    profile_cache::ProfileCacheEviction,
 };
 
 use actix_web::{http::StatusCode, web, HttpResponse};
@@ -55,6 +57,7 @@ pub(crate) async fn link_callback(
     life_cycle_settings: web::Data<AccountLifeCycle>,
     login_tracking_config: web::Data<LoginTrackingConfig>,
     location_resolving: web::Data<dyn LoginLocationResolving>,
+    eviction: Option<web::Data<ProfileCacheEviction>>,
 ) -> HttpResponse {
     let Some(prepared) = enabled_federation(&prepared, &sql_module).await
     else {
@@ -65,6 +68,12 @@ pub(crate) async fn link_callback(
     else {
         return render_link_error(REFUSED);
     };
+    // The upgrade is stored: evict before any refusal below
+    if exchange.principal_upgraded {
+        AffectedProfiles::of_email(exchange.user.email.email())
+            .evict_if_registered(eviction.as_ref().map(|data| data.get_ref()))
+            .await;
+    }
     let user = &exchange.user;
     let (Some(id), email) = (user.id, user.email.email()) else {
         return render_link_error(REFUSED);

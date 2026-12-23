@@ -1987,8 +1987,16 @@ msgstr ""
 "renomeação e exclusão de conta;"
 
 #: src/04-configuration.md:329
-msgid "upgrade and downgrade of account privileges."
-msgstr "elevação e redução de privilégios de conta."
+msgid "upgrade and downgrade of account privileges;"
+msgstr "elevação e redução de privilégios de conta;"
+
+#: src/04-configuration.md:330
+msgid ""
+"a login that activates the user as principal (hosted login, staff bootstrap "
+"and federation link login)."
+msgstr ""
+"um login que ativa o usuário como principal (login hospedado, bootstrap de "
+"staff e login de vínculo de federação)."
 
 #: src/04-configuration.md:331
 msgid ""

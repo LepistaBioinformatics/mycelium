@@ -1,6 +1,7 @@
 use crate::domain::{
     dtos::{
         email::Email,
+        ensured_principal_user::EnsuredPrincipalUser,
         user::{Provider, User},
     },
     entities::{UserFetching, UserRegistration, UserUpdating},
@@ -21,13 +22,16 @@ use mycelium_base::{
 /// own account: proving the email ownership is the activation (users left
 /// inactive by the removed email-confirmation flow are activated here). A
 /// missing user is created as a minimal active principal user.
+///
+/// Only the upgrade reports `upgraded`: a created user has no account yet,
+/// so no profile of it can be cached.
 #[tracing::instrument(name = "ensure_principal_user_by_email", skip_all)]
 pub async fn ensure_principal_user_by_email(
     email: Email,
     user_fetching_repo: Box<&dyn UserFetching>,
     user_registration_repo: Box<&dyn UserRegistration>,
     user_updating_repo: Box<&dyn UserUpdating>,
-) -> Result<User, MappedErrors> {
+) -> Result<EnsuredPrincipalUser, MappedErrors> {
     match user_fetching_repo
         .get_not_redacted_user_by_email(email.clone())
         .await?
@@ -35,14 +39,22 @@ pub async fn ensure_principal_user_by_email(
         FetchResponseKind::Found(user)
             if user.is_principal() && user.is_active =>
         {
-            Ok(user)
+            Ok(unchanged(user))
         }
-        FetchResponseKind::Found(user) => {
-            upgrade_to_active_principal(user, user_updating_repo).await
-        }
-        FetchResponseKind::NotFound(_) => {
-            create_principal_user(email, user_registration_repo).await
-        }
+        FetchResponseKind::Found(user) => Ok(EnsuredPrincipalUser {
+            user: upgrade_to_active_principal(user, user_updating_repo).await?,
+            upgraded: true,
+        }),
+        FetchResponseKind::NotFound(_) => Ok(unchanged(
+            create_principal_user(email, user_registration_repo).await?,
+        )),
+    }
+}
+
+fn unchanged(user: User) -> EnsuredPrincipalUser {
+    EnsuredPrincipalUser {
+        user,
+        upgraded: false,
     }
 }
 
@@ -237,7 +249,7 @@ mod tests {
         let registration = EchoUserRegistration;
         let updating = UnimplementedUserUpdating;
 
-        let user = ensure_principal_user_by_email(
+        let ensured = ensure_principal_user_by_email(
             Email::from_string("new@example.com".to_string())?,
             Box::new(&fetching),
             Box::new(&registration),
@@ -245,8 +257,9 @@ mod tests {
         )
         .await?;
 
-        assert_eq!(user.provider(), Some(Provider::Internal));
-        assert!(user.is_principal());
+        assert_eq!(ensured.user.provider(), Some(Provider::Internal));
+        assert!(ensured.user.is_principal());
+        assert!(!ensured.upgraded);
 
         Ok(())
     }
@@ -269,7 +282,7 @@ mod tests {
         );
         let inactive = inactive.with_principal(true);
 
-        let user = ensure_principal_user_by_email(
+        let ensured = ensure_principal_user_by_email(
             email,
             Box::new(&FoundUserFetching(inactive)),
             Box::new(&EchoUserRegistration),
@@ -277,8 +290,42 @@ mod tests {
         )
         .await?;
 
-        assert!(user.is_active);
-        assert!(user.is_principal());
+        assert!(ensured.user.is_active);
+        assert!(ensured.user.is_principal());
+        assert!(ensured.upgraded);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn active_principal_is_returned_without_upgrade(
+    ) -> Result<(), MappedErrors> {
+        let email = Email::from_string("active@example.com".to_string())?;
+        let mut active = User::new(
+            Some(Uuid::new_v4()),
+            email.email(),
+            email.clone(),
+            None,
+            None,
+            true,
+            Local::now(),
+            None,
+            None,
+            Some(Provider::Internal),
+        );
+        let active = active.with_principal(true);
+
+        let ensured = ensure_principal_user_by_email(
+            email,
+            Box::new(&FoundUserFetching(active)),
+            Box::new(&EchoUserRegistration),
+            Box::new(&UnimplementedUserUpdating),
+        )
+        .await?;
+
+        assert!(ensured.user.is_active);
+        assert!(ensured.user.is_principal());
+        assert!(!ensured.upgraded);
 
         Ok(())
     }

@@ -9,6 +9,7 @@ mod hosted_login_second_factor;
 mod hosted_login_second_factor_check;
 mod hosted_login_secret;
 mod hosted_login_session;
+mod prepared_totp_enrollment;
 
 pub use hosted_login_authorization::*;
 pub use hosted_login_client::*;
@@ -21,3 +22,4 @@ pub use hosted_login_second_factor::*;
 pub use hosted_login_second_factor_check::*;
 pub use hosted_login_secret::*;
 pub use hosted_login_session::*;
+pub use prepared_totp_enrollment::*;
