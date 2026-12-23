@@ -209,7 +209,7 @@ mod tests {
             HttpSecret::AuthorizationHeader { token, .. } => {
                 assert_eq!(token, SecretResolver::Env("MY_TOKEN_VAR".into()));
             }
-            other => panic!("Expected AuthorizationHeader, got {other:?}"),
+            _ => panic!("Expected AuthorizationHeader"),
         }
     }
 
@@ -231,7 +231,7 @@ mod tests {
                     }
                 );
             }
-            other => panic!("Expected QueryParameter, got {other:?}"),
+            _ => panic!("Expected QueryParameter"),
         }
     }
 
@@ -250,7 +250,7 @@ mod tests {
                     SecretResolver::Value("literal-token".to_string())
                 );
             }
-            other => panic!("Expected AuthorizationHeader, got {other:?}"),
+            _ => panic!("Expected AuthorizationHeader"),
         }
     }
 
@@ -282,7 +282,7 @@ mod tests {
             HttpSecret::QueryParameter { token, .. } => {
                 assert_eq!(token, SecretResolver::Env("MY_TOKEN_VAR".into()));
             }
-            other => panic!("Expected QueryParameter, got {other:?}"),
+            _ => panic!("Expected QueryParameter"),
         }
     }
 }

@@ -95,15 +95,12 @@ pub async fn authorize_url(
         &context,
     );
 
-    let secure = uses_https(&life_cycle_settings).await;
-    let mut cookies =
-        vec![hosted_login_session_cookie(&session.session_id, secure)];
+    let mut cookies = vec![hosted_login_session_cookie(&session.session_id)];
 
     // A missing or malformed device cookie is replaced by a new device id
     if read_device_id(&req).is_none() {
         cookies.push(device_cookie(
             &DeviceId::generate(),
-            secure,
             login_tracking_config.device_cookie_lifetime_days,
         ));
     }
@@ -158,16 +155,4 @@ async fn link_login_client(
         Ok(true) => Some(crate::federation::link_login_client(prepared)),
         _ => None,
     }
-}
-
-async fn uses_https(life_cycle_settings: &AccountLifeCycle) -> bool {
-    let Some(resolver) = &life_cycle_settings.domain_url else {
-        return false;
-    };
-
-    resolver
-        .async_get_or_error()
-        .await
-        .map(|url| url.starts_with("https://"))
-        .unwrap_or(false)
 }
