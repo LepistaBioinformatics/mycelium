@@ -107,4 +107,17 @@ impl ProfileSubjectsFetching for ProfileSubjectsFetchingSqlDbRepository {
             .optional()
             .map_err(read_err)
     }
+
+    #[tracing::instrument(name = "profile_subject_of_guest_user", skip_all)]
+    async fn email_of_guest_user(
+        &self,
+        guest_user_id: Uuid,
+    ) -> Result<Option<String>, MappedErrors> {
+        guest_model::table
+            .filter(guest_model::id.eq(guest_user_id))
+            .select(guest_model::email)
+            .first::<String>(&mut *self.connection()?)
+            .optional()
+            .map_err(read_err)
+    }
 }

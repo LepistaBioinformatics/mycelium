@@ -345,9 +345,6 @@ pub async fn dispatch_subscriptions_manager(
             let guest_email =
                 p.guest_email().map_err(|e| invalid_params(e.to_string()))?;
             let flags_change_request = p.flags_change_request();
-            let revocation =
-                AffectedProfiles::of_account(app_module.get_ref(), p.account_id)
-                    .await;
             let update = update_flags_from_subscription_account(
                 profile.to_profile(),
                 p.tenant_id,
@@ -358,19 +355,15 @@ pub async fn dispatch_subscriptions_manager(
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
+                Box::new(&*app_module.resolve_ref()),
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
             if update.changed {
-                AffectedProfiles::of_flags_update(
-                    app_module.get_ref(),
-                    p.email.clone(),
-                    p.role_id,
-                )
-                .await
-                .evict_if_registered(eviction)
-                .await;
-                revocation
+                let affected =
+                    AffectedProfiles::of_email(update.guest_email.clone());
+                affected.evict_if_registered(eviction).await;
+                affected
                     .queue_federated_revocation(app_module.get_ref())
                     .await;
             }

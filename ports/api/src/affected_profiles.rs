@@ -76,23 +76,6 @@ impl AffectedProfiles {
         )
     }
 
-    /// The guest whose flags changed
-    ///
-    /// Without an email the role has a single guest on the account, whose
-    /// email the request does not carry: the guests of the role are
-    /// evicted instead, a superset that costs one counter each.
-    pub(crate) async fn of_flags_update(
-        sql_module: &SqlAppModule,
-        guest_email: Option<String>,
-        guest_role_id: Uuid,
-    ) -> Self {
-        let Some(guest_email) = guest_email else {
-            return Self::of_guest_role(sql_module, guest_role_id).await;
-        };
-
-        Self::of_email(guest_email)
-    }
-
     /// The user, if it exists
     pub(crate) async fn of_user(
         sql_module: &SqlAppModule,

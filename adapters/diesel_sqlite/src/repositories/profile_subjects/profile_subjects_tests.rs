@@ -1,5 +1,5 @@
 //! Profile subjects through SQLite: the emails a change to an account, a
-//! guest role, a tenant's owners or a user affects (PCE-09)
+//! guest role, a tenant's owners, a user or a guest user affects (PCE-09)
 
 use super::*;
 use crate::{
@@ -85,8 +85,14 @@ fn seed_role(db: &TempDb, slug: &str) -> Uuid {
     role_id
 }
 
-fn seed_guest(db: &TempDb, email: &str, role_id: Uuid, account_id: Uuid) {
-    let guest_id = uuid_to_text(&Uuid::new_v4());
+fn seed_guest(
+    db: &TempDb,
+    email: &str,
+    role_id: Uuid,
+    account_id: Uuid,
+) -> Uuid {
+    let guest_user_id = Uuid::new_v4();
+    let guest_id = uuid_to_text(&guest_user_id);
     let conn = &mut connection(db);
 
     diesel::insert_into(guest_user::table)
@@ -107,6 +113,8 @@ fn seed_guest(db: &TempDb, email: &str, role_id: Uuid, account_id: Uuid) {
         ))
         .execute(conn)
         .unwrap();
+
+    guest_user_id
 }
 
 fn seed_tenant(db: &TempDb, name: &str) -> Uuid {
@@ -199,5 +207,25 @@ async fn user_subject_is_found_only_for_existing_users() {
     let missing = repository.email_of_user(Uuid::new_v4()).await.unwrap();
 
     assert_eq!(found.as_deref(), Some("user-01@example.com"));
+    assert_eq!(missing, None);
+}
+
+#[tokio::test]
+async fn guest_user_subject_is_found_only_for_existing_guest_users() {
+    let db = setup_temp_db();
+    let account_id = seed_account(&db, "account-01");
+    let role_id = seed_role(&db, "role-01");
+    let guest_user_id =
+        seed_guest(&db, "guest-01@example.com", role_id, account_id);
+    seed_guest(&db, "guest-02@example.com", role_id, account_id);
+    let repository = repository(&db);
+
+    let found = repository.email_of_guest_user(guest_user_id).await.unwrap();
+    let missing = repository
+        .email_of_guest_user(Uuid::new_v4())
+        .await
+        .unwrap();
+
+    assert_eq!(found.as_deref(), Some("guest-01@example.com"));
     assert_eq!(missing, None);
 }

@@ -30,4 +30,10 @@ pub trait ProfileSubjectsFetching: Interface + Send + Sync {
         &self,
         user_id: Uuid,
     ) -> Result<Option<String>, MappedErrors>;
+
+    /// The guest user's email, if the guest user exists
+    async fn email_of_guest_user(
+        &self,
+        guest_user_id: Uuid,
+    ) -> Result<Option<String>, MappedErrors>;
 }
