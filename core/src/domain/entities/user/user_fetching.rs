@@ -28,4 +28,20 @@ pub trait UserFetching: Interface + Send + Sync {
         &self,
         email: Email,
     ) -> Result<FetchResponseKind<User, String>, MappedErrors>;
+
+    /// Every user of the account, secrets redacted: the principal first,
+    /// then by creation date.
+    async fn list_account_users(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Vec<User>, MappedErrors>;
+
+    /// The principal user of the account, without redacting secrets
+    ///
+    /// WARNING: This method should only be used for internal purposes.
+    ///
+    async fn get_not_redacted_principal_of_account(
+        &self,
+        account_id: Uuid,
+    ) -> Result<FetchResponseKind<User, String>, MappedErrors>;
 }

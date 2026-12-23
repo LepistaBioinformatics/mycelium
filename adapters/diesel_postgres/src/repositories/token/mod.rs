@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod account_email_code_live_test;
+mod issue_account_email_code;
 mod shared;
 mod token_deletion;
 mod token_fetching;

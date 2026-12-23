@@ -15196,6 +15196,115 @@ msgstr ""
 "sua propagação é registrada com status `400` e este código. Retornado com "
 "HTTP `400` (JSON-RPC `-32602`)"
 
+#: src/17-error-codes.md:79
+msgid ""
+"Account email addresses (several addresses on one account) add seven public "
+"codes:"
+msgstr ""
+"Endereços de email da conta (vários endereços em uma conta) adicionam sete "
+"códigos públicos:"
+
+#: src/17-error-codes.md:83
+msgid "`MYC00053`"
+msgstr "`MYC00053`"
+
+#: src/17-error-codes.md:83
+msgid ""
+"Address already on this account: the address to add is already one of the "
+"addresses of the caller's account. No code is sent. Returned with HTTP "
+"`409` (JSON-RPC `409`)"
+msgstr ""
+"Endereço já está nesta conta: o endereço a adicionar já é um dos endereços "
+"da conta de quem chama. Nenhum código é enviado. Retornado com HTTP `409` "
+"(JSON-RPC `409`)"
+
+#: src/17-error-codes.md:84
+msgid "`MYC00054`"
+msgstr "`MYC00054`"
+
+#: src/17-error-codes.md:84
+msgid ""
+"Account address limit reached: the account already has 10 addresses, the "
+"principal included. No code is sent. Returned with HTTP `409` (JSON-RPC "
+"`409`)"
+msgstr ""
+"Limite de endereços da conta atingido: a conta já tem 10 endereços, "
+"incluindo o principal. Nenhum código é enviado. Retornado com HTTP `409` "
+"(JSON-RPC `409`)"
+
+#: src/17-error-codes.md:85
+msgid "`MYC00055`"
+msgstr "`MYC00055`"
+
+#: src/17-error-codes.md:85
+msgid ""
+"Invalid account email code: the confirmation code is wrong, expired, "
+"already used or out of attempts, or the address is not available. Nothing "
+"is added. Returned with HTTP `400` (JSON-RPC `-32602`)"
+msgstr ""
+"Código de email da conta inválido: o código de confirmação está errado, "
+"expirou, já foi usado ou esgotou as tentativas, ou o endereço não está "
+"disponível. Nada é adicionado. Retornado com HTTP `400` (JSON-RPC `-32602`)"
+
+#: src/17-error-codes.md:86
+msgid "`MYC00056`"
+msgstr "`MYC00056`"
+
+#: src/17-error-codes.md:86
+msgid ""
+"The principal address cannot be removed: make another address the principal "
+"first. Returned with HTTP `409` (JSON-RPC `409`)"
+msgstr ""
+"O endereço principal não pode ser removido: torne outro endereço o "
+"principal antes. Retornado com HTTP `409` (JSON-RPC `409`)"
+
+#: src/17-error-codes.md:87
+msgid "`MYC00057`"
+msgstr "`MYC00057`"
+
+#: src/17-error-codes.md:87
+msgid ""
+"The address of the current session cannot be removed: sign in with another "
+"address of the account first. Returned with HTTP `409` (JSON-RPC `409`)"
+msgstr ""
+"O endereço da sessão atual não pode ser removido: entre com outro endereço "
+"da conta antes. Retornado com HTTP `409` (JSON-RPC `409`)"
+
+#: src/17-error-codes.md:88
+msgid "`MYC00058`"
+msgstr "`MYC00058`"
+
+#: src/17-error-codes.md:88
+msgid ""
+"The address owns a tenant: transfer the tenant ownership before removing "
+"the address. Returned with HTTP `409` (JSON-RPC `409`)"
+msgstr ""
+"O endereço é dono de um tenant: transfira a propriedade do tenant antes de "
+"remover o endereço. Retornado com HTTP `409` (JSON-RPC `409`)"
+
+#: src/17-error-codes.md:89
+msgid "`MYC00059`"
+msgstr "`MYC00059`"
+
+#: src/17-error-codes.md:89
+msgid ""
+"Too many address verification codes requested: a code for the same account "
+"and address was requested less than 60 seconds ago, 5 wrong codes were "
+"already entered against the unexpired codes of that account and address, "
+"the account already has 5 unexpired codes, or the address already has, over "
+"every account, 20 unexpired codes or 20 wrong codes entered against its "
+"unexpired codes. Replaced codes count until they expire. No code is sent; "
+"retry later. Returned with HTTP `429` (JSON-RPC `429`)"
+msgstr ""
+"Pedidos de código de verificação em excesso: um código para a "
+"mesma conta e endereço foi solicitado há menos de 60 segundos, já foram "
+"informados 5 códigos errados contra os códigos não expirados dessa conta e "
+"endereço, a conta já tem 5 códigos não expirados, ou o endereço já tem, "
+"somando todas as contas, 20 códigos não expirados ou 20 códigos errados "
+"informados contra os seus códigos não expirados. Códigos substituídos "
+"contam até expirar. Nenhum código é enviado; tente mais tarde. Retornado "
+"com HTTP `429` (JSON-RPC `429`)"
+
 #: src/17-error-codes.md:64
 msgid ""
 "Native codes are never reused or renumbered. Codes that are no longer "

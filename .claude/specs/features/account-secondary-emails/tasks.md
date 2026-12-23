@@ -1,7 +1,7 @@
 # Account Secondary Emails Tasks
 
 **Design**: `.claude/specs/features/account-secondary-emails/design.md`
-**Status**: In Progress (PR1 done, awaiting commit approval)
+**Status**: In Progress (PR1 merged #316, PR2 done)
 
 Delivery: 5 stacked PRs against `develop` (one branch each, merged in order). Every PR ends
 with the full gate set (`.claude/rules/gate-checks.md`): fmt, workspace tests, federation,
@@ -57,7 +57,7 @@ account cannot hold the same email; sqlite migration runs in standalone tests.
 
 ## PR2 — add and confirm (branch `feat/315-account-emails-add`)
 
-### T4: Account-bound email ownership code
+### T4: Account-bound email ownership code ✅
 **What**: `EmailOwnershipTokenMeta.account_id: Option<Uuid>`; bootstrap queries
 (Postgres + SQLite) add `accountId IS NULL`.
 **Requirement**: MAIL-02
@@ -65,7 +65,7 @@ account cannot hold the same email; sqlite migration runs in standalone tests.
 account-bound record (live test).
 **Tests**: unit + live **Gate**: quick
 
-### T5: Token ports for account email codes
+### T5: Token ports for account email codes ✅
 **What**: `TokenRegistration::create_account_email_code(meta, expires)` returning
 `Created | Throttled` (60 s per account+address, 5 unexpired per account, replaces earlier
 codes for the same pair, one transaction); `TokenInvalidation::
@@ -74,7 +74,7 @@ get_and_invalidate_account_email_code(account_id, email, code)`; Postgres + SQLi
 **Done when**: live tests: throttle, replacement, wrong account refused, attempts exhaust.
 **Tests**: live + unit **Gate**: quick + live
 
-### T6: User ports for account users
+### T6: User ports for account users ✅
 **What**: `UserFetching::list_account_users`, `get_not_redacted_principal_of_account`;
 `UserRegistration::attach_secondary_user` (insert or attach orphan, clears `mfa`, "taken"
 result on unique violation); `UserUpdating::transfer_principal` (swap, move `mfa`,
@@ -83,13 +83,13 @@ re-point `known_device` and `login_event`). Postgres + SQLite + mocks.
 **Done when**: live tests for each method incl. orphan absorption and taken address.
 **Tests**: live **Gate**: quick + live
 
-### T7: Native error codes MYC00053–MYC00059
+### T7: Native error codes MYC00053–MYC00059 ✅
 **What**: enum + messages/details, HTTP and JSON-RPC mapping with tests, public count
 assertions 39 → 46, `17-error-codes.md` + po files.
 **Requirement**: MAIL-04, MAIL-09, MANAGE-02
 **Tests**: unit **Gate**: quick
 
-### T8: Request and confirm use cases + templates
+### T8: Request and confirm use cases + templates ✅
 **What**: `account_email/request_account_email_addition.rs`,
 `confirm_account_email_addition.rs`; templates `account-email-code`,
 `account-email-added` in en-us, pt-br, es; audit event.
@@ -98,7 +98,7 @@ assertions 39 → 46, `17-error-codes.md` + po files.
 on own account; limit; throttle; confirm creates/attaches; notice and audit emitted.
 **Tests**: unit **Gate**: quick
 
-### T9: List, remove, make principal use cases + template
+### T9: List, remove, make principal use cases + template ✅
 **What**: `list_account_emails.rs`, `remove_account_email.rs`,
 `make_account_email_principal.rs`; template `account-email-removed`.
 **Requirement**: MANAGE-01..05

@@ -1,4 +1,5 @@
 pub mod account;
+pub mod account_email;
 pub mod guest_user;
 pub mod hosted_login;
 pub mod login_tracking;

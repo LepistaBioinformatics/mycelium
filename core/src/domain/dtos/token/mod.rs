@@ -1,7 +1,9 @@
+mod account_email_code_issuance;
 mod connection_string;
 mod meta;
 mod token;
 
+pub use account_email_code_issuance::*;
 pub use connection_string::*;
 pub use meta::*;
 pub use token::*;

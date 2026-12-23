@@ -1,5 +1,6 @@
 use crate::domain::dtos::token::{
-    EmailOwnershipTokenMeta, Token, UserAccountConnectionString,
+    AccountEmailCodeIssuance, EmailOwnershipTokenMeta, Token,
+    UserAccountConnectionString,
 };
 
 use async_trait::async_trait;
@@ -25,4 +26,19 @@ pub trait TokenRegistration: Interface + Send + Sync {
         meta: EmailOwnershipTokenMeta,
         expires: DateTime<Local>,
     ) -> Result<CreateResponseKind<Token>, MappedErrors>;
+
+    /// Store a code confirming the addition of `meta.email` to
+    /// `meta.account_id`.
+    ///
+    /// In one transaction, serialized per account and per address: refuses
+    /// with `Throttled` when any limit of `AccountEmailCodeIssuance` is hit
+    /// (cooldown and failed attempts per account and address, unexpired
+    /// codes per account, unexpired codes and failed attempts per address
+    /// over every account). Otherwise marks the earlier codes of the same
+    /// account and address superseded and stores this one.
+    async fn create_account_email_code(
+        &self,
+        meta: EmailOwnershipTokenMeta,
+        expires: DateTime<Local>,
+    ) -> Result<AccountEmailCodeIssuance, MappedErrors>;
 }

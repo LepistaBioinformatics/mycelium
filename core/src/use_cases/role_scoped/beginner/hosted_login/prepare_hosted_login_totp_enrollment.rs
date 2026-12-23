@@ -183,6 +183,17 @@ mod tests {
         ) -> Result<GetOrCreateResponseKind<User>, MappedErrors> {
             unimplemented!()
         }
+
+        async fn attach_secondary_user(
+            &self,
+            _: uuid::Uuid,
+            _: crate::domain::dtos::email::Email,
+        ) -> Result<
+            crate::domain::dtos::secondary_user_attachment::SecondaryUserAttachment,
+            mycelium_base::utils::errors::MappedErrors,
+        >{
+            unimplemented!()
+        }
     }
 
     fn life_cycle() -> AccountLifeCycle {

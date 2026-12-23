@@ -1,3 +1,4 @@
+use super::attach_secondary_user::attach_secondary_user;
 use crate::{
     config::SqliteDbPoolProvider,
     models::{
@@ -16,6 +17,7 @@ use myc_core::domain::{
     dtos::{
         email::Email,
         native_error_codes::NativeErrorCodes,
+        secondary_user_attachment::SecondaryUserAttachment,
         user::{Provider, User},
     },
     entities::UserRegistration,
@@ -121,6 +123,20 @@ impl UserRegistration for UserRegistrationSqlDbRepository {
             ))
             .as_error(),
         }
+    }
+
+    #[tracing::instrument(name = "attach_secondary_user", skip_all)]
+    async fn attach_secondary_user(
+        &self,
+        account_id: Uuid,
+        email: Email,
+    ) -> Result<SecondaryUserAttachment, MappedErrors> {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            creation_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        attach_secondary_user(conn, account_id, &email)
     }
 }
 

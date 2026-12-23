@@ -327,6 +327,29 @@ mod tests {
         ) -> Result<FetchResponseKind<User, String>, MappedErrors> {
             unimplemented!()
         }
+
+        async fn list_account_users(
+            &self,
+            _: uuid::Uuid,
+        ) -> Result<
+            Vec<crate::domain::dtos::user::User>,
+            mycelium_base::utils::errors::MappedErrors,
+        > {
+            unimplemented!()
+        }
+
+        async fn get_not_redacted_principal_of_account(
+            &self,
+            _: uuid::Uuid,
+        ) -> Result<
+            mycelium_base::entities::FetchResponseKind<
+                crate::domain::dtos::user::User,
+                String,
+            >,
+            mycelium_base::utils::errors::MappedErrors,
+        > {
+            unimplemented!()
+        }
     }
 
     struct FakeUserRegistrationRepo;
@@ -337,6 +360,17 @@ mod tests {
             &self,
             _: User,
         ) -> Result<GetOrCreateResponseKind<User>, MappedErrors> {
+            unimplemented!()
+        }
+
+        async fn attach_secondary_user(
+            &self,
+            _: uuid::Uuid,
+            _: crate::domain::dtos::email::Email,
+        ) -> Result<
+            crate::domain::dtos::secondary_user_attachment::SecondaryUserAttachment,
+            mycelium_base::utils::errors::MappedErrors,
+        >{
             unimplemented!()
         }
     }
@@ -577,6 +611,29 @@ mod tests {
             &self,
             _: Email,
         ) -> Result<FetchResponseKind<User, String>, MappedErrors> {
+            unimplemented!()
+        }
+
+        async fn list_account_users(
+            &self,
+            _: uuid::Uuid,
+        ) -> Result<
+            Vec<crate::domain::dtos::user::User>,
+            mycelium_base::utils::errors::MappedErrors,
+        > {
+            unimplemented!()
+        }
+
+        async fn get_not_redacted_principal_of_account(
+            &self,
+            _: uuid::Uuid,
+        ) -> Result<
+            mycelium_base::entities::FetchResponseKind<
+                crate::domain::dtos::user::User,
+                String,
+            >,
+            mycelium_base::utils::errors::MappedErrors,
+        > {
             unimplemented!()
         }
     }

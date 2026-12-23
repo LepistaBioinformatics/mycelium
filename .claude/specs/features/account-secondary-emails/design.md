@@ -80,7 +80,7 @@ and SQLite migration `2026-12-23-000000_account_secondary_emails`:
 | `UserFetching` | `get_not_redacted_principal_of_account(account_id) -> FetchResponseKind<User>` | For the second factor holder |
 | `UserRegistration` | `attach_secondary_user(account_id, email) -> User` | Inserts a non-principal active user with `Provider::Internal`, or attaches an orphan (`account_id IS NULL`) row and clears its `mfa`; unique violation -> `FetchResponseKind`-style "taken" result |
 | `UserUpdating` | `transfer_principal(account_id, new_principal_id)` | One transaction: swap `is_principal`, move `mfa`, re-point `known_device` (dropping duplicates by digest) and `login_event` rows to the new principal |
-| `TokenRegistration` | `create_account_email_code(meta, expires)` | Deletes earlier codes for the same account + email in the same transaction |
+| `TokenRegistration` | `create_account_email_code(meta, expires)` | Marks earlier codes for the same account + email superseded (kept, never accepted, until they expire) in the same transaction as the throttle check and insert; account codes are 8 digits |
 | `TokenInvalidation` | `get_and_invalidate_account_email_code(account_id, email, code)` | Same consume/penalize logic, filtered by `accountId` |
 | `AccountDeletion` (adapter only) | anonymize every user of the account | DATA-01 |
 
@@ -95,11 +95,18 @@ One file each (screaming architecture):
 - `request_account_email_addition(profile, email, life_cycle, ...)`: refuses a caller
   without account; address equal to one of the account's users -> MYC00053; 10 users ->
   MYC00054. If the address belongs to another account (lookup by email with account),
-  returns `Ok(())` without sending (MAIL-03). Throttle (MAIL-09): a code for the same
-  account + address issued less than 60 s ago, or 5 unexpired codes on the account, ->
-  MYC00059 (checked through `TokenFetching`-style count in the same adapter call that
-  creates the code, so the check and the insert share a transaction). Otherwise creates the code (lifetime from the
-  bootstrap code's setting) and sends `email/account-email-code`.
+  returns `Ok(())` without sending (MAIL-03). Throttle (MAIL-09), all
+  counted over unexpired account codes, superseded and exhausted ones included: a code for
+  the same account + address issued less than 60 s ago; 5 wrong codes summed over the codes
+  of the same account + address; 5 codes on the account; 20 codes on the address over every
+  account; or 20 wrong codes summed over the address's codes -> MYC00059. One account alone
+  cannot block an address for other accounts: its own wrong codes stop at 5 per address,
+  below the address-wide ceiling. The check runs in the same adapter call and transaction that creates the code,
+  serialized per account and per address (Postgres: advisory locks on the account, then the
+  address; SQLite: an IMMEDIATE transaction). A new code marks the earlier codes of the same
+  account + address `superseded`: they are never accepted nor penalized again but stay until
+  they expire, so reissuing never restores spent attempts. Otherwise creates the 8-digit
+  code (lifetime from the bootstrap code's setting) and sends `email/account-email-code`.
 - `confirm_account_email_addition(profile, email, code, ...)`: consumes the code (invalid
   or exhausted -> MYC00055, same answer when the address is taken); `attach_secondary_user`
   ("taken" -> MYC00055); notice `email/account-email-added` to the principal; audit `User`

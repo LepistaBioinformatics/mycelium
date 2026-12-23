@@ -1,3 +1,4 @@
+use super::transfer_principal::transfer_principal;
 use crate::{
     config::SqliteDbPoolProvider,
     models::user::User as UserModel,
@@ -140,6 +141,23 @@ impl UserUpdating for UserUpdatingSqlDbRepository {
         })
         .or_else(|e| {
             updating_err(format!("Failed to update MFA: {}", e)).as_error()
+        })
+    }
+
+    #[tracing::instrument(name = "transfer_principal", skip_all)]
+    async fn transfer_principal(
+        &self,
+        account_id: Uuid,
+        new_principal_id: Uuid,
+    ) -> Result<bool, MappedErrors> {
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            updating_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        transfer_principal(conn, account_id, new_principal_id).or_else(|e| {
+            updating_err(format!("Failed to transfer the principal: {}", e))
+                .as_error()
         })
     }
 }

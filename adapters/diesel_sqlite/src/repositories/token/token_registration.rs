@@ -1,3 +1,4 @@
+use super::issue_account_email_code::issue_account_email_code;
 use crate::{
     config::SqliteDbPoolProvider, models::token::Token as TokenModel,
     schema::token, types::naive_timestamp_to_text,
@@ -10,8 +11,8 @@ use myc_core::domain::{
     dtos::{
         native_error_codes::NativeErrorCodes,
         token::{
-            EmailOwnershipTokenMeta, MultiTypeMeta, Token,
-            UserAccountConnectionString,
+            AccountEmailCodeIssuance, EmailOwnershipTokenMeta, MultiTypeMeta,
+            Token, UserAccountConnectionString,
         },
     },
     entities::TokenRegistration,
@@ -77,6 +78,26 @@ impl TokenRegistration for TokenRegistrationSqlDbRepository {
             self.expiration_to_local(&token.expiration),
             MultiTypeMeta::EmailOwnership(meta),
         )))
+    }
+
+    #[tracing::instrument(name = "create_account_email_code", skip_all)]
+    async fn create_account_email_code(
+        &self,
+        meta: EmailOwnershipTokenMeta,
+        expires: DateTime<Local>,
+    ) -> Result<AccountEmailCodeIssuance, MappedErrors> {
+        let account_id = meta.account_id.ok_or_else(|| {
+            creation_err("An account email code needs an account")
+        })?;
+
+        let conn = &mut self.db_config.get_pool().get().map_err(|e| {
+            creation_err(format!("Failed to get DB connection: {}", e))
+                .with_code(NativeErrorCodes::MYC00001)
+        })?;
+
+        issue_account_email_code(conn, &meta, account_id, expires).map_err(
+            |e| creation_err(format!("Could not store the account code: {e}")),
+        )
     }
 }
 
