@@ -1,5 +1,5 @@
 //! Live Postgres tests of the profile subjects added for the profile cache
-//! eviction (PCE-09): tenant owners and a single user
+//! eviction (PCE-09): tenant owners, a single user and a single guest user
 
 use super::ProfileSubjectsFetchingSqlDbRepository;
 use crate::models::config::{DbPool, DbPoolProvider};
@@ -44,6 +44,14 @@ const TABLES: &str = r#"
         guest_by VARCHAR NOT NULL,
         created TIMESTAMPTZ DEFAULT now(),
         updated TIMESTAMPTZ DEFAULT NULL
+    );
+    CREATE TABLE guest_user (
+        id UUID DEFAULT gen_random_uuid(),
+        email VARCHAR(255) NOT NULL,
+        guest_role_id UUID NOT NULL,
+        created TIMESTAMPTZ DEFAULT now(),
+        updated TIMESTAMPTZ DEFAULT NULL,
+        was_verified BOOLEAN DEFAULT FALSE
     );"#;
 
 static PREPARE: Once = Once::new();
@@ -114,6 +122,24 @@ fn seed_owner(
     .unwrap();
 }
 
+fn seed_guest_user(
+    repository: &ProfileSubjectsFetchingSqlDbRepository,
+) -> Uuid {
+    let guest_user_id = Uuid::new_v4();
+
+    sql_query(
+        "INSERT INTO guest_user (id, email, guest_role_id) \
+         VALUES ($1, $2, $3)",
+    )
+    .bind::<SqlUuid, _>(guest_user_id)
+    .bind::<Text, _>(email_of(guest_user_id))
+    .bind::<SqlUuid, _>(Uuid::new_v4())
+    .execute(&mut repository.db_config.get_pool().get().unwrap())
+    .unwrap();
+
+    guest_user_id
+}
+
 fn email_of(user_id: Uuid) -> String {
     format!("user-{}@example.com", user_id.simple())
 }
@@ -151,5 +177,23 @@ async fn email_of_user_is_found_only_for_existing_users() {
     let missing = repository.email_of_user(Uuid::new_v4()).await.unwrap();
 
     assert_eq!(found, Some(email_of(user_id)));
+    assert_eq!(missing, None);
+}
+
+#[tokio::test]
+async fn email_of_guest_user_is_found_only_for_existing_guest_users() {
+    let Some(repository) = live_repository() else {
+        return;
+    };
+    let guest_user_id = seed_guest_user(&repository);
+    seed_guest_user(&repository);
+
+    let found = repository.email_of_guest_user(guest_user_id).await.unwrap();
+    let missing = repository
+        .email_of_guest_user(Uuid::new_v4())
+        .await
+        .unwrap();
+
+    assert_eq!(found, Some(email_of(guest_user_id)));
     assert_eq!(missing, None);
 }

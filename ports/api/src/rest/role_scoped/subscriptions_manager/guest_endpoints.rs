@@ -383,10 +383,6 @@ pub async fn update_flags_from_subscription_account_url(
 
     let flags_change_request = body.flags_change_request();
 
-    let revocation =
-        AffectedProfiles::of_account(sql_app_module.get_ref(), account_id)
-            .await;
-
     match update_flags_from_subscription_account(
         profile.to_profile(),
         tenant.tenant_id().to_owned(),
@@ -397,20 +393,16 @@ pub async fn update_flags_from_subscription_account_url(
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
+        Box::new(&*sql_app_module.resolve_ref()),
     )
     .await
     {
         Ok(update) => {
             if update.changed {
-                AffectedProfiles::of_flags_update(
-                    sql_app_module.get_ref(),
-                    body.email.to_owned(),
-                    role_id,
-                )
-                .await
-                .evict(&eviction)
-                .await;
-                revocation
+                let affected =
+                    AffectedProfiles::of_email(update.guest_email.clone());
+                affected.evict(&eviction).await;
+                affected
                     .queue_federated_revocation(sql_app_module.get_ref())
                     .await;
             }

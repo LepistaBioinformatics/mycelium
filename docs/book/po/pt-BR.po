@@ -11228,8 +11228,8 @@ msgid "A guest's flags changed on an account"
 msgstr "As flags de um convidado alteradas em uma conta"
 
 #: src/29-federated-grants.md:151
-msgid "`grantsChanged` for the account's guests"
-msgstr "`grantsChanged` para os convidados da conta"
+msgid "`grantsChanged` for that guest"
+msgstr "`grantsChanged` para aquele convidado"
 
 #: src/29-federated-grants.md:152
 msgid "An account deleted, deactivated, archived or disapproved"

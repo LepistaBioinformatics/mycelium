@@ -12,7 +12,8 @@ use crate::domain::{
         native_error_codes::NativeErrorCodes, profile::Profile,
     },
     entities::{
-        AccountFetching, GuestUserOnAccountFetching, GuestUserOnAccountUpdating,
+        AccountFetching, GuestUserOnAccountFetching,
+        GuestUserOnAccountUpdating, ProfileSubjectsFetching,
     },
 };
 
@@ -44,6 +45,10 @@ use uuid::Uuid;
 /// A change that leaves the lists as they are succeeds with `changed` false
 /// and the current lists; nothing is written.
 ///
+/// The result carries the updated guest's email, the one subject whose
+/// profile the update affects: the request's email, or, without it, the
+/// stored email of the guest the role resolved to.
+///
 #[tracing::instrument(
     name = "update_flags_from_subscription_account",
     fields(profile_id = %profile.acc_id),
@@ -59,6 +64,7 @@ pub async fn update_flags_from_subscription_account(
     account_fetching_repo: Box<&dyn AccountFetching>,
     guest_user_on_account_fetching_repo: Box<&dyn GuestUserOnAccountFetching>,
     guest_user_on_account_updating_repo: Box<&dyn GuestUserOnAccountUpdating>,
+    profile_subjects_fetching_repo: Box<&dyn ProfileSubjectsFetching>,
 ) -> Result<GuestFlagsUpdate, MappedErrors> {
     // ? -----------------------------------------------------------------------
     // ? Check if the current account has sufficient privileges
@@ -91,6 +97,7 @@ pub async fn update_flags_from_subscription_account(
     // ? Fetch the target account and the guest user on account
     // ? -----------------------------------------------------------------------
 
+    let requested_email = guest_email.as_ref().map(Email::email);
     let (target_account_response, guest_user_on_account_response) =
         future::join(
             account_fetching_repo.get(account_id, related_accounts),
@@ -173,6 +180,21 @@ pub async fn update_flags_from_subscription_account(
     let guest_user_on_account = guest_user_on_account_response?;
 
     // ? -----------------------------------------------------------------------
+    // ? Resolve the guest's email
+    //
+    // Before the change, so a failed lookup never reports an error for a
+    // change that was written.
+    //
+    // ? -----------------------------------------------------------------------
+
+    let guest_email = email_of_guest(
+        requested_email,
+        guest_user_on_account.guest_user_id,
+        *profile_subjects_fetching_repo,
+    )
+    .await?;
+
+    // ? -----------------------------------------------------------------------
     // ? Apply the flags change
     // ? -----------------------------------------------------------------------
 
@@ -184,19 +206,42 @@ pub async fn update_flags_from_subscription_account(
         )
         .await?;
 
-    Ok(into_guest_flags_update(response))
+    Ok(into_guest_flags_update(response, guest_email))
+}
+
+/// The request's email, or the stored email of the resolved guest
+async fn email_of_guest(
+    requested_email: Option<String>,
+    guest_user_id: Uuid,
+    profile_subjects_fetching_repo: &dyn ProfileSubjectsFetching,
+) -> Result<String, MappedErrors> {
+    if let Some(email) = requested_email {
+        return Ok(email);
+    }
+
+    profile_subjects_fetching_repo
+        .email_of_guest_user(guest_user_id)
+        .await?
+        .ok_or_else(|| {
+            use_case_err("No guest user found for the guest on account.")
+                .with_code(NativeErrorCodes::MYC00018)
+                .with_exp_true()
+        })
 }
 
 fn into_guest_flags_update(
     response: UpdatingResponseKind<GuestUserOnAccount>,
+    guest_email: String,
 ) -> GuestFlagsUpdate {
     match response {
         UpdatingResponseKind::Updated(guest) => GuestFlagsUpdate {
             guest,
+            guest_email,
             changed: true,
         },
         UpdatingResponseKind::NotUpdated(guest, _) => GuestFlagsUpdate {
             guest,
+            guest_email,
             changed: false,
         },
     }
@@ -223,7 +268,10 @@ mod tests {
             related_accounts::RelatedAccounts,
             telegram::TelegramUserId,
         },
-        entities::{AccountFetching, GuestUserOnAccountFetching},
+        entities::{
+            AccountFetching, GuestUserOnAccountFetching,
+            ProfileSubjectsFetching,
+        },
     };
 
     use async_trait::async_trait;
@@ -495,8 +543,113 @@ mod tests {
         }
     }
 
+    /// Answers every guest user with one email, or with none, and keeps the
+    /// guest users asked for
+    struct MockProfileSubjectsFetching {
+        guest_email: Option<String>,
+        calls: Mutex<Vec<Uuid>>,
+    }
+
+    impl MockProfileSubjectsFetching {
+        fn new() -> Self {
+            Self {
+                guest_email: Some("guest-01@example.com".to_string()),
+                calls: Mutex::new(vec![]),
+            }
+        }
+
+        fn missing() -> Self {
+            Self {
+                guest_email: None,
+                ..Self::new()
+            }
+        }
+
+        fn calls(&self) -> Vec<Uuid> {
+            self.calls.lock().unwrap().clone()
+        }
+    }
+
+    #[async_trait]
+    impl ProfileSubjectsFetching for MockProfileSubjectsFetching {
+        async fn emails_of_account(
+            &self,
+            _: Uuid,
+        ) -> Result<Vec<String>, MappedErrors> {
+            panic!("no account subjects expected")
+        }
+
+        async fn emails_of_guest_role(
+            &self,
+            _: Uuid,
+        ) -> Result<Vec<String>, MappedErrors> {
+            panic!("no guest role subjects expected")
+        }
+
+        async fn emails_of_tenant_owners(
+            &self,
+            _: Uuid,
+        ) -> Result<Vec<String>, MappedErrors> {
+            panic!("no tenant owner subjects expected")
+        }
+
+        async fn email_of_user(
+            &self,
+            _: Uuid,
+        ) -> Result<Option<String>, MappedErrors> {
+            panic!("no user subject expected")
+        }
+
+        async fn email_of_guest_user(
+            &self,
+            guest_user_id: Uuid,
+        ) -> Result<Option<String>, MappedErrors> {
+            self.calls.lock().unwrap().push(guest_user_id);
+
+            Ok(self.guest_email.clone())
+        }
+    }
+
     /// Fails the test on any repository call
     struct UnreachableRepositories;
+
+    #[async_trait]
+    impl ProfileSubjectsFetching for UnreachableRepositories {
+        async fn emails_of_account(
+            &self,
+            _: Uuid,
+        ) -> Result<Vec<String>, MappedErrors> {
+            panic!("no repository call expected")
+        }
+
+        async fn emails_of_guest_role(
+            &self,
+            _: Uuid,
+        ) -> Result<Vec<String>, MappedErrors> {
+            panic!("no repository call expected")
+        }
+
+        async fn emails_of_tenant_owners(
+            &self,
+            _: Uuid,
+        ) -> Result<Vec<String>, MappedErrors> {
+            panic!("no repository call expected")
+        }
+
+        async fn email_of_user(
+            &self,
+            _: Uuid,
+        ) -> Result<Option<String>, MappedErrors> {
+            panic!("no repository call expected")
+        }
+
+        async fn email_of_guest_user(
+            &self,
+            _: Uuid,
+        ) -> Result<Option<String>, MappedErrors> {
+            panic!("no repository call expected")
+        }
+    }
 
     #[async_trait]
     impl AccountFetching for UnreachableRepositories {
@@ -745,6 +898,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -796,6 +951,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -846,6 +1003,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -896,6 +1055,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -942,6 +1103,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -992,6 +1155,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -1060,6 +1225,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -1123,6 +1290,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -1190,6 +1359,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -1304,6 +1475,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -1360,6 +1533,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -1421,6 +1596,8 @@ mod tests {
             account_fetching_repo,
             guest_user_fetching_repo,
             guest_user_updating_repo,
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -1445,6 +1622,7 @@ mod tests {
 
     async fn update_with_email(
         guest_fetching: &MockGuestUserOnAccountFetching,
+        subjects: &MockProfileSubjectsFetching,
         guest_email: Option<&str>,
         permit_flags: Vec<String>,
     ) -> Result<GuestFlagsUpdate, MappedErrors> {
@@ -1473,6 +1651,7 @@ mod tests {
             Box::new(&account_fetching as &dyn AccountFetching),
             Box::new(guest_fetching as &dyn GuestUserOnAccountFetching),
             Box::new(&guest_updating as &dyn GuestUserOnAccountUpdating),
+            Box::new(subjects as &dyn ProfileSubjectsFetching),
         )
         .await
     }
@@ -1507,14 +1686,19 @@ mod tests {
     ) -> Result<(), MappedErrors> {
         let (guest_02_id, fetching) = two_guests_of_one_role();
 
+        let subjects = MockProfileSubjectsFetching::new();
+
         let response = update_with_email(
             &fetching,
+            &subjects,
             Some("Guest-02@Example.com"),
             vec!["feature-01".to_string()],
         )
         .await?;
 
         assert!(response.changed);
+        assert_eq!(response.guest_email, "guest-02@example.com");
+        assert!(subjects.calls().is_empty());
         let updated = response.guest;
         assert_eq!(updated.guest_user_id, guest_02_id);
         assert_eq!(updated.permit_flags, vec!["feature-01"]);
@@ -1526,10 +1710,14 @@ mod tests {
     async fn test_update_flags_by_email_not_found() {
         let (_, fetching) = two_guests_of_one_role();
 
-        let error =
-            update_with_email(&fetching, Some("guest-03@example.com"), vec![])
-                .await
-                .unwrap_err();
+        let error = update_with_email(
+            &fetching,
+            &MockProfileSubjectsFetching::new(),
+            Some("guest-03@example.com"),
+            vec![],
+        )
+        .await
+        .unwrap_err();
 
         assert!(error.has_str_code(NativeErrorCodes::MYC00018.as_str()));
         assert!(error.msg().contains("No guest"));
@@ -1541,9 +1729,14 @@ mod tests {
     {
         let (_, fetching) = two_guests_of_one_role();
 
-        let error = update_with_email(&fetching, None, vec![])
-            .await
-            .unwrap_err();
+        let error = update_with_email(
+            &fetching,
+            &MockProfileSubjectsFetching::new(),
+            None,
+            vec![],
+        )
+        .await
+        .unwrap_err();
 
         assert!(error.has_str_code(NativeErrorCodes::MYC00018.as_str()));
         assert!(error.msg().contains("pass `email` to choose one"));
@@ -1563,16 +1756,64 @@ mod tests {
         let fetching =
             MockGuestUserOnAccountFetching::with_single_record(guest);
 
-        let response =
-            update_with_email(&fetching, None, vec!["alpha".to_string()])
-                .await?;
+        let subjects = MockProfileSubjectsFetching::new();
+
+        let response = update_with_email(
+            &fetching,
+            &subjects,
+            None,
+            vec!["alpha".to_string()],
+        )
+        .await?;
 
         assert!(response.changed);
+        assert_eq!(response.guest_email, "guest-01@example.com");
+        assert_eq!(subjects.calls(), vec![guest_id]);
         let updated = response.guest;
         assert_eq!(updated.guest_user_id, guest_id);
         assert_eq!(updated.permit_flags, vec!["alpha"]);
 
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_update_flags_without_email_refuses_a_guest_without_email() {
+        let tenant_id = Uuid::new_v4();
+        let guest = create_guest_user_on_account(
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            vec![],
+            vec![],
+        );
+        let account_id = guest.account_id;
+        let fetching =
+            MockGuestUserOnAccountFetching::with_single_record(guest);
+        let account_fetching =
+            MockAccountFetching::with_account(create_subscription_account(
+                account_id,
+                tenant_id,
+                Some(VerboseStatus::Verified),
+            ));
+        let guest_updating = MockGuestUserOnAccountUpdating::new();
+
+        let error = update_flags_from_subscription_account(
+            subscriptions_manager_on(tenant_id, account_id),
+            tenant_id,
+            Uuid::new_v4(),
+            account_id,
+            None,
+            replacing(vec!["alpha".to_string()], vec![]),
+            Box::new(&account_fetching as &dyn AccountFetching),
+            Box::new(&fetching as &dyn GuestUserOnAccountFetching),
+            Box::new(&guest_updating as &dyn GuestUserOnAccountUpdating),
+            Box::new(&MockProfileSubjectsFetching::missing()
+                as &dyn ProfileSubjectsFetching),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(error.has_str_code(NativeErrorCodes::MYC00018.as_str()));
+        assert!(guest_updating.calls().is_empty());
     }
 
     #[tokio::test]
@@ -1598,6 +1839,7 @@ mod tests {
                 Box::new(&repositories as &dyn AccountFetching),
                 Box::new(&repositories as &dyn GuestUserOnAccountFetching),
                 Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
+                Box::new(&repositories as &dyn ProfileSubjectsFetching),
             )
             .await
             .unwrap_err();
@@ -1630,6 +1872,7 @@ mod tests {
             Box::new(&repositories as &dyn AccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
+            Box::new(&repositories as &dyn ProfileSubjectsFetching),
         )
         .await
         .unwrap_err();
@@ -1681,6 +1924,8 @@ mod tests {
             Box::new(&account_fetching as &dyn AccountFetching),
             Box::new(&guest_fetching as &dyn GuestUserOnAccountFetching),
             Box::new(guest_updating as &dyn GuestUserOnAccountUpdating),
+            Box::new(&MockProfileSubjectsFetching::new()
+                as &dyn ProfileSubjectsFetching),
         )
         .await;
 
@@ -1787,6 +2032,7 @@ mod tests {
             Box::new(&repositories as &dyn AccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
+            Box::new(&repositories as &dyn ProfileSubjectsFetching),
         )
         .await
         .unwrap_err();
@@ -1820,6 +2066,7 @@ mod tests {
             Box::new(&repositories as &dyn AccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountFetching),
             Box::new(&repositories as &dyn GuestUserOnAccountUpdating),
+            Box::new(&repositories as &dyn ProfileSubjectsFetching),
         )
         .await
         .unwrap_err();
