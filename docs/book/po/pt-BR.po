@@ -2040,6 +2040,53 @@ msgstr ""
 "`profileTtl`."
 
 #: src/04-configuration.md:346
+msgid ""
+"The profile cache exports these counters through the OpenTelemetry "
+"pipeline, in every build mode:"
+msgstr ""
+"O cache de perfil exporta estes contadores pelo pipeline OpenTelemetry, em "
+"todos os modos de build:"
+
+#: src/04-configuration.md:350
+msgid "`profile_cache.lookups`"
+msgstr "`profile_cache.lookups`"
+
+#: src/04-configuration.md:350
+msgid "`outcome` (`hit`, `miss`, `stale`, `error`)"
+msgstr "`outcome` (`hit`, `miss`, `stale`, `error`)"
+
+#: src/04-configuration.md:351
+msgid "`profile_cache.evicted_users`"
+msgstr "`profile_cache.evicted_users`"
+
+#: src/04-configuration.md:351
+msgid ""
+"`reason` (`account`, `guest`, `guest_flags`, `guest_role`, `tenant`, "
+"`tenant_owner`, `principal_upgrade`)"
+msgstr ""
+"`reason` (`account`, `guest`, `guest_flags`, `guest_role`, `tenant`, "
+"`tenant_owner`, `principal_upgrade`)"
+
+#: src/04-configuration.md:352
+msgid "`profile_cache.eviction_failures`"
+msgstr "`profile_cache.eviction_failures`"
+
+#: src/04-configuration.md:352
+msgid "`reason` (same values as above)"
+msgstr "`reason` (mesmos valores acima)"
+
+#: src/04-configuration.md:354
+msgid ""
+"The eviction counters add the number of distinct users of each eviction; a "
+"failure counts the users whose cached profiles were left to expire with "
+"`profileTtl`. Labels never carry an e-mail, an account id or a key."
+msgstr ""
+"Os contadores de remoção somam o número de usuários distintos de cada "
+"remoção; uma falha conta os usuários cujos perfis em cache ficaram para "
+"expirar com `profileTtl`. Os rótulos nunca carregam e-mail, id de conta ou "
+"chave."
+
+#: src/04-configuration.md:346
 msgid "`[api.logging]` — Log output"
 msgstr "`[api.logging]` — Saída de log"
 

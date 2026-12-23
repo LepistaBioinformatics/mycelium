@@ -314,7 +314,7 @@ pub async fn guest_user_url(
         Ok(res) => res,
     };
 
-    let affected = AffectedProfiles::of_email(body.email.to_owned());
+    let affected = AffectedProfiles::of_guest(body.email.to_owned());
 
     match guest_user_to_subscription_account(
         profile.to_profile(),
@@ -458,8 +458,9 @@ pub async fn update_flags_from_subscription_account_url(
     {
         Ok(update) => {
             if update.changed {
-                let affected =
-                    AffectedProfiles::of_email(update.guest_email.clone());
+                let affected = AffectedProfiles::of_guest_flags(
+                    update.guest_email.clone(),
+                );
                 affected.evict(&eviction).await;
                 affected
                     .queue_federated_revocation(sql_app_module.get_ref())
@@ -524,7 +525,7 @@ pub async fn uninvite_guest_url(
 ) -> impl Responder {
     let (account_id, role_id) = path.to_owned();
 
-    let affected = AffectedProfiles::of_email(query.email.to_owned());
+    let affected = AffectedProfiles::of_guest(query.email.to_owned());
 
     match revoke_user_guest_to_subscription_account(
         profile.to_profile(),

@@ -28,6 +28,16 @@ impl CacheLookup {
             Self::Hit(_) | Self::Unavailable => None,
         }
     }
+
+    /// The value of the `outcome` label of the lookup counter
+    pub(crate) fn outcome_label(&self) -> &'static str {
+        match self {
+            Self::Hit(_) => "hit",
+            Self::Miss { .. } => "miss",
+            Self::Stale { .. } => "stale",
+            Self::Unavailable => "error",
+        }
+    }
 }
 
 /// Read the entry and the user's generation in one round trip (PCE-02)
@@ -171,5 +181,16 @@ mod tests {
     #[test]
     fn unavailable_cache_allows_no_write() {
         assert_eq!(CacheLookup::Unavailable.observed_generation(), None);
+    }
+
+    #[test]
+    fn every_lookup_has_its_outcome_label() {
+        assert_eq!(CacheLookup::Hit(profile()).outcome_label(), "hit");
+        assert_eq!(CacheLookup::Miss { generation: 1 }.outcome_label(), "miss");
+        assert_eq!(
+            CacheLookup::Stale { generation: 1 }.outcome_label(),
+            "stale"
+        );
+        assert_eq!(CacheLookup::Unavailable.outcome_label(), "error");
     }
 }

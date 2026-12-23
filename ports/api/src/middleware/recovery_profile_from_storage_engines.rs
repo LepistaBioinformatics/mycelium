@@ -114,7 +114,11 @@ async fn lookup_cached_profile(
         return CacheLookup::Unavailable;
     };
 
-    read_cached_profile(profile_cache.kv_module(), keys).await
+    let lookup = read_cached_profile(profile_cache.kv_module(), keys).await;
+
+    profile_cache.record_lookup(&lookup);
+
+    lookup
 }
 
 /// Record the account, then apply what is never cached: the instance license

@@ -105,7 +105,7 @@ pub async fn exchange_token_url(
 
     // The upgrade is stored: evict before any later step can fail
     if principal_upgraded {
-        AffectedProfiles::of_email(user.email.email())
+        AffectedProfiles::of_principal_upgrade(user.email.email())
             .evict_if_registered(eviction.as_ref().map(|data| data.get_ref()))
             .await;
     }

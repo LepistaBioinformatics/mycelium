@@ -70,7 +70,7 @@ pub(crate) async fn link_callback(
     };
     // The upgrade is stored: evict before any refusal below
     if exchange.principal_upgraded {
-        AffectedProfiles::of_email(exchange.user.email.email())
+        AffectedProfiles::of_principal_upgrade(exchange.user.email.email())
             .evict_if_registered(eviction.as_ref().map(|data| data.get_ref()))
             .await;
     }

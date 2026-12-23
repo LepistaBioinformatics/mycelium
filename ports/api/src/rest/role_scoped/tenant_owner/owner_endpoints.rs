@@ -101,7 +101,7 @@ pub async fn guest_tenant_owner_url(
         }
     };
 
-    let affected = AffectedProfiles::of_email(email.email());
+    let affected = AffectedProfiles::of_tenant_owner(email.email());
 
     match guest_tenant_owner(
         profile.to_profile(),
@@ -175,7 +175,7 @@ pub async fn revoke_tenant_owner_url(
         }
     };
 
-    let affected = AffectedProfiles::of_email(email.email());
+    let affected = AffectedProfiles::of_tenant_owner(email.email());
 
     match revoke_tenant_owner(
         profile.to_profile(),

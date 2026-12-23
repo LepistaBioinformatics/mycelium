@@ -1,4 +1,7 @@
-use super::profile_generation_key_of_stored_email;
+use super::{
+    profile_generation_key_of_stored_email, CacheLookup, ProfileCacheMetrics,
+    ProfileEvictionReason,
+};
 use crate::models::active_backend_modules::KVAppModule;
 
 use myc_core::domain::entities::KVArtifactWrite;
@@ -16,6 +19,7 @@ pub(crate) struct ProfileCacheEviction {
     kv_module: Arc<KVAppModule>,
     profile_ttl: u64,
     generation_ttl: u64,
+    metrics: ProfileCacheMetrics,
 }
 
 impl ProfileCacheEviction {
@@ -24,6 +28,7 @@ impl ProfileCacheEviction {
             kv_module,
             profile_ttl,
             generation_ttl: generation_ttl_for(profile_ttl),
+            metrics: ProfileCacheMetrics::new(),
         }
     }
 
@@ -39,14 +44,25 @@ impl ProfileCacheEviction {
         self.generation_ttl
     }
 
+    /// Count a lookup of the profile cache by its outcome
+    pub(crate) fn record_lookup(&self, lookup: &CacheLookup) {
+        self.metrics.record_lookup(lookup);
+    }
+
     /// Turn every cached profile of these users stale, in one call (PCE-03)
     ///
     /// A failure is logged and swallowed: the mutation that asked for the
     /// eviction still succeeds, and `profileTtl` stays the bound (PCE-07).
+    /// Both outcomes count the distinct users, by `reason`.
     #[tracing::instrument(name = "evict_cached_profiles", skip_all)]
-    pub(crate) async fn evict(&self, emails: &[String]) {
+    pub(crate) async fn evict(
+        &self,
+        emails: &[String],
+        reason: ProfileEvictionReason,
+    ) {
         let generation_keys = generation_keys_of(emails);
         let count = generation_keys.len();
+        let users = count as u64;
 
         if count == 0 {
             return;
@@ -62,9 +78,12 @@ impl ProfileCacheEviction {
             tracing::error!(
                 stage = "identity.profile.cache",
                 outcome = "error",
+                reason = reason.as_label(),
                 count,
                 "Unable to evict cached profiles: {err}"
             );
+
+            self.metrics.record_eviction_failure(reason, users);
 
             return;
         }
@@ -72,9 +91,12 @@ impl ProfileCacheEviction {
         tracing::debug!(
             stage = "identity.profile.cache",
             outcome = "evicted",
+            reason = reason.as_label(),
             count,
             "Cached profiles evicted"
         );
+
+        self.metrics.record_eviction(reason, users);
     }
 }
 
