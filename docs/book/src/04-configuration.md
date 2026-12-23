@@ -8,9 +8,10 @@ SETTINGS_PATH=settings/config.toml myc-api
 
 ---
 
-## Three ways to set a value
+## Four ways to set a value
 
-Every setting can be defined directly in TOML, via an environment variable, or via Vault:
+Every setting can be defined directly in TOML, via an environment variable, via a file, or via
+Vault:
 
 ```toml
 # Directly in the file (fine for development)
@@ -19,11 +20,73 @@ tokenSecret = "my-secret"
 # From an environment variable
 tokenSecret = { env = "MYC_TOKEN_SECRET" }
 
-# From HashiCorp Vault (recommended for production)
+# From a file (recommended for production)
+tokenSecret = { file = "/run/secrets/token_secret" }
+
+# From HashiCorp Vault
 tokenSecret = { vault = { path = "myc/core/accountLifeCycle", key = "tokenSecret" } }
 ```
 
-Vault values are resolved at runtime — you don't need to restart after changing a secret in Vault.
+File and Vault values are resolved at runtime — you don't need to restart after changing the
+file or the secret in Vault.
+
+### Secrets from files
+
+Every platform can hand a secret to a process as a file, so `file` lets the platform protect the
+secret and leaves no credential in the gateway:
+
+- the file is read on each use, so a rotated file applies without a restart;
+- one trailing line ending (`\n` or `\r\n`) is trimmed; any other whitespace is kept;
+- it must be a regular file (symlinks are followed) of at most 64 KiB, in UTF-8;
+- a relative path is resolved against `$CREDENTIALS_DIRECTORY`, set by systemd; without it, a
+  relative path is an error;
+- errors name the path and the cause, never the content.
+
+Prefer `file` to `env` for production secrets: an environment variable can be read from
+`/proc/<pid>/environ`, is inherited by child processes and shows up in configuration dumps.
+
+**Kubernetes.** Mount a Secret as a volume. Do not use `subPath`: a `subPath` mount is not
+updated when the Secret changes.
+
+```yaml
+volumes:
+  - name: mycelium-secrets
+    secret:
+      secretName: mycelium
+      defaultMode: 0400
+containers:
+  - name: mycelium
+    volumeMounts:
+      - name: mycelium-secrets
+        mountPath: /run/secrets/mycelium
+        readOnly: true
+```
+
+```toml
+tokenSecret = { file = "/run/secrets/mycelium/token_secret" }
+```
+
+The Secret can come from the External Secrets Operator or the Secrets Store CSI Driver. Enable
+encryption at rest with a KMS provider so it is not stored in plain text in etcd.
+
+**Docker / Swarm / Compose.** Secrets are mounted under `/run/secrets/<name>`:
+
+```toml
+tokenSecret = { file = "/run/secrets/token_secret" }
+```
+
+**systemd.** `LoadCredential=` (or `LoadCredentialEncrypted=`, sealed with the TPM2 or the host
+key by `systemd-creds encrypt`) exposes the credential under `$CREDENTIALS_DIRECTORY`; use a
+relative path:
+
+```ini
+[Service]
+LoadCredentialEncrypted=token_secret:/etc/credstore.encrypted/token_secret
+```
+
+```toml
+tokenSecret = { file = "token_secret" }
+```
 
 ---
 
@@ -60,7 +123,14 @@ token = { env = "MYC_VAULT_TOKEN" }
 |---|---|
 | `url` | Vault server URL including port |
 | `versionWithNamespace` | API version and KV path prefix (e.g. `v1/kv`) |
-| `token` | Vault auth token. Use env var or Vault for this value in production |
+| `token` | Vault auth token. Use `file` or `env` in production; it cannot come from Vault itself |
+
+With Vault Agent (or OpenBao Agent) auto-auth, point `token` at the agent's token sink. The file
+is read on each request, so the renewed token is picked up without a restart:
+
+```toml
+token = { file = "/vault/token" }
+```
 
 ---
 

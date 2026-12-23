@@ -1,9 +1,16 @@
-use crate::{get_vault_config, optional_config::OptionalConfig};
+use crate::{
+    get_vault_config, optional_config::OptionalConfig,
+    use_cases::read_secret_file,
+};
 
 use mycelium_base::utils::errors::{execution_err, MappedErrors};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, fmt::Debug, str::FromStr};
+use std::{
+    collections::HashMap,
+    fmt::{self, Debug},
+    str::FromStr,
+};
 use utoipa::ToSchema;
 
 /// A secret resolver
@@ -11,7 +18,9 @@ use utoipa::ToSchema;
 /// The secret resolver is a way to resolve a secret value from different
 /// sources.
 ///
-#[derive(Debug, Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
+/// `Debug` never prints a literal value: `Value(<redacted>)`.
+///
+#[derive(Clone, Deserialize, Serialize, ToSchema, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum SecretResolver<T> {
     /// Retrieve the value from the environment variable
@@ -51,6 +60,21 @@ pub enum SecretResolver<T> {
     ///
     Vault { path: String, key: String },
 
+    /// Retrieve the value from a file
+    ///
+    /// The value is the file's path. A relative path is resolved against
+    /// `$CREDENTIALS_DIRECTORY` (systemd credentials). The file is read on
+    /// each use, so a rotated file applies without a restart; one trailing
+    /// line ending is trimmed.
+    ///
+    /// # Example
+    ///
+    /// ```toml
+    /// databaseUrl = { file = "/run/secrets/database_url" }
+    /// ```
+    ///
+    File(String),
+
     /// Retrieve the value directly from a configuration file
     ///
     /// The value should be the value itself.
@@ -63,6 +87,25 @@ pub enum SecretResolver<T> {
     ///
     #[serde(untagged)]
     Value(T),
+}
+
+impl<T> Debug for SecretResolver<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SecretResolver::Env(env) => {
+                f.debug_tuple("Env").field(env).finish()
+            }
+            SecretResolver::Vault { path, key } => f
+                .debug_struct("Vault")
+                .field("path", path)
+                .field("key", key)
+                .finish(),
+            SecretResolver::File(path) => {
+                f.debug_tuple("File").field(path).finish()
+            }
+            SecretResolver::Value(_) => f.write_str("Value(<redacted>)"),
+        }
+    }
 }
 
 impl<T: FromStr + Debug + Clone> SecretResolver<T> {
@@ -81,7 +124,8 @@ impl<T: FromStr + Debug + Clone> SecretResolver<T> {
                 Ok(value) => match value.parse::<T>() {
                     Ok(res) => Ok(res),
                     Err(_) => execution_err(format!(
-                        "Could not parse environment variable {env}: {value}"
+                        "Could not parse environment variable {env} as the \
+                         expected value"
                     ))
                     .as_error(),
                 },
@@ -90,6 +134,10 @@ impl<T: FromStr + Debug + Clone> SecretResolver<T> {
                 ))
                 .as_error(),
             },
+            //
+            // Retrieve the value from a file
+            //
+            SecretResolver::File(path) => parse_secret_file(path),
             //
             // Retrieve value from the vault using simple HTTP GET
             //
@@ -117,7 +165,8 @@ impl<T: FromStr + Debug + Clone> SecretResolver<T> {
                 Ok(value) => match value.parse::<T>() {
                     Ok(res) => Ok(res),
                     Err(_) => execution_err(format!(
-                        "Could not parse environment variable {env}: {value}"
+                        "Could not parse environment variable {env} as the \
+                         expected value"
                     ))
                     .as_error(),
                 },
@@ -126,6 +175,10 @@ impl<T: FromStr + Debug + Clone> SecretResolver<T> {
                 ))
                 .as_error(),
             },
+            //
+            // Retrieve the value from a file
+            //
+            SecretResolver::File(path) => parse_secret_file(path),
             //
             // Retrieve value from the vault using simple HTTP GET
             //
@@ -241,6 +294,15 @@ impl<T: FromStr + Debug + Clone> SecretResolver<T> {
     }
 }
 
+fn parse_secret_file<T: FromStr>(path: &str) -> Result<T, MappedErrors> {
+    read_secret_file(path)?.parse::<T>().or_else(|_| {
+        execution_err(format!(
+            "Could not parse secret file {path} as the expected value"
+        ))
+        .as_error()
+    })
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 struct VaultResponse {
@@ -251,4 +313,95 @@ struct VaultResponse {
 #[serde(rename_all = "snake_case")]
 struct VaultData {
     data: HashMap<String, String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Deserialize)]
+    struct Settings {
+        secret: SecretResolver<String>,
+        port: SecretResolver<u16>,
+    }
+
+    fn scratch_file(name: &str, content: &str) -> String {
+        let path = std::env::temp_dir()
+            .join(format!("myc-secret-resolver-{}-{name}", std::process::id()));
+        std::fs::write(&path, content).unwrap();
+        path.to_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn debug_redacts_literal_values_only() {
+        let value = SecretResolver::Value("literal-secret".to_string());
+        let env: SecretResolver<String> = SecretResolver::Env("NAME".into());
+        let file: SecretResolver<String> =
+            SecretResolver::File("/run/secrets/name".into());
+        let vault: SecretResolver<String> = SecretResolver::Vault {
+            path: "myc/core".into(),
+            key: "name".into(),
+        };
+
+        assert_eq!(format!("{value:?}"), "Value(<redacted>)");
+        assert_eq!(format!("{env:?}"), "Env(\"NAME\")");
+        assert_eq!(format!("{file:?}"), "File(\"/run/secrets/name\")");
+        assert_eq!(
+            format!("{vault:?}"),
+            "Vault { path: \"myc/core\", key: \"name\" }"
+        );
+    }
+
+    #[test]
+    fn file_is_read_from_toml_and_json() {
+        let settings: Settings = toml::from_str(
+            r#"
+                secret = { file = "/run/secrets/secret" }
+                port = 8080
+            "#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            settings.secret,
+            SecretResolver::File("/run/secrets/secret".into())
+        );
+        assert_eq!(settings.port, SecretResolver::Value(8080));
+
+        let json = serde_json::to_string(&settings.secret).unwrap();
+
+        assert_eq!(json, r#"{"file":"/run/secrets/secret"}"#);
+    }
+
+    #[tokio::test]
+    async fn file_resolves_in_sync_and_async_paths() -> Result<(), MappedErrors>
+    {
+        let secret: SecretResolver<String> =
+            SecretResolver::File(scratch_file("secret", "secret-01\n"));
+        let port: SecretResolver<u16> =
+            SecretResolver::File(scratch_file("port", "8080\n"));
+
+        assert_eq!(secret.get_or_error()?, "secret-01");
+        assert_eq!(secret.async_get_or_error().await?, "secret-01");
+        assert_eq!(port.async_get_or_error().await?, 8080);
+
+        Ok(())
+    }
+
+    #[test]
+    fn parse_errors_never_carry_the_value() {
+        let file: SecretResolver<u16> =
+            SecretResolver::File(scratch_file("bad-port", "not-a-port-01"));
+
+        let err = file.get_or_error().unwrap_err().to_string();
+        assert!(!err.contains("not-a-port-01"));
+
+        std::env::set_var("MYC_TEST_SECRET_RESOLVER_PORT", "not-a-port-02");
+        let env: SecretResolver<u16> =
+            SecretResolver::Env("MYC_TEST_SECRET_RESOLVER_PORT".into());
+
+        let err = env.get_or_error().unwrap_err().to_string();
+        assert!(err.contains("MYC_TEST_SECRET_RESOLVER_PORT"));
+        assert!(!err.contains("not-a-port-02"));
+    }
 }
