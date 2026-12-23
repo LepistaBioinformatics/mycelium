@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0] - 2026-12-23
+
+### 🚀 Features
+
+- *(config)* File-based secrets; no secret values in errors or Debug
+
+### 🐛 Bug Fixes
+
+- *(config)* Refuse an empty secret file; document atomic rotation
+- *(config)* Recheck the open secret file; name the expected type in parse errors
+
+## [11.1.0-rc.4] - 2026-12-11
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.4
+
 ## [11.1.0-rc.3] - 2026-12-10
 
 ### ⚙️ Miscellaneous Tasks

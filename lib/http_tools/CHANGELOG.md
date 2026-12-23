@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0] - 2026-12-23
+
+### 🚀 Features
+
+- *(router)* Rate limit by route and service
+- *(guests)* Partial flag updates and per-user profile cache eviction
+- *(guests)* Optional flagsEtag / ifMatch precondition on flag updates
+
+### 🐛 Bug Fixes
+
+- *(openrpc)* Correct the spec defects exposed by the generated snapshot
+- *(webhooks)* Accept only literal secret tokens (GHSA-m7jm-697v-3345)
+
+## [11.1.0-rc.4] - 2026-12-11
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.4
+
 ## [11.1.0-rc.3] - 2026-12-10
 
 ### ⚙️ Miscellaneous Tasks

@@ -2,11 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0] - 2026-12-23
+
+### 🚀 Features
+
+- *(router)* Rate limit by route and service
+- *(guests)* Partial flag updates and per-user profile cache eviction
+- *(audit)* Record guest flag updates in the resource audit log
+- *(guests)* Optional flagsEtag / ifMatch precondition on flag updates
+
+### 🐛 Bug Fixes
+
+- *(federation)* Revoke and evict only the guest whose flags changed
+
 ## [11.1.0-rc.4] - 2026-12-11
 
 ### 🚀 Features
 
 - *(notifications)* Support file attachments on service emails
+
+### ⚙️ Miscellaneous Tasks
+
+- Release version 11.1.0-rc.4
 
 ## [11.1.0-rc.3] - 2026-12-10
 
