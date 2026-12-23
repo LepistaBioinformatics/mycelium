@@ -12,8 +12,12 @@ use uuid::Uuid;
 
 /// The guest's row after a flags change
 pub(super) enum GuestFlagsRow {
-    /// The lists changed and were written
-    Written(GuestUserOnAccountModel),
+    /// The lists changed and were written; `previous` holds the lists read
+    /// under the lock
+    Written {
+        previous: GuestFlags,
+        updated: GuestUserOnAccountModel,
+    },
 
     /// The change left the lists as they were; nothing was written
     Unchanged(GuestUserOnAccountModel),
@@ -70,7 +74,10 @@ pub(super) fn change_guest_flags(
             .returning(GuestUserOnAccountModel::as_returning())
             .get_result::<GuestUserOnAccountModel>(conn)?;
 
-        Ok(Some(GuestFlagsRow::Written(updated)))
+        Ok(Some(GuestFlagsRow::Written {
+            previous: current,
+            updated,
+        }))
     })
 }
 

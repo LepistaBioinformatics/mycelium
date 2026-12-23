@@ -356,6 +356,7 @@ pub async fn dispatch_subscriptions_manager(
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
                 Box::new(&*app_module.resolve_ref()),
+                Box::new(&*app_module.resolve_ref()),
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
@@ -500,5 +501,149 @@ pub async fn dispatch_subscriptions_manager(
             message: format!("Method not found: {}", method),
             data: None,
         }),
+    }
+}
+
+// * ---------------------------------------------------------------------------
+// * TESTS
+// * ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::super::guest_flags_audit_test_doubles::{
+        sql_module, StoredGuest,
+    };
+    use super::*;
+
+    use myc_core::domain::dtos::{
+        guest_flags_change::GuestFlags,
+        profile::{LicensedResource, LicensedResources, Profile},
+        resource_audit_log::{
+            ResourceAuditEventKind, ResourceAuditResourceType,
+        },
+    };
+    use serde_json::json;
+
+    fn strings(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| value.to_string()).collect()
+    }
+
+    fn subscriptions_manager(
+        stored: &StoredGuest,
+        actor_id: Uuid,
+    ) -> MyceliumProfileData {
+        MyceliumProfileData::from_profile(Profile::new(
+            vec![],
+            actor_id,
+            true,
+            false,
+            false,
+            true,
+            true,
+            true,
+            false,
+            false,
+            None,
+            Some(LicensedResources::Records(vec![LicensedResource {
+                acc_id: stored.account_id,
+                tenant_id: stored.tenant_id,
+                role_id: Uuid::new_v4(),
+                acc_name: "Subscription Account".to_string(),
+                sys_acc: true,
+                role: SystemActor::SubscriptionsManager.str().to_string(),
+                perm: Permission::Write,
+                verified: true,
+                permit_flags: None,
+                deny_flags: None,
+            }])),
+            None,
+        ))
+    }
+
+    async fn update_flags(
+        stored: &StoredGuest,
+        actor_id: Uuid,
+        role_id: Uuid,
+        change: serde_json::Value,
+    ) -> Result<serde_json::Value, JsonRpcError> {
+        let mut params = json!({
+            "tenantId": stored.tenant_id,
+            "accountId": stored.account_id,
+            "roleId": role_id,
+            "email": "guest-01@example.com",
+        });
+        params
+            .as_object_mut()
+            .unwrap()
+            .extend(change.as_object().unwrap().to_owned());
+
+        dispatch_subscriptions_manager(
+            &subscriptions_manager(stored, actor_id),
+            &web::Data::new(sql_module(stored.clone())),
+            None,
+            None,
+            method_names::SUBSCRIPTIONS_MANAGER_GUESTS_UPDATE_FLAGS_FROM_SUBSCRIPTION_ACCOUNT,
+            Some(params),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn a_flag_change_records_one_audit_event_with_the_diff() {
+        let stored = StoredGuest::with_flags(GuestFlags {
+            permit: strings(&["feature-01"]),
+            deny: strings(&["feature-02"]),
+        });
+        let actor_id = Uuid::new_v4();
+        let role_id = Uuid::new_v4();
+
+        update_flags(
+            &stored,
+            actor_id,
+            role_id,
+            json!({
+                "addPermitFlags": ["feature-03"],
+                "removeDenyFlags": ["feature-02"],
+            }),
+        )
+        .await
+        .unwrap();
+
+        let events = stored.audit_events();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].resource_type, ResourceAuditResourceType::Account);
+        assert_eq!(events[0].resource_id, stored.account_id);
+        assert_eq!(events[0].tenant_id, Some(stored.tenant_id));
+        assert_eq!(events[0].event, ResourceAuditEventKind::Updated);
+        assert_eq!(events[0].performed_by.id, Some(actor_id));
+        assert_eq!(
+            events[0].metadata,
+            json!({
+                "action": "update_guest_flags",
+                "guestUserId": stored.guest_user_id,
+                "guestRoleId": role_id,
+                "added": { "permit": ["feature-03"], "deny": [] },
+                "removed": { "permit": [], "deny": ["feature-02"] },
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn a_no_op_flag_update_records_no_audit_event() {
+        let stored = StoredGuest::with_flags(GuestFlags {
+            permit: strings(&["feature-01"]),
+            deny: vec![],
+        });
+
+        update_flags(
+            &stored,
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            json!({ "addPermitFlags": ["feature-01"] }),
+        )
+        .await
+        .unwrap();
+
+        assert!(stored.audit_events().is_empty());
     }
 }

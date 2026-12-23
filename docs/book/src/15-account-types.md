@@ -254,6 +254,10 @@ tenant in `x-mycelium-tenant-id`):
 A successful flag update, in either form, evicts the guest's cached profile, so the guest's next
 request carries the new flags (see [Profile cache](./04-configuration.md#profile-cache)).
 
+A flag update that changes the lists is recorded in the resource audit log as one `updated` event
+of the account, with the guest's user id, the role id and the flags added and removed of each
+kind. The guest's email is not recorded. An update that changes nothing records nothing.
+
 Flags reach downstream services in `x-mycelium-profile`, as the `permitFlags` and `denyFlags`
 of each license record in `licensedResources`. The SDKs filter on them with
 `has_permit_flags` / `has_not_deny_flags` (Python), `hasPermitFlags` / `hasNotDenyFlags`
