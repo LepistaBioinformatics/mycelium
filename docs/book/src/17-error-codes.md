@@ -70,6 +70,12 @@ codes:
 | `MYC00050` | Telegram identity already linked: the account already has a Telegram identity, or the Telegram id is linked to another account. Nothing is written. Returned with HTTP `409` (JSON-RPC `409`) |
 | `MYC00051` | Telegram identity not linked: an unlink was requested for an account that has no Telegram identity. Returned with HTTP `404` (JSON-RPC `-32602`) |
 
+Webhook secrets stored through the API take a literal token only:
+
+| Code | Meaning |
+|---|---|
+| `MYC00052` | Secret token must be a literal value: a webhook secret sent on create or update has an `env` or `vault` reference as its token. Nothing is stored. A webhook stored earlier with such a token is not called; its propagation is recorded with status `400` and this code. Returned with HTTP `400` (JSON-RPC `-32602`) |
+
 Native codes are never reused or renumbered. Codes that are no longer emitted stay reserved
 and are marked deprecated:
 

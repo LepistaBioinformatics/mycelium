@@ -426,6 +426,15 @@ pub enum NativeErrorCodes {
     /// is_native: true
     ///
     MYC00051,
+
+    ///
+    /// code: "MYC00052",
+    /// message: "Secret token must be a literal value.",
+    /// details: "Dispatched when a webhook secret sent through the API has an environment or Vault reference as its token instead of a literal value. Nothing is stored. A stored webhook secret with such a token is refused at dispatch: that webhook is not called. Returned with HTTP 400 (JSON-RPC -32602).",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00052,
 }
 
 impl NativeErrorCodes {
@@ -494,6 +503,7 @@ impl NativeErrorCodes {
             Self::MYC00049 => "MYC00049",
             Self::MYC00050 => "MYC00050",
             Self::MYC00051 => "MYC00051",
+            Self::MYC00052 => "MYC00052",
         }
     }
 
@@ -773,6 +783,12 @@ impl NativeErrorCodes {
                 "Telegram identity not linked.".to_string(),
                 true,
             )?.with_details("Dispatched when a Telegram identity unlink is requested for an account that has no Telegram identity. Nothing is changed. Returned with HTTP 404 (JSON-RPC -32602).".to_string())),
+            Self::MYC00052 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                52,
+                "Secret token must be a literal value.".to_string(),
+                true,
+            )?.with_details("Dispatched when a webhook secret sent through the API has an environment or Vault reference as its token instead of a literal value. Nothing is stored. A stored webhook secret with such a token is refused at dispatch: that webhook is not called. Returned with HTTP 400 (JSON-RPC -32602).".to_string())),
         }
     }
 

@@ -15053,6 +15053,28 @@ msgstr ""
 "que não tem identidade do Telegram. Retornado com HTTP `404` (JSON-RPC "
 "`-32602`)"
 
+#: src/17-error-codes.md:73
+msgid "Webhook secrets stored through the API take a literal token only:"
+msgstr "Segredos de webhook gravados pela API aceitam apenas um token literal:"
+
+#: src/17-error-codes.md:77
+msgid "`MYC00052`"
+msgstr "`MYC00052`"
+
+#: src/17-error-codes.md:77
+msgid ""
+"Secret token must be a literal value: a webhook secret sent on create or "
+"update has an `env` or `vault` reference as its token. Nothing is stored. A "
+"webhook stored earlier with such a token is not called; its propagation is "
+"recorded with status `400` and this code. Returned with HTTP `400` (JSON-RPC "
+"`-32602`)"
+msgstr ""
+"O token do segredo deve ser um valor literal: um segredo de webhook enviado "
+"na criação ou na atualização tem uma referência `env` ou `vault` como token. "
+"Nada é gravado. Um webhook gravado antes com um token assim não é chamado; "
+"sua propagação é registrada com status `400` e este código. Retornado com "
+"HTTP `400` (JSON-RPC `-32602`)"
+
 #: src/17-error-codes.md:64
 msgid ""
 "Native codes are never reused or renumbered. Codes that are no longer "
