@@ -97,9 +97,11 @@ One file each (screaming architecture):
   MYC00054. If the address belongs to another account (lookup by email with account),
   returns `Ok(())` without sending (MAIL-03). Throttle (MAIL-09), all
   counted over unexpired account codes, superseded and exhausted ones included: a code for
-  the same account + address issued less than 60 s ago; 5 codes on the account; 5 codes on
-  the address over every account; or 5 wrong codes summed over the address's codes ->
-  MYC00059. The check runs in the same adapter call and transaction that creates the code,
+  the same account + address issued less than 60 s ago; 5 wrong codes summed over the codes
+  of the same account + address; 5 codes on the account; 20 codes on the address over every
+  account; or 20 wrong codes summed over the address's codes -> MYC00059. One account alone
+  cannot block an address for other accounts: its own wrong codes stop at 5 per address,
+  below the address-wide ceiling. The check runs in the same adapter call and transaction that creates the code,
   serialized per account and per address (Postgres: advisory locks on the account, then the
   address; SQLite: an IMMEDIATE transaction). A new code marks the earlier codes of the same
   account + address `superseded`: they are never accepted nor penalized again but stay until

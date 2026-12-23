@@ -29,7 +29,8 @@ use diesel::{
 use myc_core::domain::dtos::token::{
     AccountEmailCodeIssuance, EmailOwnershipTokenMeta,
     ACCOUNT_EMAIL_CODE_COOLDOWN_SECONDS,
-    MAX_FAILED_ADDRESS_EMAIL_CODE_ATTEMPTS, MAX_PENDING_ACCOUNT_EMAIL_CODES,
+    MAX_FAILED_ADDRESS_EMAIL_CODE_ATTEMPTS,
+    MAX_FAILED_PAIR_EMAIL_CODE_ATTEMPTS, MAX_PENDING_ACCOUNT_EMAIL_CODES,
     MAX_PENDING_ADDRESS_EMAIL_CODES,
 };
 use serde_json::to_value;
@@ -42,6 +43,9 @@ struct PendingCodes {
 
     #[diesel(sql_type = BigInt)]
     pending: i64,
+
+    #[diesel(sql_type = BigInt)]
+    pair_failed_attempts: i64,
 }
 
 const PENDING_CODES_SQL: &str = r#"
@@ -51,7 +55,11 @@ const PENDING_CODES_SQL: &str = r#"
             AND meta->'email'->>'domain' = $3
             AND expiration > $4
         ) AS recent,
-        COUNT(*) AS pending
+        COUNT(*) AS pending,
+        COALESCE(SUM(COALESCE((meta->>'failedAttempts')::bigint, 0)) FILTER (
+            WHERE meta->'email'->>'username' = $2
+            AND meta->'email'->>'domain' = $3
+        ), 0)::bigint AS pair_failed_attempts
     FROM token
     WHERE meta->>'accountId' = $1
     AND meta->>'code' IS NOT NULL
@@ -146,7 +154,9 @@ fn is_throttled(
         .bind::<Timestamptz, _>(cooldown_ends_at.naive_utc())
         .get_result::<PendingCodes>(conn)?;
 
-    Ok(codes.recent > 0 || codes.pending >= MAX_PENDING_ACCOUNT_EMAIL_CODES)
+    Ok(codes.recent > 0
+        || codes.pair_failed_attempts >= MAX_FAILED_PAIR_EMAIL_CODE_ATTEMPTS
+        || codes.pending >= MAX_PENDING_ACCOUNT_EMAIL_CODES)
 }
 
 fn is_address_throttled(

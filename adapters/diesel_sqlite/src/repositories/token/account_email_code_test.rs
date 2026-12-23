@@ -12,6 +12,7 @@ use myc_core::domain::{
         email::Email,
         token::{
             AccountEmailCodeIssuance, EmailOwnershipTokenMeta,
+            MAX_FAILED_ADDRESS_EMAIL_CODE_ATTEMPTS,
             MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS,
             MAX_PENDING_ACCOUNT_EMAIL_CODES, MAX_PENDING_ADDRESS_EMAIL_CODES,
         },
@@ -231,7 +232,7 @@ async fn wrong_codes_exhaust_an_account_code() {
 }
 
 #[tokio::test]
-async fn spent_attempts_block_new_codes_for_the_address() {
+async fn spent_attempts_block_the_pair_but_not_other_accounts() {
     let repositories = repositories();
     let account_id = Uuid::new_v4();
     let address = "user-02@example.com";
@@ -249,6 +250,37 @@ async fn spent_attempts_block_new_codes_for_the_address() {
 
     assert_eq!(retry, AccountEmailCodeIssuance::Throttled);
     assert_eq!(later, AccountEmailCodeIssuance::Throttled);
+    assert_eq!(other_account, AccountEmailCodeIssuance::Created);
+}
+
+#[tokio::test]
+async fn the_failures_of_several_accounts_block_the_address() {
+    let repositories = repositories();
+    let address = "user-02@example.com";
+    let accounts = MAX_FAILED_ADDRESS_EMAIL_CODE_ATTEMPTS
+        / MAX_FAILED_EMAIL_OWNERSHIP_ATTEMPTS as i64;
+
+    for index in 0..accounts {
+        let account_id = Uuid::new_v4();
+        let (issuance, code) =
+            issue(&repositories, account_id, address, in_minutes(15)).await;
+
+        assert_eq!(issuance, AccountEmailCodeIssuance::Created);
+
+        if index == accounts - 1 {
+            let (before, _) =
+                issue(&repositories, Uuid::new_v4(), address, in_minutes(15))
+                    .await;
+
+            assert_eq!(before, AccountEmailCodeIssuance::Created);
+        }
+
+        exhaust(&repositories, account_id, address, &code).await;
+    }
+
+    let (other_account, _) =
+        issue(&repositories, Uuid::new_v4(), address, in_minutes(15)).await;
+
     assert_eq!(other_account, AccountEmailCodeIssuance::Throttled);
 }
 
@@ -274,7 +306,7 @@ async fn superseded_codes_still_count_toward_the_limits() {
     let account_id = Uuid::new_v4();
     let address = "user-02@example.com";
 
-    for index in 0..MAX_PENDING_ADDRESS_EMAIL_CODES {
+    for index in 0..MAX_PENDING_ACCOUNT_EMAIL_CODES {
         let (issuance, _) = issue(
             &repositories,
             account_id,

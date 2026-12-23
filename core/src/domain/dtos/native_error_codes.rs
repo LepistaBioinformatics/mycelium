@@ -493,7 +493,7 @@ pub enum NativeErrorCodes {
     ///
     /// code: "MYC00059",
     /// message: "Too many address verification codes requested.",
-    /// details: "Dispatched when a code for the same account and address was requested less than 60 seconds ago, the account already has 5 unexpired codes, or the address already has, over every account, 5 unexpired codes or 5 wrong codes entered against its unexpired codes. Replaced codes count until they expire. No code is sent; retry later. Returned with HTTP 429 (JSON-RPC 429).",
+    /// details: "Dispatched when a code for the same account and address was requested less than 60 seconds ago, 5 wrong codes were already entered against the unexpired codes of that account and address, the account already has 5 unexpired codes, or the address already has, over every account, 20 unexpired codes or 20 wrong codes entered against its unexpired codes. Replaced codes count until they expire. No code is sent; retry later. Returned with HTTP 429 (JSON-RPC 429).",
     /// is_internal: false,
     /// is_native: true
     ///
@@ -900,7 +900,7 @@ impl NativeErrorCodes {
                 59,
                 "Too many address verification codes requested.".to_string(),
                 true,
-            )?.with_details("Dispatched when a code for the same account and address was requested less than 60 seconds ago, or the account already has 5 unexpired codes. No code is sent; retry later. Returned with HTTP 429 (JSON-RPC 429).".to_string())),
+            )?.with_details("Dispatched when a code for the same account and address was requested less than 60 seconds ago, 5 wrong codes were already entered against the unexpired codes of that account and address, the account already has 5 unexpired codes, or the address already has, over every account, 20 unexpired codes or 20 wrong codes entered against its unexpired codes. Replaced codes count until they expire. No code is sent; retry later. Returned with HTTP 429 (JSON-RPC 429).".to_string())),
         }
     }
 

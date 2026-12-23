@@ -27,7 +27,8 @@ use diesel::{
 use myc_core::domain::dtos::token::{
     AccountEmailCodeIssuance, EmailOwnershipTokenMeta,
     ACCOUNT_EMAIL_CODE_COOLDOWN_SECONDS,
-    MAX_FAILED_ADDRESS_EMAIL_CODE_ATTEMPTS, MAX_PENDING_ACCOUNT_EMAIL_CODES,
+    MAX_FAILED_ADDRESS_EMAIL_CODE_ATTEMPTS,
+    MAX_FAILED_PAIR_EMAIL_CODE_ATTEMPTS, MAX_PENDING_ACCOUNT_EMAIL_CODES,
     MAX_PENDING_ADDRESS_EMAIL_CODES,
 };
 use uuid::Uuid;
@@ -39,6 +40,9 @@ struct PendingCodes {
 
     #[diesel(sql_type = BigInt)]
     pending: i64,
+
+    #[diesel(sql_type = BigInt)]
+    pair_failed_attempts: i64,
 }
 
 const PENDING_CODES_SQL: &str = r#"
@@ -48,7 +52,15 @@ const PENDING_CODES_SQL: &str = r#"
             AND json_extract(meta, '$.email.domain') = ?
             AND expiration > ?
         ), 0) AS recent,
-        COUNT(*) AS pending
+        COUNT(*) AS pending,
+        COALESCE(SUM(
+            CASE
+                WHEN json_extract(meta, '$.email.username') = ?
+                AND json_extract(meta, '$.email.domain') = ?
+                THEN COALESCE(json_extract(meta, '$.failedAttempts'), 0)
+                ELSE 0
+            END
+        ), 0) AS pair_failed_attempts
     FROM token
     WHERE json_extract(meta, '$.accountId') = ?
     AND json_extract(meta, '$.code') IS NOT NULL
@@ -129,11 +141,15 @@ fn is_throttled(
         .bind::<Text, _>(&meta.email.username)
         .bind::<Text, _>(&meta.email.domain)
         .bind::<Text, _>(naive_timestamp_to_text(&cooldown_ends_at.naive_utc()))
+        .bind::<Text, _>(&meta.email.username)
+        .bind::<Text, _>(&meta.email.domain)
         .bind::<Text, _>(account_id.to_string())
         .bind::<Text, _>(naive_timestamp_to_text(&Utc::now().naive_utc()))
         .get_result::<PendingCodes>(conn)?;
 
-    Ok(codes.recent > 0 || codes.pending >= MAX_PENDING_ACCOUNT_EMAIL_CODES)
+    Ok(codes.recent > 0
+        || codes.pair_failed_attempts >= MAX_FAILED_PAIR_EMAIL_CODE_ATTEMPTS
+        || codes.pending >= MAX_PENDING_ACCOUNT_EMAIL_CODES)
 }
 
 fn is_address_throttled(
