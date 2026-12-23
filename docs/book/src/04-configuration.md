@@ -326,7 +326,9 @@ at once:
 - guest flag updates and guest role permission changes;
 - tenant owner include/exclude, tenant rename and delete;
 - account approve/disapprove, activate/deactivate, archive/unarchive, rename and delete;
-- upgrade and downgrade of account privileges.
+- upgrade and downgrade of account privileges;
+- a login that activates the user as principal (hosted login, staff bootstrap and federation
+  link login).
 
 The user's next request, through any gateway instance that shares the KV store (Redis in full
 mode, the Postgres KV in postgres-only mode, the in-process cache in standalone mode), carries

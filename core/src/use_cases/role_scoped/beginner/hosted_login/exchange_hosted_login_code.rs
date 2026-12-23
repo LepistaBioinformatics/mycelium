@@ -51,7 +51,7 @@ pub async fn exchange_hosted_login_code(
         return invalid_grant("Authorization code without verified email");
     };
 
-    let user = ensure_principal_user_by_email(
+    let ensured = ensure_principal_user_by_email(
         authorization.email,
         user_fetching_repo,
         user_registration_repo,
@@ -60,8 +60,9 @@ pub async fn exchange_hosted_login_code(
     .await?;
 
     Ok(HostedLoginExchange {
-        user,
+        user: ensured.user,
         client_context: session.client_context,
+        principal_upgraded: ensured.upgraded,
     })
 }
 
@@ -227,6 +228,7 @@ mod tests {
 
         assert_eq!(exchange.user.email.email(), "user@example.com");
         assert_eq!(exchange.client_context, Some(context));
+        assert!(!exchange.principal_upgraded);
 
         Ok(())
     }

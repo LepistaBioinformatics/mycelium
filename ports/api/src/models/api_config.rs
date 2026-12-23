@@ -114,9 +114,10 @@ pub struct CacheConfig {
     /// gateway evict the user's cached profiles at once, through a per-user
     /// generation counter: guest invitation, acceptance and revocation; guest
     /// flag and guest role permission changes; tenant owner changes, tenant
-    /// rename and delete; account status changes, rename and delete; and
-    /// privilege upgrades and downgrades. Changes made directly in the
-    /// database still wait for this TTL.
+    /// rename and delete; account status changes, rename and delete;
+    /// privilege upgrades and downgrades; and a login that activates the
+    /// user as principal. Changes made directly in the database still wait
+    /// for this TTL.
     pub profile_ttl: Option<u64>,
 }
 
