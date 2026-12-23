@@ -9,7 +9,7 @@
         },
         "description": "JSON-RPC 2.0 API for Mycelium admin operations (managers). Supports single request and batch. Scope and permission checks are enforced by use cases.",
         "title": "Mycelium Admin JSON-RPC API",
-        "version": "8.3.1-beta.3"
+        "version": "0.0.0-snapshot"
     },
     "methods": [
         {
@@ -233,7 +233,13 @@
                                 "type": "integer"
                             },
                             "tag": {
-                                "description": "key=value",
+                                "description": "Tag value",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "tagMeta": {
+                                "description": "key=value pair in the tag meta; combined with tag, both must match the same tag",
                                 "nullable": true,
                                 "properties": {},
                                 "type": "string"
@@ -429,7 +435,69 @@
             ]
         },
         {
-            "description": "Adds a guest user to an account under the given guest role (child role). Requires account manager privileges on the tenant. Tenant ID, account ID and role ID must be provided.",
+            "description": "Returns the immutable audit trail for a single resource, newest first. Visible to staff (any resource), tenant owners/managers (resources of their own tenant), and personal-account owners (their own account). Not role scoped -- permission branching happens inside the use case.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "audit.resourceTrail.fetch",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "resourceId": {
+                                "format": "uuid",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "resourceType": {
+                                "description": "Resource type: account, accountMeta, user, tenant, tenantMeta, guestRole, webhook",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "resourceType",
+                            "resourceId"
+                        ],
+                        "title": "FetchResourceAuditTrailParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Audit trail (FetchManyResponseKind), newest first",
+                "name": "result",
+                "schema": {
+                    "items": {
+                        "properties": {},
+                        "type": "object"
+                    },
+                    "properties": {},
+                    "type": "array"
+                }
+            },
+            "summary": "Fetch the audit trail of a resource",
+            "tags": [
+                {
+                    "name": "audit"
+                },
+                {
+                    "name": "resourceTrail"
+                }
+            ]
+        },
+        {
+            "description": "Adds a guest user to an account under the given guest role. The requester must hold the role's parent role, or the role itself when it has no parent. Requires account manager privileges on the tenant. Tenant ID, account ID and role ID must be provided.",
             "errors": [
                 {
                     "code": -32602,
@@ -818,6 +886,12 @@
                     "schema": {
                         "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
                         "properties": {
+                            "excludeGateway": {
+                                "description": "Leave out the gateway's own operations (service mag)",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "boolean"
+                            },
                             "method": {
                                 "description": "Filter by HTTP method",
                                 "nullable": true,
@@ -3144,6 +3218,128 @@
             ]
         },
         {
+            "description": "Lists webhook execution events newest first, with optional trigger and status filters and pagination. Exposes the dispatching state and delivery counts only, never payloads, target URLs or response bodies.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "systemManager.webhooks.listExecutions",
+            "params": [
+                {
+                    "name": "params",
+                    "required": false,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "pageSize": {
+                                "format": "int32",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "integer"
+                            },
+                            "skip": {
+                                "format": "int32",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "integer"
+                            },
+                            "status": {
+                                "description": "pending, processing, success, failed, exhausted, skipped or unknown",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "trigger": {
+                                "description": "e.g. subscriptionAccount.created",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "title": "ListWebhookExecutionsParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Paginated execution events (FetchManyResponseKind)",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "object"
+                }
+            },
+            "summary": "List webhook execution events",
+            "tags": [
+                {
+                    "name": "systemManager"
+                },
+                {
+                    "name": "webhooks"
+                }
+            ]
+        },
+        {
+            "description": "Counts webhook execution events by trigger and status, optionally since a given time.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "systemManager.webhooks.summarizeExecutions",
+            "params": [
+                {
+                    "name": "params",
+                    "required": false,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "since": {
+                                "description": "Only events created at or after this RFC 3339 time, e.g. 2026-10-22T00:00:00Z",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "title": "SummarizeWebhookExecutionsParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Counts per trigger and status (FetchManyResponseKind)",
+                "name": "result",
+                "schema": {
+                    "items": {
+                        "properties": {},
+                        "type": "object"
+                    },
+                    "properties": {},
+                    "type": "array"
+                }
+            },
+            "summary": "Summarize webhook execution events",
+            "tags": [
+                {
+                    "name": "systemManager"
+                },
+                {
+                    "name": "webhooks"
+                }
+            ]
+        },
+        {
             "description": "Creates a tenant-related subscription manager account. Requires TenantManager privileges.",
             "errors": [
                 {
@@ -4047,6 +4243,70 @@
             ]
         },
         {
+            "description": "Stores the bot token and the webhook secret of the tenant, both encrypted. Requires TenantOwner privileges.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "tenantOwner.telegram.setConfig",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "botToken": {
+                                "description": "Bot token, stored encrypted",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "tenantId": {
+                                "format": "uuid",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "webhookSecret": {
+                                "description": "Webhook secret, stored encrypted",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "tenantId",
+                            "botToken",
+                            "webhookSecret"
+                        ],
+                        "title": "SetTelegramConfigParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "null on success",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Configure the tenant's Telegram bot",
+            "tags": [
+                {
+                    "name": "tenantOwner"
+                },
+                {
+                    "name": "telegram"
+                }
+            ]
+        },
+        {
             "description": "Sets the tenant as archived.",
             "errors": [
                 {
@@ -4858,6 +5118,56 @@
             ]
         },
         {
+            "description": "Returns the application's public branding and locale settings (domainName, domainUrl, locale). No authentication required.",
+            "errors": [
+                {
+                    "code": -32603,
+                    "message": "Internal error"
+                }
+            ],
+            "name": "beginners.appConfig.getPublicInfo",
+            "params": [],
+            "result": {
+                "description": "Public config with domainName, domainUrl and locale",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "domainName": {
+                            "properties": {},
+                            "type": "string"
+                        },
+                        "domainUrl": {
+                            "properties": {},
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "locale": {
+                            "properties": {},
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        }
+                    },
+                    "required": [
+                        "domainName"
+                    ],
+                    "type": "object"
+                }
+            },
+            "summary": "Get public application configuration",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "appConfig"
+                }
+            ]
+        },
+        {
             "description": "Creates an account for a physical person. Uses credentials from the request (multi-identity provider).",
             "errors": [
                 {
@@ -5185,6 +5495,94 @@
             ]
         },
         {
+            "description": "Verifies the Telegram Mini App initData against the tenant's bot and stores the Telegram user on the current account.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params, invalid initData or Telegram not configured for the tenant"
+                },
+                {
+                    "code": -32603,
+                    "message": "Already linked or Telegram id in use"
+                }
+            ],
+            "name": "beginners.telegram.link",
+            "params": [
+                {
+                    "description": "Tenant and initData",
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "initData": {
+                                "description": "Raw Telegram Mini App initData string",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "tenantId": {
+                                "description": "Tenant whose Telegram bot signed the initData",
+                                "format": "uuid",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "tenantId",
+                            "initData"
+                        ],
+                        "title": "LinkTelegramParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "null on success",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Link Telegram identity",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "telegram"
+                }
+            ]
+        },
+        {
+            "description": "Removes the Telegram user from the current account.",
+            "errors": [
+                {
+                    "code": -32603,
+                    "message": "Telegram identity not linked"
+                }
+            ],
+            "name": "beginners.telegram.unlink",
+            "params": [],
+            "result": {
+                "description": "null on success",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Unlink Telegram identity",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "telegram"
+                }
+            ]
+        },
+        {
             "description": "Updates a metadata key-value for the current account.",
             "errors": [
                 {
@@ -5504,6 +5902,111 @@
             ]
         },
         {
+            "description": "Creates a connection string a downstream service uses to send emails through the gateway. It carries the notify:email scope and the service senderTag, and is rejected on every other gateway surface. Errors: MYC00035 (invalid expiration, or tenant required), MYC00036 (service notifications not enabled), MYC00037 (issuer not allowed).",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "beginners.tokens.createNotification",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "additionalProperties": false,
+                        "properties": {
+                            "expiration": {
+                                "description": "Expiration time in seconds. Must be positive and not above the instance maxConnectionStringTtlInDays",
+                                "format": "int64",
+                                "properties": {},
+                                "type": "integer"
+                            },
+                            "name": {
+                                "description": "Token name",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "senderTag": {
+                                "description": "senderTag of the service allowed to send emails with this string",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "tenantId": {
+                                "description": "Tenant the string is bound to. Required when the service recipientPolicy is tenantMembers",
+                                "format": "uuid",
+                                "nullable": true,
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "name",
+                            "expiration",
+                            "senderTag"
+                        ],
+                        "title": "CreateNotificationConnectionStringParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Object with connectionString",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "object"
+                }
+            },
+            "summary": "Create notification connection string",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "tokens"
+                }
+            ]
+        },
+        {
+            "description": "Lists the services the caller can issue notification connection strings for (senderTag, displayName, recipientPolicy, the tenants a string can be bound to and whether it can be issued without a tenant), plus the instance maxConnectionStringTtlInDays. Every option passes the same issuer check as beginners.tokens.createNotification.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "beginners.tokens.listNotificationServices",
+            "params": [],
+            "result": {
+                "description": "NotificationIssuanceOptions",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "object"
+                }
+            },
+            "summary": "List notification issuance options",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "tokens"
+                }
+            ]
+        },
+        {
             "description": "Lists all connection strings for the current user.",
             "errors": [
                 {
@@ -5530,6 +6033,114 @@
                 }
             },
             "summary": "List my connection strings",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "tokens"
+                }
+            ]
+        },
+        {
+            "description": "Sets the token expiration to now, making it immediately invalid while keeping it visible in the listing.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "beginners.tokens.revoke",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "tokenId": {
+                                "description": "Token ID to revoke (set expiration to now)",
+                                "format": "uint32",
+                                "minimum": 0,
+                                "properties": {},
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "tokenId"
+                        ],
+                        "title": "RevokeConnectionStringParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Deletion result (DeletionResponseKind)",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "object"
+                }
+            },
+            "summary": "Revoke connection string",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "tokens"
+                }
+            ]
+        },
+        {
+            "description": "Permanently removes a connection string row owned by the current account.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden"
+                }
+            ],
+            "name": "beginners.tokens.delete",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "tokenId": {
+                                "description": "Token ID to permanently delete",
+                                "format": "uint32",
+                                "minimum": 0,
+                                "properties": {},
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "tokenId"
+                        ],
+                        "title": "DeleteConnectionStringParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "Deletion result (DeletionResponseKind)",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "object"
+                }
+            },
+            "summary": "Delete connection string",
             "tags": [
                 {
                     "name": "beginners"
@@ -5912,7 +6523,7 @@
         {
             "name": "Development",
             "summary": "Local or development server",
-            "url": "http://0.0.0.0:8080/_adm/rpc"
+            "url": "http://localhost:8080/_adm/rpc"
         }
     ]
 }

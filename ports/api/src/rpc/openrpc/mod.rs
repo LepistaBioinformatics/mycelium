@@ -18,5 +18,8 @@ pub(crate) mod methods;
 pub(crate) mod schema;
 pub(crate) mod spec;
 
+#[cfg(all(test, not(feature = "federation")))]
+mod snapshot_tests;
+
 pub use config::OpenRpcSpecConfig;
 pub use spec::generate_openrpc_spec;
