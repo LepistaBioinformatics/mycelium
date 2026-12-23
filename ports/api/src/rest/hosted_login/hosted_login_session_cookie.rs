@@ -29,6 +29,8 @@ pub(super) fn read_hosted_login_session_id(
 mod tests {
     use super::*;
 
+    use actix_web::cookie::time::Duration;
+
     #[test]
     fn cookie_is_http_only_lax_and_scoped_to_hosted_login() {
         let cookie = hosted_login_session_cookie("session");
@@ -45,7 +47,9 @@ mod tests {
         let mut cookie = hosted_login_session_cookie("");
         cookie.make_removal();
 
+        assert_eq!(cookie.max_age(), Some(Duration::ZERO));
         assert_eq!(cookie.path(), Some(HOSTED_LOGIN_PATH));
+        assert_eq!(cookie.http_only(), Some(true));
         assert_eq!(cookie.secure(), Some(true));
         assert_eq!(cookie.same_site(), Some(SameSite::Lax));
     }
