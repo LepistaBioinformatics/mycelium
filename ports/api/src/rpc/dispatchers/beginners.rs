@@ -303,11 +303,7 @@ pub async fn dispatch_beginners(
             )
             .await
             .map_err(mapped_errors_to_jsonrpc_error)?;
-            serde_json::to_value(result).map_err(|e| JsonRpcError {
-                code: types::codes::INTERNAL_ERROR,
-                message: e.to_string(),
-                data: None,
-            })
+            delete_response_kind_to_result(result)
         }
         method_names::BEGINNERS_PROFILE_GET => {
             let p: FetchMyProfileParams = params

@@ -5735,7 +5735,7 @@
             "errors": [
                 {
                     "code": -32602,
-                    "message": "Invalid params"
+                    "message": "Invalid params (including a key that does not exist)"
                 },
                 {
                     "code": -32401,
@@ -5766,14 +5766,11 @@
                 }
             ],
             "result": {
-                "description": "The string \"Deleted\" on success, or { \"NotDeleted\": [id, reason] } when nothing was deleted (DeletionResponseKind as serialized by serde)",
+                "description": "null once the key is deleted; a key that does not exist is refused with -32602",
                 "name": "result",
                 "schema": {
                     "properties": {},
-                    "type": [
-                        "string",
-                        "object"
-                    ]
+                    "type": "null"
                 }
             },
             "summary": "Delete account metadata",

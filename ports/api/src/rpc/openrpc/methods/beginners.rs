@@ -152,8 +152,8 @@ pub fn methods() -> Vec<serde_json::Value> {
             "description": "Deletes a metadata key for the current account.",
             "tags": [{ "name": "beginners" }, { "name": "meta" }],
             "params": [{ "name": "params", "description": "Meta key", "required": true, "schema": delete_account_meta_schema }],
-            "result": { "name": "result", "description": "The string \"Deleted\" on success, or { \"NotDeleted\": [id, reason] } when nothing was deleted (DeletionResponseKind as serialized by serde)", "schema": { "type": ["string", "object"] } },
-            "errors": [{ "code": -32602, "message": "Invalid params" }, { "code": -32401, "message": "Forbidden" }]
+            "result": { "name": "result", "description": "null once the key is deleted; a key that does not exist is refused with -32602", "schema": { "type": "null" } },
+            "errors": [{ "code": -32602, "message": "Invalid params (including a key that does not exist)" }, { "code": -32401, "message": "Forbidden" }]
         }),
         serde_json::json!({
             "name": method_names::BEGINNERS_PROFILE_GET,
