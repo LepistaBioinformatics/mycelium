@@ -643,6 +643,13 @@ mod tests {
 
             Ok(self.guest_email.clone())
         }
+
+        async fn emails_sharing_account_with(
+            &self,
+            _: &[String],
+        ) -> Result<Vec<String>, MappedErrors> {
+            panic!("no account sharing subjects expected")
+        }
     }
 
     /// Fails the test on any repository call
@@ -675,6 +682,13 @@ mod tests {
             &self,
             _: Uuid,
         ) -> Result<Option<String>, MappedErrors> {
+            panic!("no repository call expected")
+        }
+
+        async fn emails_sharing_account_with(
+            &self,
+            _: &[String],
+        ) -> Result<Vec<String>, MappedErrors> {
             panic!("no repository call expected")
         }
 

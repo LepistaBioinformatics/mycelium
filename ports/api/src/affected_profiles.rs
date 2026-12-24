@@ -191,7 +191,10 @@ fn collected_user(
 
 #[cfg(feature = "federation")]
 mod federated {
-    use crate::models::active_backend_modules::SqlAppModule;
+    use crate::{
+        models::active_backend_modules::SqlAppModule,
+        profile_cache::emails_sharing_account_with,
+    };
 
     use myc_core::{
         domain::dtos::federation::TombstoneReason,
@@ -199,7 +202,17 @@ mod federated {
     };
     use shaku::HasComponent;
 
+    /// A grant change reaches every address of the affected accounts, as
+    /// the profile of each address carries the grants of all of them
     pub(super) async fn queue(emails: Vec<String>, sql_module: &SqlAppModule) {
+        if emails.is_empty() {
+            return;
+        }
+
+        let emails =
+            emails_sharing_account_with(sql_module.resolve_ref(), &emails)
+                .await;
+
         if let Err(err) = queue_revocations(
             &emails,
             TombstoneReason::GrantsChanged,

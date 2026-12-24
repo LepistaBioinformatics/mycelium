@@ -120,4 +120,31 @@ impl ProfileSubjectsFetching for ProfileSubjectsFetchingSqlDbRepository {
             .optional()
             .map_err(read_err)
     }
+
+    #[tracing::instrument(name = "profile_subjects_sharing_account", skip_all)]
+    async fn emails_sharing_account_with(
+        &self,
+        emails: &[String],
+    ) -> Result<Vec<String>, MappedErrors> {
+        let conn = &mut *self.connection()?;
+        let account_ids = user_model::table
+            .filter(user_model::email.eq_any(emails))
+            .filter(user_model::account_id.is_not_null())
+            .select(user_model::account_id.assume_not_null())
+            .distinct()
+            .load::<Uuid>(conn)
+            .map_err(read_err)?;
+
+        let mut sharing = user_model::table
+            .filter(user_model::account_id.eq_any(account_ids))
+            .select(user_model::email)
+            .load::<String>(conn)
+            .map_err(read_err)?;
+
+        sharing.extend_from_slice(emails);
+        sharing.sort();
+        sharing.dedup();
+
+        Ok(sharing)
+    }
 }

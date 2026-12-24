@@ -43,7 +43,7 @@ pub async fn check_recipient_policy(
     let allowed = match config.recipient_policy {
         RecipientPolicy::Any => true,
         RecipientPolicy::Owner => {
-            every_recipient_is_the_principal_owner(profile, recipients)
+            every_recipient_is_an_account_owner(profile, recipients)
         }
         RecipientPolicy::Domains => every_recipient_domain_is_allowed(
             &config.allowed_domains,
@@ -66,20 +66,26 @@ pub async fn check_recipient_policy(
     Ok(())
 }
 
-fn every_recipient_is_the_principal_owner(
+/// Every recipient is a verified address of the caller's account (the
+/// principal or a secondary address). An account without a principal has
+/// not been activated and may mail nobody.
+fn every_recipient_is_an_account_owner(
     profile: &Profile,
     recipients: &[Email],
 ) -> bool {
-    let Some(owner) = profile.owners.iter().find(|owner| owner.is_principal)
-    else {
+    if !profile.owners.iter().any(|owner| owner.is_principal) {
         return false;
-    };
+    }
 
-    let owner_email = owner.email.to_lowercase();
+    let owner_emails: Vec<String> = profile
+        .owners
+        .iter()
+        .map(|owner| owner.email.to_lowercase())
+        .collect();
 
     recipients
         .iter()
-        .all(|recipient| recipient.email() == owner_email)
+        .all(|recipient| owner_emails.contains(&recipient.email()))
 }
 
 fn every_recipient_domain_is_allowed(
@@ -351,12 +357,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn owner_policy_accepts_every_address_of_the_account(
+    ) -> Result<(), MappedErrors> {
+        let config = config("owner", &[]);
+
+        check(&config, None, &["secondary@example.com"], &untouched_repo())
+            .await?;
+        check(
+            &config,
+            None,
+            &[OWNER_EMAIL, "Secondary@Example.com"],
+            &untouched_repo(),
+        )
+        .await
+    }
+
+    #[tokio::test]
     async fn owner_policy_rejects_any_other_address() {
         let config = config("owner", &[]);
 
         for recipients in [
             vec!["other@example.com"],
-            vec!["secondary@example.com"],
             vec![OWNER_EMAIL, "other@example.com"],
         ] {
             assert_not_allowed(

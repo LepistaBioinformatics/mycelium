@@ -96,6 +96,10 @@ impl TenantDeletion for TenantDeletionSqlDbRepository {
                 (None, Some(email)) => {
                     let user_id = users_model::table
                         .filter(users_model::email.eq(email.email()))
+                        .order((
+                            users_model::account_id.is_null(),
+                            users_model::created,
+                        ))
                         .select(users_model::id)
                         .first::<Uuid>(conn)
                         .optional()

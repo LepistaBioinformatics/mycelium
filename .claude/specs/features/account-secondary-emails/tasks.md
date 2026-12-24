@@ -1,7 +1,7 @@
 # Account Secondary Emails Tasks
 
 **Design**: `.claude/specs/features/account-secondary-emails/design.md`
-**Status**: In Progress (PR1 merged #316, PR2 #317, PR3 done)
+**Status**: In Progress (PR1 #316, PR2 #317, PR3 #318 merged; PR4 done)
 
 Delivery: 5 stacked PRs against `develop` (one branch each, merged in order). Every PR ends
 with the full gate set (`.claude/rules/gate-checks.md`): fmt, workspace tests, federation,
@@ -136,13 +136,13 @@ used; `list_own_login_events` lists the holder's events; new-device template get
 
 ## PR4 — profile (branch `feat/315-account-emails-profile`)
 
-### T13: Profile owners and activity
+### T13: Profile owners and activity ✅
 **What**: `get_from_email` (Postgres + SQLite) lists all account users as owners
 (signed-in first), `is_active` per design.
 **Requirement**: PROF-01, PROF-02, LOGIN-06
 **Tests**: live **Gate**: quick + live
 
-### T14: Merge grants and tenant ownership
+### T14: Merge grants and tenant ownership ✅
 **What**: `fetch_profile_from_email` fetches and merges for other owners, deduplicated;
 single-owner path unchanged.
 **Requirement**: PROF-03, PROF-04
@@ -150,7 +150,7 @@ Also order the tenant-owner lookup by email in `repositories/tenant/tenant_delet
 (Postgres + SQLite), still `.first()` without ordering (found in PR1).
 **Tests**: unit **Gate**: quick
 
-### T15: Eviction fan-out
+### T15: Eviction fan-out ✅
 **What**: `ProfileSubjectsFetching::emails_sharing_account_with` (Postgres + SQLite) and
 expansion inside `ProfileCacheEviction::evict`.
 **Requirement**: MAIL-08 (and correctness of PROF-03/04)
