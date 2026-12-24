@@ -63,14 +63,17 @@ so that I can sign in with it later.
 8. MAIL-08: WHEN an address is added THEN the profile cache entries of every address of the
    account SHALL be invalidated.
 9. MAIL-09: WHEN a code for the same account and address was issued less than 60 seconds
-   ago, OR the account already has 5 unexpired codes, OR the address already has, over every
-   account, 5 unexpired codes or 5 wrong codes entered against its unexpired codes THEN the
-   request SHALL be refused with a native error code and no mail sent. A code replaced by a
-   newer one for the same account and address SHALL never be accepted again and SHALL keep
-   counting toward these limits until it expires (requesting a new code does not restore
-   spent attempts). These are issuance conditions: codes already issued keep their own 5
-   attempts, so one address takes at most 25 wrong codes (5 codes x 5 attempts) within one
-   code lifetime.
+   ago, OR 5 wrong codes were already entered against the unexpired codes of that account
+   and address, OR the account already has 5 unexpired codes, OR the address already has,
+   over every account, 20 unexpired codes or 20 wrong codes entered against its unexpired
+   codes THEN the request SHALL be refused with a native error code and no mail sent. A
+   code replaced by a newer one for the same account and address SHALL never be accepted
+   again and SHALL keep counting toward these limits until it expires (requesting a new
+   code does not restore spent attempts). The address-wide ceilings sit above what one
+   account can reach (its own wrong codes stop at 5 per address), so one account spending
+   its budget SHALL block only itself, never another account adding the same address.
+   These are issuance conditions: codes already issued keep their own 5 attempts, so one
+   address takes at most 100 wrong codes (20 codes x 5 attempts) within one code lifetime.
 
 **Independent Test**: Sign in as user A, add address B, read the code from the mail sink,
 confirm; the list operation shows A (principal) and B.
