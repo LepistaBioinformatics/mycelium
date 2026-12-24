@@ -25,6 +25,7 @@ pub fn methods() -> Vec<serde_json::Value> {
     let make_principal_schema =
         schema::param_schema_value::<params::MakeAccountEmailPrincipalParams>();
     let no_account = serde_json::json!({ "code": -32602, "message": "MYC00009: the caller has no account" });
+    let not_interactive = serde_json::json!({ "code": -32401, "message": "Forbidden: requires an interactive sign-in by an address of the account; connection strings are refused" });
 
     vec![
         serde_json::json!({
@@ -37,6 +38,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "errors": [
                 { "code": -32602, "message": "Invalid params or invalid address" },
                 no_account,
+                not_interactive.clone(),
                 { "code": 409, "message": "MYC00053: the address is already on this account; MYC00054: the account already holds the maximum number of addresses" },
                 { "code": 429, "message": "MYC00059: too many codes requested; retry later" }
             ]
@@ -50,7 +52,8 @@ pub fn methods() -> Vec<serde_json::Value> {
             "result": { "name": "result", "description": "The added address", "schema": account_email_entry_schema() },
             "errors": [
                 { "code": -32602, "message": "Invalid params; MYC00055: invalid, expired or spent code, or address unavailable" },
-                no_account
+                no_account,
+                not_interactive.clone()
             ]
         }),
         serde_json::json!({
@@ -60,7 +63,7 @@ pub fn methods() -> Vec<serde_json::Value> {
             "tags": [{ "name": "beginners" }, { "name": "accounts" }],
             "params": [],
             "result": { "name": "result", "description": "The account addresses", "schema": { "type": "array", "items": account_email_entry_schema() } },
-            "errors": [no_account]
+            "errors": [no_account, not_interactive.clone()]
         }),
         serde_json::json!({
             "name": method_names::BEGINNERS_ACCOUNTS_EMAILS_REMOVE,
@@ -71,18 +74,20 @@ pub fn methods() -> Vec<serde_json::Value> {
             "result": { "name": "result", "description": "null on success", "schema": { "type": "null" } },
             "errors": [
                 { "code": -32602, "message": "Invalid params; MYC00009: the address is not on the caller's account" },
-                { "code": 409, "message": "MYC00056: the principal address; MYC00057: the address of the current session; MYC00058: the address owns a tenant" }
+                { "code": 409, "message": "MYC00056: the principal address; MYC00057: the address of the current session; MYC00058: the address owns a tenant" },
+                not_interactive.clone()
             ]
         }),
         serde_json::json!({
             "name": method_names::BEGINNERS_ACCOUNTS_EMAILS_MAKE_PRINCIPAL,
             "summary": "Make an address the principal",
-            "description": "The address becomes the principal of the caller's account and takes its second factor and known devices; the previous principal becomes a secondary address.",
+            "description": "The address becomes the principal of the caller's account and takes its second factor and known devices; the previous principal becomes a secondary address. Both addresses are notified.",
             "tags": [{ "name": "beginners" }, { "name": "accounts" }],
             "params": [{ "name": "params", "required": true, "schema": make_principal_schema }],
             "result": { "name": "result", "description": "null on success", "schema": { "type": "null" } },
             "errors": [
-                { "code": -32602, "message": "Invalid params; MYC00009: the address is not on the caller's account" }
+                { "code": -32602, "message": "Invalid params; MYC00009: the address is not on the caller's account" },
+                not_interactive
             ]
         }),
     ]

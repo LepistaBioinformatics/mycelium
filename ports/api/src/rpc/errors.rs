@@ -1,4 +1,5 @@
 use super::types::{self, JsonRpcError};
+use crate::middleware::InteractiveOwnerRefusal;
 use mycelium_base::utils::errors::MappedErrors;
 
 /// Builds a JSON-RPC "invalid params" error (-32602).
@@ -21,6 +22,18 @@ pub fn forbidden_owner_only() -> JsonRpcError {
         code: types::codes::FORBIDDEN,
         message: "Invalid operation. Operation restricted to account owners."
             .to_string(),
+        data: None,
+    }
+}
+
+/// Forbidden error for account address operations refused by
+/// `require_interactive_account_owner`.
+pub fn forbidden_interactive_owner(
+    refusal: InteractiveOwnerRefusal,
+) -> JsonRpcError {
+    JsonRpcError {
+        code: types::codes::FORBIDDEN,
+        message: refusal.message().to_string(),
         data: None,
     }
 }

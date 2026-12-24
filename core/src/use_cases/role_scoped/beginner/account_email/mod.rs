@@ -5,6 +5,7 @@ mod fetch_account_users;
 mod find_account_user;
 mod list_account_emails;
 mod make_account_email_principal;
+mod notify_account_address;
 mod notify_account_principal;
 mod remove_account_email;
 mod request_account_email_addition;

@@ -1,13 +1,13 @@
 use crate::{
-    affected_profiles::AffectedProfiles, dtos::MyceliumProfileData,
-    middleware::check_credentials_with_multi_identity_provider,
+    affected_profiles::AffectedProfiles,
+    dtos::MyceliumProfileData,
+    middleware::{require_interactive_account_owner, InteractiveOwnerRefusal},
     models::active_backend_modules::SqlAppModule,
     profile_cache::ProfileCacheEviction,
 };
 
 use actix_web::{
-    delete, error::ResponseError, get, patch, post, web, HttpRequest,
-    HttpResponse, Responder,
+    delete, get, patch, post, web, HttpRequest, HttpResponse, Responder,
 };
 use myc_core::{
     domain::dtos::{account_email_entry::AccountEmailEntry, email::Email},
@@ -24,7 +24,6 @@ use myc_http_tools::{
 };
 use serde::Deserialize;
 use shaku::HasComponent;
-use tracing::warn;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -62,6 +61,11 @@ pub struct ConfirmAccountEmailAdditionBody {
     code: String,
 }
 
+fn refused(refusal: InteractiveOwnerRefusal) -> HttpResponse {
+    HttpResponse::Forbidden()
+        .json(HttpJsonResponse::new_message(refusal.message()))
+}
+
 // ? ---------------------------------------------------------------------------
 // ? Define API paths
 // ? ---------------------------------------------------------------------------
@@ -79,6 +83,7 @@ pub struct ConfirmAccountEmailAdditionBody {
         (status = 500, description = "Unknown internal server error.", body = HttpJsonResponse),
         (status = 429, description = "Too many codes requested (MYC00059).", body = HttpJsonResponse),
         (status = 409, description = "Address already on the account (MYC00053) or account full (MYC00054).", body = HttpJsonResponse),
+        (status = 403, description = "Interactive sign-in by an address of the account required; connection strings are refused.", body = HttpJsonResponse),
         (status = 401, description = "Unauthorized.", body = HttpJsonResponse),
         (status = 400, description = "Invalid address.", body = HttpJsonResponse),
         (status = 202, description = "Code requested."),
@@ -86,11 +91,18 @@ pub struct ConfirmAccountEmailAdditionBody {
 )]
 #[post("/emails")]
 pub async fn request_account_email_addition_url(
+    req: HttpRequest,
     body: web::Json<RequestAccountEmailAdditionBody>,
     profile: MyceliumProfileData,
     life_cycle_settings: web::Data<AccountLifeCycle>,
     app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
+    if let Err(refusal) =
+        require_interactive_account_owner(&req, &profile.owners).await
+    {
+        return refused(refusal);
+    }
+
     let email = match Email::from_string(body.email.to_owned()) {
         Ok(email) => email,
         Err(err) => {
@@ -125,6 +137,7 @@ pub async fn request_account_email_addition_url(
     request_body = ConfirmAccountEmailAdditionBody,
     responses(
         (status = 500, description = "Unknown internal server error.", body = HttpJsonResponse),
+        (status = 403, description = "Interactive sign-in by an address of the account required; connection strings are refused.", body = HttpJsonResponse),
         (status = 401, description = "Unauthorized.", body = HttpJsonResponse),
         (status = 400, description = "Invalid, expired or spent code, or address unavailable (MYC00055).", body = HttpJsonResponse),
         (status = 201, description = "Address added.", body = AccountEmailEntry),
@@ -132,12 +145,19 @@ pub async fn request_account_email_addition_url(
 )]
 #[post("/emails/confirm")]
 pub async fn confirm_account_email_addition_url(
+    req: HttpRequest,
     body: web::Json<ConfirmAccountEmailAdditionBody>,
     profile: MyceliumProfileData,
     life_cycle_settings: web::Data<AccountLifeCycle>,
     app_module: web::Data<SqlAppModule>,
     eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    if let Err(refusal) =
+        require_interactive_account_owner(&req, &profile.owners).await
+    {
+        return refused(refusal);
+    }
+
     let email = match Email::from_string(body.email.to_owned()) {
         Ok(email) => email,
         Err(err) => {
@@ -184,15 +204,23 @@ pub async fn confirm_account_email_addition_url(
     operation_id = "list_account_emails",
     responses(
         (status = 500, description = "Unknown internal server error.", body = HttpJsonResponse),
+        (status = 403, description = "Interactive sign-in by an address of the account required; connection strings are refused.", body = HttpJsonResponse),
         (status = 401, description = "Unauthorized.", body = HttpJsonResponse),
         (status = 200, description = "Addresses listed.", body = [AccountEmailEntry]),
     ),
 )]
 #[get("/emails")]
 pub async fn list_account_emails_url(
+    req: HttpRequest,
     profile: MyceliumProfileData,
     app_module: web::Data<SqlAppModule>,
 ) -> impl Responder {
+    if let Err(refusal) =
+        require_interactive_account_owner(&req, &profile.owners).await
+    {
+        return refused(refusal);
+    }
+
     let listed = list_account_emails(
         profile.to_profile(),
         Box::new(&*app_module.resolve_ref()),
@@ -220,6 +248,7 @@ pub async fn list_account_emails_url(
     responses(
         (status = 500, description = "Unknown internal server error.", body = HttpJsonResponse),
         (status = 409, description = "Principal address (MYC00056), address of the current session (MYC00057) or tenant owner (MYC00058).", body = HttpJsonResponse),
+        (status = 403, description = "Interactive sign-in by an address of the account required; connection strings are refused.", body = HttpJsonResponse),
         (status = 401, description = "Unauthorized.", body = HttpJsonResponse),
         (status = 400, description = "The address is not on the caller's account.", body = HttpJsonResponse),
         (status = 204, description = "Address removed."),
@@ -234,13 +263,10 @@ pub async fn remove_account_email_url(
     app_module: web::Data<SqlAppModule>,
     eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
-    let (session_email, _) =
-        match check_credentials_with_multi_identity_provider(req).await {
-            Err(err) => {
-                warn!("err: {:?}", err);
-                return err.error_response();
-            }
-            Ok(res) => res,
+    let session_email =
+        match require_interactive_account_owner(&req, &profile.owners).await {
+            Ok(email) => email,
+            Err(refusal) => return refused(refusal),
         };
 
     let affected = AffectedProfiles::of_account_emails(
@@ -278,7 +304,7 @@ pub async fn remove_account_email_url(
 ///
 /// The address becomes the principal of the caller's account and takes its
 /// second factor and known devices; the previous principal becomes a
-/// secondary address.
+/// secondary address. Both addresses are notified.
 ///
 #[utoipa::path(
     patch,
@@ -288,6 +314,7 @@ pub async fn remove_account_email_url(
     ),
     responses(
         (status = 500, description = "Unknown internal server error.", body = HttpJsonResponse),
+        (status = 403, description = "Interactive sign-in by an address of the account required; connection strings are refused.", body = HttpJsonResponse),
         (status = 401, description = "Unauthorized.", body = HttpJsonResponse),
         (status = 400, description = "The address is not on the caller's account.", body = HttpJsonResponse),
         (status = 204, description = "Principal changed."),
@@ -295,11 +322,19 @@ pub async fn remove_account_email_url(
 )]
 #[patch("/emails/{user_id}/principal")]
 pub async fn make_account_email_principal_url(
+    req: HttpRequest,
     path: web::Path<Uuid>,
     profile: MyceliumProfileData,
+    life_cycle_settings: web::Data<AccountLifeCycle>,
     app_module: web::Data<SqlAppModule>,
     eviction: web::Data<ProfileCacheEviction>,
 ) -> impl Responder {
+    if let Err(refusal) =
+        require_interactive_account_owner(&req, &profile.owners).await
+    {
+        return refused(refusal);
+    }
+
     let affected = AffectedProfiles::of_account_emails(
         app_module.get_ref(),
         profile.acc_id,
@@ -309,6 +344,9 @@ pub async fn make_account_email_principal_url(
     match make_account_email_principal(
         profile.to_profile(),
         path.into_inner(),
+        life_cycle_settings.get_ref().to_owned(),
+        Box::new(&*app_module.resolve_ref()),
+        Box::new(&*app_module.resolve_ref()),
         Box::new(&*app_module.resolve_ref()),
         Box::new(&*app_module.resolve_ref()),
         Box::new(&*app_module.resolve_ref()),
@@ -328,7 +366,11 @@ pub async fn make_account_email_principal_url(
 // *
 // * The address rules are covered in the use cases. An in-process call that
 // * reaches them needs an authenticated user and the SQL module, which need a
-// * live database, so these tests stop at the HTTP contract.
+// * live database, so these tests stop at the HTTP contract. The profile
+// * extractor runs before the handler body, so the interactive-owner guard
+// * is covered by its own tests (`middleware/require_interactive_account_
+// * owner.rs`) and end to end by the JSON-RPC dispatcher tests; here only
+// * its mapping to 403 is checked.
 // * ---------------------------------------------------------------------------
 
 #[cfg(test)]
@@ -385,6 +427,26 @@ mod tests {
         }
     }
 
+    #[actix_web::test]
+    async fn every_refusal_of_the_guard_is_forbidden() {
+        for refusal in [
+            InteractiveOwnerRefusal::ConnectionString,
+            InteractiveOwnerRefusal::NoCredential,
+            InteractiveOwnerRefusal::NotAnOwner,
+        ] {
+            let message = refusal.message();
+            let response = refused(refusal);
+
+            assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+            let body = actix_web::body::to_bytes(response.into_body())
+                .await
+                .unwrap();
+
+            assert!(String::from_utf8_lossy(&body).contains(message));
+        }
+    }
+
     #[test]
     fn routes_are_documented_with_their_success_statuses() {
         let spec = serde_json::to_value(ApiDoc::openapi()).unwrap();
@@ -409,10 +471,12 @@ mod tests {
         for (suffix, method, status) in expected {
             let operation = operation(suffix, method);
 
-            assert!(
-                operation["responses"][status].is_object(),
-                "{method} {suffix} {status}"
-            );
+            for status in [status, "403"] {
+                assert!(
+                    operation["responses"][status].is_object(),
+                    "{method} {suffix} {status}"
+                );
+            }
         }
 
         assert!(spec["components"]["schemas"]["AccountEmailEntry"].is_object());

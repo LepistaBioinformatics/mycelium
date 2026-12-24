@@ -13,6 +13,7 @@ pub(crate) mod gateway_manager;
 #[cfg(test)]
 mod guest_flags_audit_test_doubles;
 pub(crate) mod guest_manager;
+mod interactive_account_owner;
 pub(crate) mod managers;
 #[cfg(feature = "federation")]
 mod resolve_own_grants;

@@ -12,6 +12,12 @@ account.
 Only the account's own person manages its addresses. Staff and managers have no operation on
 another user's addresses.
 
+Every operation on the addresses, the list included, requires an interactive sign-in by one of
+the account's addresses. A request that carries a connection string
+(`x-mycelium-connection-string`) is refused with HTTP `403` (JSON-RPC `-32401`), even when it
+also carries a bearer token, and so is a bearer token of an address outside the account. A
+leaked connection string therefore cannot add an address to the account or change its principal.
+
 ---
 
 ## Adding an address
@@ -127,6 +133,9 @@ A secondary address can become the principal. In one transaction, the previous p
 becomes secondary, the chosen address becomes the principal, and the account's TOTP, known
 devices and login history move to it. From then on, notices and new-device alerts go to the new
 principal. An audit event is recorded.
+
+The previous and the new principal addresses both receive a notice naming the two addresses, so
+a change made without the person's knowledge also reaches the address they used before.
 
 ---
 

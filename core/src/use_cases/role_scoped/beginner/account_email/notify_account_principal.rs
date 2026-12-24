@@ -1,10 +1,10 @@
+use super::notify_account_address::notify_account_address;
 use crate::{
     domain::{
         dtos::user::User,
         entities::{LocalMessageWrite, TenantFetching},
     },
     models::AccountLifeCycle,
-    use_cases::support::dispatch_notification,
 };
 
 /// Email a notice about the account's addresses to its principal address
@@ -24,17 +24,13 @@ pub(super) async fn notify_account_principal(
         return;
     };
 
-    if let Err(err) = dispatch_notification(
-        parameters,
-        template,
-        life_cycle_settings,
+    notify_account_address(
         principal.email.to_owned(),
-        None,
-        Box::new(message_sending_repo),
-        Box::new(tenant_fetching_repo),
+        template,
+        parameters,
+        life_cycle_settings,
+        message_sending_repo,
+        tenant_fetching_repo,
     )
-    .await
-    {
-        tracing::warn!("Unable to notify the principal address: {err}");
-    }
+    .await;
 }

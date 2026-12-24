@@ -8326,6 +8326,24 @@ msgstr ""
 "Só a própria pessoa dona da conta gerencia os seus endereços. Staff e "
 "managers não têm nenhuma operação sobre os endereços de outro usuário."
 
+#: src/35-account-email-addresses.md:15
+msgid ""
+"Every operation on the addresses, the list included, requires an interactive"
+" sign-in by one of the account's addresses. A request that carries a "
+"connection string (`x-mycelium-connection-string`) is refused with HTTP "
+"`403` (JSON-RPC `-32401`), even when it also carries a bearer token, and so "
+"is a bearer token of an address outside the account. A leaked connection "
+"string therefore cannot add an address to the account or change its "
+"principal."
+msgstr ""
+"Toda operação sobre os endereços, inclusive a listagem, exige um login "
+"interativo por um dos endereços da conta. Uma requisição que traz uma "
+"connection string (`x-mycelium-connection-string`) é recusada com HTTP `403`"
+" (JSON-RPC `-32401`), mesmo quando também traz um bearer token, e o mesmo "
+"vale para o bearer token de um endereço fora da conta. Assim, uma connection"
+" string vazada não consegue adicionar um endereço à conta nem trocar o seu "
+"principal."
+
 #: src/35-account-email-addresses.md:17
 msgid "Adding an address"
 msgstr "Adicionando um endereço"
@@ -8663,6 +8681,16 @@ msgstr ""
 "o TOTP, os dispositivos conhecidos e o histórico de login da conta passam "
 "para ele. A partir daí, os avisos e os alertas de novo dispositivo vão para "
 "o novo principal. Um evento de auditoria é registrado."
+
+#: src/35-account-email-addresses.md:137
+msgid ""
+"The previous and the new principal addresses both receive a notice naming "
+"the two addresses, so a change made without the person's knowledge also "
+"reaches the address they used before."
+msgstr ""
+"O principal anterior e o novo principal recebem, ambos, um aviso com os dois"
+" endereços, de modo que uma troca feita sem o conhecimento da pessoa também "
+"chega ao endereço que ela usava antes."
 
 #: src/35-account-email-addresses.md:133
 msgid "API"
