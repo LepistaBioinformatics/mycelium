@@ -1,13 +1,19 @@
-use crate::domain::dtos::login_tracking::{LoginEvent, LoginLocation};
+use crate::domain::dtos::{
+    email::Email,
+    login_tracking::{LoginEvent, LoginLocation},
+};
 
 const LOGIN_TIME_FORMAT: &str = "%Y-%m-%d %H:%M UTC";
 
 /// The new-device email template parameters of a login
 ///
 /// Optional values are left out so the template renders its localized
-/// "unknown" text, or drops the location block.
+/// "unknown" text, or drops the location block. `signed_in_email` is the
+/// address used, given only when it is not the `recipient` (a secondary
+/// address of the account).
 pub(super) fn new_device_login_parameters(
     event: &LoginEvent,
+    recipient: &Email,
 ) -> Vec<(&'static str, String)> {
     let fingerprint = event.fingerprint;
 
@@ -30,10 +36,20 @@ pub(super) fn new_device_login_parameters(
             .location
             .as_ref()
             .map(|location| ("location", location_label(location))),
+        signed_in_email(event, recipient)
+            .map(|email| ("signed_in_email", email)),
     ]
     .into_iter()
     .flatten()
     .collect()
+}
+
+fn signed_in_email(event: &LoginEvent, recipient: &Email) -> Option<String> {
+    event
+        .email
+        .as_ref()
+        .map(|email| email.email())
+        .filter(|email| !email.eq_ignore_ascii_case(&recipient.email()))
 }
 
 fn location_label(location: &LoginLocation) -> String {
@@ -75,11 +91,18 @@ mod tests {
             is_new_device: true,
             alert_sent: false,
             created_at: Utc.with_ymd_and_hms(2026, 11, 29, 14, 5, 9).unwrap(),
+            email: Some(recipient()),
         }
     }
 
+    fn recipient() -> Email {
+        Email::from_string("user-01@example.com".to_string()).unwrap()
+    }
+
     fn as_map(event: &LoginEvent) -> HashMap<&'static str, String> {
-        new_device_login_parameters(event).into_iter().collect()
+        new_device_login_parameters(event, &recipient())
+            .into_iter()
+            .collect()
     }
 
     #[test]
@@ -137,5 +160,22 @@ mod tests {
         );
 
         assert_eq!(as_map(&login)["location"], "PT");
+    }
+
+    #[test]
+    fn names_the_address_used_only_when_it_is_not_the_recipient() {
+        let mut login = event(
+            DeviceFingerprint {
+                browser_family: BrowserFamily::Chrome,
+                os_family: OsFamily::Linux,
+            },
+            None,
+        );
+        assert!(!as_map(&login).contains_key("signed_in_email"));
+
+        login.email = Some(
+            Email::from_string("user-02@example.com".to_string()).unwrap(),
+        );
+        assert_eq!(as_map(&login)["signed_in_email"], "user-02@example.com");
     }
 }

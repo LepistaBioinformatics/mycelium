@@ -1,5 +1,5 @@
 use super::{
-    fetch_registered_user, notify_totp_change, refuse_invalid_totp_code,
+    fetch_second_factor_holder, notify_totp_change, refuse_invalid_totp_code,
 };
 use crate::{
     domain::{
@@ -36,7 +36,7 @@ pub async fn totp_disable(
     tenant_fetching_repo: Box<&dyn TenantFetching>,
     encryption_key_fetching_repo: Box<&dyn EncryptionKeyFetching>,
 ) -> Result<(), MappedErrors> {
-    let user = fetch_registered_user(&email, user_fetching_repo).await?;
+    let user = fetch_second_factor_holder(&email, user_fetching_repo).await?;
 
     refuse_required_totp(&user, totp_policy, account_fetching_repo).await?;
     refuse_invalid_totp_code(
@@ -50,7 +50,7 @@ pub async fn totp_disable(
 
     notify_totp_change(
         "email/mfa-disable",
-        email,
+        user.email.clone(),
         life_cycle_settings,
         message_sending_repo,
         tenant_fetching_repo,
@@ -180,7 +180,8 @@ mod tests {
             None,
             Some(Parent::Id(Uuid::new_v4())),
             None,
-        );
+        )
+        .with_principal(true);
         let totp = Totp::Enabled {
             verified: true,
             issuer: "Mycelium".to_string(),
@@ -282,6 +283,70 @@ mod tests {
             Box::new(&updating),
             Box::new(&account_repo(AccountType::User)),
             Box::new(&message_repo()),
+            Box::new(&MockTenantFetching::new()),
+            Box::new(&dek_repo()),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn totp_disable_from_a_secondary_address_disables_the_principal(
+    ) -> Result<(), MappedErrors> {
+        let principal = user_with_verified_totp();
+        let principal_id = principal.id;
+        let account = principal.account.clone();
+        let mut secondary = User::new(
+            Some(Uuid::new_v4()),
+            "user-02".to_string(),
+            Email::from_string("user-02@example.com".to_string()).unwrap(),
+            None,
+            None,
+            true,
+            Local::now(),
+            None,
+            account,
+            None,
+        );
+        secondary.with_principal(false);
+
+        let mut users = MockUserFetching::new();
+        users
+            .expect_get_not_redacted_user_by_email()
+            .returning(move |_| {
+                Ok(FetchResponseKind::Found(secondary.clone()))
+            });
+        users
+            .expect_get_not_redacted_principal_of_account()
+            .times(1)
+            .returning(move |_| {
+                Ok(FetchResponseKind::Found(principal.clone()))
+            });
+
+        let mut updating = MockUserUpdating::new();
+        updating
+            .expect_update_mfa()
+            .times(1)
+            .withf(move |id, mfa| {
+                Some(*id) == principal_id && mfa.totp == Totp::Disabled
+            })
+            .returning(|_, _| Ok(UpdatingResponseKind::Updated(true)));
+
+        let mut messages = MockLocalMessageWrite::new();
+        messages
+            .expect_send()
+            .times(1)
+            .withf(|event| event.message.to.email() == "user-01@example.com")
+            .returning(|_| Ok(CreateResponseKind::Created(None)));
+
+        totp_disable(
+            Email::from_string("user-02@example.com".to_string())?,
+            current_code(),
+            life_cycle(),
+            &manager_policy(),
+            Box::new(&users),
+            Box::new(&updating),
+            Box::new(&account_repo(AccountType::User)),
+            Box::new(&messages),
             Box::new(&MockTenantFetching::new()),
             Box::new(&dek_repo()),
         )

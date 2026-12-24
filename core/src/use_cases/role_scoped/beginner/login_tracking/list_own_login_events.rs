@@ -6,7 +6,7 @@ use crate::{
         },
         entities::{LoginEventFetching, UserFetching},
     },
-    use_cases::role_scoped::beginner::user::fetch_registered_user,
+    use_cases::role_scoped::beginner::user::fetch_second_factor_holder,
 };
 
 use mycelium_base::{
@@ -22,8 +22,10 @@ pub const LOGIN_ACTIVITY_MAX_PAGE_SIZE: i32 = 100;
 
 /// The caller's own login events, newest first
 ///
-/// The user is the owner of the authenticated `email`; there is no way to
-/// ask for another user's events. `page` starts at 1.
+/// The events are the account's: those of the second factor holder of the
+/// authenticated `email` (the principal when `email` is a secondary
+/// address); there is no way to ask for another account's events. `page`
+/// starts at 1.
 #[tracing::instrument(name = "list_own_login_events", skip_all)]
 pub async fn list_own_login_events(
     email: Email,
@@ -32,7 +34,7 @@ pub async fn list_own_login_events(
     user_fetching_repo: Box<&dyn UserFetching>,
     login_event_fetching_repo: Box<&dyn LoginEventFetching>,
 ) -> Result<FetchManyResponseKind<LoginActivityEntry>, MappedErrors> {
-    let user = fetch_registered_user(&email, user_fetching_repo).await?;
+    let user = fetch_second_factor_holder(&email, user_fetching_repo).await?;
 
     let user_id = user.id.ok_or_else(|| {
         use_case_err(format!("User has no id: {}", user.email.email()))
@@ -117,6 +119,7 @@ mod tests {
             Some(Parent::Id(Uuid::new_v4())),
             None,
         )
+        .with_principal(true)
     }
 
     fn event(user_id: Uuid, seconds: i64) -> LoginEvent {
@@ -135,6 +138,7 @@ mod tests {
             is_new_device: false,
             alert_sent: false,
             created_at: DateTime::<Utc>::from_timestamp(seconds, 0).unwrap(),
+            email: Some(email()),
         }
     }
 
@@ -251,5 +255,41 @@ mod tests {
         .unwrap_err();
 
         assert!(err.is_in(vec![NativeErrorCodes::MYC00009.as_str()]));
+    }
+
+    #[tokio::test]
+    async fn a_secondary_address_lists_the_account_principal_events(
+    ) -> Result<(), MappedErrors> {
+        let account_id = Uuid::new_v4();
+        let secondary_email =
+            Email::from_string("user-02@example.com".to_string())?;
+        let mut secondary = caller();
+        secondary.id = Some(Uuid::new_v4());
+        secondary.email = secondary_email.clone();
+        secondary.account = Some(Parent::Id(account_id));
+        secondary.with_principal(false);
+
+        let mut users = MockUserFetching::new();
+        users
+            .expect_get_not_redacted_user_by_email()
+            .returning(move |_| {
+                Ok(FetchResponseKind::Found(secondary.clone()))
+            });
+        users
+            .expect_get_not_redacted_principal_of_account()
+            .times(1)
+            .withf(move |id| *id == account_id)
+            .returning(|_| Ok(FetchResponseKind::Found(caller())));
+
+        list_own_login_events(
+            secondary_email,
+            None,
+            None,
+            Box::new(&users),
+            Box::new(&event_repo(LOGIN_ACTIVITY_DEFAULT_PAGE_SIZE, 0)),
+        )
+        .await?;
+
+        Ok(())
     }
 }

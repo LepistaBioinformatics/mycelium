@@ -15,10 +15,11 @@ use crate::{
         entities::{
             KnownDeviceFetching, KnownDeviceRegistration, LocalMessageWrite,
             LoginEventFetching, LoginEventRegistration, LoginLocationResolving,
-            TenantFetching,
+            TenantFetching, UserFetching,
         },
     },
     models::{AccountLifeCycle, LoginTrackingConfig},
+    use_cases::role_scoped::beginner::user::resolve_second_factor_holder,
 };
 
 use chrono::Utc;
@@ -31,6 +32,11 @@ use mycelium_base::utils::errors::{use_case_err, MappedErrors};
 /// registration. The alert goes out before the device and the event are
 /// stored: when storing fails afterwards the error is returned, and the
 /// alert has already been delivered.
+///
+/// Known devices, novelty and the event belong to the second factor holder
+/// of `user` (the account's principal when `user` is a secondary address),
+/// so the account has one device history; the event records `user`'s
+/// address and the alert goes to the holder's address.
 #[tracing::instrument(name = "register_login", skip_all)]
 pub async fn register_login(
     user: &User,
@@ -45,9 +51,13 @@ pub async fn register_login(
     login_event_registration_repo: Box<&dyn LoginEventRegistration>,
     message_sending_repo: Box<&dyn LocalMessageWrite>,
     tenant_fetching_repo: Box<&dyn TenantFetching>,
+    user_fetching_repo: Box<&dyn UserFetching>,
 ) -> Result<LoginEvent, MappedErrors> {
-    let user_id = user.id.ok_or_else(|| {
-        use_case_err(format!("User has no id: {}", user.email.email()))
+    let holder =
+        resolve_second_factor_holder(user.to_owned(), user_fetching_repo)
+            .await?;
+    let user_id = holder.id.ok_or_else(|| {
+        use_case_err(format!("User has no id: {}", holder.email.email()))
     })?;
 
     let now = Utc::now();
@@ -96,6 +106,7 @@ pub async fn register_login(
 
     let mut event = build_login_event(
         user_id,
+        user.email.to_owned(),
         context,
         fingerprint,
         channel,
@@ -110,7 +121,7 @@ pub async fn register_login(
 
     if send_alert {
         event.alert_sent = alert_user(
-            user,
+            &holder,
             &event,
             life_cycle_settings,
             message_sending_repo,
@@ -163,7 +174,7 @@ mod tests {
                 MockKnownDeviceFetching, MockKnownDeviceRegistration,
                 MockLocalMessageWrite, MockLoginEventFetching,
                 MockLoginEventRegistration, MockLoginLocationResolving,
-                MockTenantFetching,
+                MockTenantFetching, MockUserFetching,
             },
         },
         models::{HmacSecretEntry, HmacSecretSet},
@@ -171,7 +182,7 @@ mod tests {
 
     use chrono::Local;
     use myc_config::secret_resolver::SecretResolver;
-    use mycelium_base::entities::CreateResponseKind;
+    use mycelium_base::entities::{CreateResponseKind, FetchResponseKind};
     use std::net::IpAddr;
     use uuid::Uuid;
 
@@ -267,6 +278,7 @@ mod tests {
         event_registration: MockLoginEventRegistration,
         messages: MockLocalMessageWrite,
         tenants: MockTenantFetching,
+        users: MockUserFetching,
     }
 
     impl Ports {
@@ -279,6 +291,7 @@ mod tests {
                 event_registration: MockLoginEventRegistration::new(),
                 messages: MockLocalMessageWrite::new(),
                 tenants: MockTenantFetching::new(),
+                users: MockUserFetching::new(),
             }
         }
 
@@ -331,8 +344,17 @@ mod tests {
             context: LoginClientContext,
             config: &LoginTrackingConfig,
         ) -> Result<LoginEvent, MappedErrors> {
+            self.register_as(&user(), context, config).await
+        }
+
+        async fn register_as(
+            &self,
+            user: &User,
+            context: LoginClientContext,
+            config: &LoginTrackingConfig,
+        ) -> Result<LoginEvent, MappedErrors> {
             register_login(
-                &user(),
+                user,
                 context,
                 LoginChannel::HostedLogin,
                 config,
@@ -344,6 +366,7 @@ mod tests {
                 Box::new(&self.event_registration),
                 Box::new(&self.messages),
                 Box::new(&self.tenants),
+                Box::new(&self.users),
             )
             .await
         }
@@ -610,6 +633,95 @@ mod tests {
             event.location.map(|location| location.country_code),
             Some("PT".into())
         );
+
+        Ok(())
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? Secondary addresses
+    // ? -----------------------------------------------------------------------
+
+    #[tokio::test]
+    async fn secondary_address_uses_the_principal_devices_and_alert(
+    ) -> Result<(), MappedErrors> {
+        let account_id = Uuid::new_v4();
+        let principal = user().with_principal(true);
+        let principal_id = principal.id.unwrap();
+        let mut secondary = User::new(
+            Some(Uuid::new_v4()),
+            "user-02".to_string(),
+            Email::from_string("user-02@example.com".to_string()).unwrap(),
+            None,
+            None,
+            true,
+            Local::now(),
+            None,
+            Some(mycelium_base::dtos::Parent::Id(account_id)),
+            None,
+        );
+        secondary.with_principal(false);
+
+        let mut ports = Ports::bare();
+        ports.resolver.expect_resolve().returning(|_| None);
+        ports
+            .users
+            .expect_get_not_redacted_principal_of_account()
+            .times(1)
+            .withf(move |id| *id == account_id)
+            .returning(move |_| {
+                Ok(FetchResponseKind::Found(principal.clone()))
+            });
+        ports
+            .device_fetching
+            .expect_find_by_device_digest()
+            .withf(move |user_id, _| *user_id == principal_id)
+            .returning(|_, _| Ok(None));
+        ports
+            .device_fetching
+            .expect_count_by_user()
+            .withf(move |user_id| *user_id == principal_id)
+            .returning(|_| Ok(1));
+        ports
+            .event_fetching
+            .expect_exists_sent_alert_since()
+            .returning(|_, _, _, _| Ok(false));
+        ports
+            .device_registration
+            .expect_upsert()
+            .times(1)
+            .withf(move |device| device.user_id == principal_id)
+            .returning(Ok);
+        ports
+            .event_registration
+            .expect_create()
+            .times(1)
+            .withf(move |event| {
+                event.user_id == principal_id
+                    && event.email.as_ref().map(|email| email.email())
+                        == Some("user-02@example.com".to_string())
+            })
+            .returning(|_| Ok(()));
+        ports
+            .messages
+            .expect_send()
+            .times(1)
+            .withf(|message| {
+                message.message.to.email() == "user-01@example.com"
+                    && message.message.body.contains("user-02@example.com")
+            })
+            .returning(|_| Ok(CreateResponseKind::Created(None)));
+
+        let event = ports
+            .register_as(
+                &secondary,
+                context("cookie-02", Some(ip_a())),
+                &Default::default(),
+            )
+            .await?;
+
+        assert!(event.is_new_device);
+        assert!(event.alert_sent);
+        assert_eq!(event.user_id, principal_id);
 
         Ok(())
     }

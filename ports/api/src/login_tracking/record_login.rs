@@ -15,7 +15,8 @@ use shaku::HasComponent;
 use tracing::warn;
 
 /// Record a successful login, best-effort: a failure is logged and never
-/// fails the login.
+/// fails the login. `user` is the address that signed in; the login is
+/// recorded on its account's second factor holder.
 #[tracing::instrument(name = "record_login", skip_all)]
 pub(crate) async fn record_login(
     user: &User,
@@ -33,6 +34,7 @@ pub(crate) async fn record_login(
         config,
         life_cycle_settings.to_owned(),
         Box::new(location_resolving),
+        Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),
         Box::new(&*sql_app_module.resolve_ref()),

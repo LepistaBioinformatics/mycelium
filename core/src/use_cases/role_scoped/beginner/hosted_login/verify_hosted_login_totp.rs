@@ -19,6 +19,7 @@ use crate::{
         },
     },
     models::AccountLifeCycle,
+    use_cases::role_scoped::beginner::user::resolve_second_factor_holder,
 };
 
 use chrono::{Duration, Local};
@@ -112,6 +113,8 @@ async fn reserve_attempt(
     }
 }
 
+/// The second factor holder of the address that signs in: the account's
+/// principal when the address is a secondary one.
 async fn not_redacted_user(
     email: Email,
     user_fetching_repo: Box<&dyn UserFetching>,
@@ -120,7 +123,9 @@ async fn not_redacted_user(
         .get_not_redacted_user_by_email(email.clone())
         .await?
     {
-        FetchResponseKind::Found(user) => Ok(user),
+        FetchResponseKind::Found(user) => {
+            resolve_second_factor_holder(user, user_fetching_repo).await
+        }
         FetchResponseKind::NotFound(_) => use_case_err(format!(
             "User of the hosted login second factor not found: {}",
             email.email()
@@ -726,5 +731,62 @@ mod tests {
         .await;
 
         assert!(result.unwrap_err().has_str_code("MYC00008"));
+    }
+
+    #[tokio::test]
+    async fn secondary_address_passes_with_the_principal_totp(
+    ) -> Result<(), MappedErrors> {
+        let account_id = Uuid::new_v4();
+        let (mut principal, secret, _) = user_with_secret(true).await;
+        principal.with_principal(true);
+        principal.account = Some(mycelium_base::dtos::Parent::Id(account_id));
+        let principal_id = principal.id;
+        let mut secondary = User::new(
+            Some(Uuid::new_v4()),
+            "user-02".to_string(),
+            Email::from_string("user-02@example.com".to_string())?,
+            None,
+            None,
+            true,
+            Local::now(),
+            None,
+            Some(mycelium_base::dtos::Parent::Id(account_id)),
+            None,
+        );
+        secondary.with_principal(false);
+
+        let mut users = users(secondary);
+        let holder = principal.clone();
+        users
+            .expect_get_not_redacted_principal_of_account()
+            .times(1)
+            .withf(move |id| *id == account_id)
+            .returning(move |_| Ok(FetchResponseKind::Found(holder.clone())));
+
+        let persists_step = persists_step_of(&principal);
+        let mut mfa = MockUserUpdating::new();
+        mfa.expect_compare_and_update_mfa()
+            .times(1)
+            .withf(move |id, _, mfa| {
+                Some(*id) == principal_id && persists_step(mfa)
+            })
+            .returning(|_, _, _| Ok(true));
+
+        let session = session_in(HostedLoginSecondFactorStage::Challenge, None);
+        let check = verify_hosted_login_totp(
+            "session".to_string(),
+            session.csrf_token.clone(),
+            current_code(&secret),
+            &life_cycle(),
+            Box::new(&fetching(session.clone())),
+            Box::new(&reserving(session, 1)),
+            Box::new(&users),
+            Box::new(&mfa),
+            Box::new(&dek_repo(DEK)),
+        )
+        .await?;
+
+        assert!(matches!(check, HostedLoginSecondFactorCheck::Verified(_)));
+        Ok(())
     }
 }

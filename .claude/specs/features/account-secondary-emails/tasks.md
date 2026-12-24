@@ -1,7 +1,7 @@
 # Account Secondary Emails Tasks
 
 **Design**: `.claude/specs/features/account-secondary-emails/design.md`
-**Status**: In Progress (PR1 merged #316, PR2 done)
+**Status**: In Progress (PR1 merged #316, PR2 #317, PR3 done)
 
 Delivery: 5 stacked PRs against `develop` (one branch each, merged in order). Every PR ends
 with the full gate set (`.claude/rules/gate-checks.md`): fmt, workspace tests, federation,
@@ -110,13 +110,13 @@ other account's user) and success paths.
 
 ## PR3 — sign-in (branch `feat/315-account-emails-sign-in`)
 
-### T10: Second factor holder and no promotion
+### T10: Second factor holder and no promotion ✅
 **What**: `user/resolve_second_factor_holder.rs`; `ensure_principal_user_by_email` keeps a
 secondary user (account has a principal) unchanged; legacy path unchanged.
 **Requirement**: LOGIN-01, LOGIN-02
 **Tests**: unit **Gate**: quick
 
-### T11: TOTP paths use the holder
+### T11: TOTP paths use the holder ✅
 **What**: `verify_hosted_login_code`, `check_hosted_login_totp_code`,
 `verify_hosted_login_totp`, `prepare_hosted_login_totp_enrollment`, `session_pending_totp`,
 beginner `totp_*` (via `fetch_registered_user` callers), staff `reset_user_totp`.
@@ -125,7 +125,7 @@ beginner `totp_*` (via `fetch_registered_user` callers), staff `reset_user_totp`
 from a secondary stores on the principal; staff reset by secondary email resets principal.
 **Tests**: unit **Gate**: quick
 
-### T12: Login tracking follows the holder
+### T12: Login tracking follows the holder ✅
 **What**: `register_login` uses the holder for devices/novelty/event, stores the address
 used; `list_own_login_events` lists the holder's events; new-device template gets
 `signed_in_email` (3 locales); `LoginEvent.email` in DTO and adapters.

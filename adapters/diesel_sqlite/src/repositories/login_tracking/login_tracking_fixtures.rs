@@ -85,5 +85,6 @@ pub(super) fn event(
         is_new_device: true,
         alert_sent,
         created_at,
+        email: None,
     }
 }

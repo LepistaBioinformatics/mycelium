@@ -16,7 +16,9 @@ use mycelium_base::{
     utils::errors::{use_case_err, MappedErrors},
 };
 
-/// Email the user that their account was signed in to from a new device
+/// Email the account's second factor holder (`to`) that the account was
+/// signed in to from a new device, naming the address used when it is
+/// another address of the account.
 ///
 /// The email carries no link: it only tells what happened and what to do if
 /// it was not the user.
@@ -29,7 +31,7 @@ pub async fn notify_new_device_login(
     tenant_fetching_repo: Box<&dyn TenantFetching>,
 ) -> Result<(), MappedErrors> {
     match dispatch_notification(
-        new_device_login_parameters(event),
+        new_device_login_parameters(event, &to),
         "email/new-device-login",
         life_cycle_settings,
         to,
@@ -126,6 +128,7 @@ mod tests {
             is_new_device: true,
             alert_sent: false,
             created_at: Utc.with_ymd_and_hms(2026, 11, 29, 14, 5, 0).unwrap(),
+            email: Some(email()),
         }
     }
 
@@ -144,7 +147,7 @@ mod tests {
         let mut context = Context::new();
         context.insert("domain_name", "Example");
         context.insert("support_email", "support@example.com");
-        for (key, value) in new_device_login_parameters(event) {
+        for (key, value) in new_device_login_parameters(event, &email()) {
             context.insert(key, &value);
         }
 
@@ -196,6 +199,26 @@ mod tests {
         ] {
             assert!(render(locale, &event(Some(recife()))).contains(label));
             assert!(!render(locale, &event(None)).contains(label));
+        }
+    }
+
+    #[test]
+    fn names_a_secondary_address_used_in_every_locale() {
+        let mut login = event(None);
+
+        for locale in LOCALES {
+            assert!(!render(locale, &login).contains("user-02@example.com"));
+        }
+
+        login.email = Some(
+            Email::from_string("user-02@example.com".to_string()).unwrap(),
+        );
+
+        for locale in LOCALES {
+            assert!(
+                render(locale, &login).contains("user-02@example.com"),
+                "{locale}"
+            );
         }
     }
 

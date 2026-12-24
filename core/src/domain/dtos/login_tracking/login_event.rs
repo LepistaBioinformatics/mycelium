@@ -2,6 +2,7 @@ use super::{
     DeviceFingerprint, DeviceIdDigest, LoginChannel, LoginLocation,
     UserAgentText,
 };
+use crate::domain::dtos::email::Email;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -32,6 +33,12 @@ pub struct LoginEvent {
     pub alert_sent: bool,
 
     pub created_at: DateTime<Utc>,
+
+    /// The address used to sign in; the event's `user_id` is the account's
+    /// second factor holder, so a secondary address is recorded here.
+    /// `None` for events recorded before addresses were stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<Email>,
 }
 
 // * ---------------------------------------------------------------------------
@@ -63,6 +70,9 @@ mod tests {
             is_new_device: true,
             alert_sent: false,
             created_at: DateTime::<Utc>::UNIX_EPOCH,
+            email: Some(
+                Email::from_string("user-02@example.com".to_string()).unwrap(),
+            ),
         };
 
         let json = serde_json::to_value(&event).unwrap();

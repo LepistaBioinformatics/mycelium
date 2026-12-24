@@ -14,7 +14,10 @@ use crate::{
         },
     },
     models::TotpPolicyConfig,
-    use_cases::shared::totp::evaluate_totp_requirement,
+    use_cases::{
+        role_scoped::beginner::user::resolve_second_factor_holder,
+        shared::totp::evaluate_totp_requirement,
+    },
 };
 
 use chrono::{Duration, Local};
@@ -88,7 +91,9 @@ pub async fn verify_hosted_login_code(
 }
 
 /// The stage the session enters once the emailed code matches. Unknown
-/// users (first login) and sessions without a pending code need none.
+/// users (first login) and sessions without a pending code need none. A
+/// secondary address is decided by the account's TOTP, held by its
+/// principal.
 async fn second_factor_stage(
     session: &HostedLoginSession,
     totp_policy: &TotpPolicyConfig,
@@ -107,8 +112,10 @@ async fn second_factor_stage(
         FetchResponseKind::NotFound(_) => return Ok(None),
     };
 
+    let holder = resolve_second_factor_holder(user, user_fetching_repo).await?;
+
     let requirement =
-        evaluate_totp_requirement(&user, totp_policy, account_fetching_repo)
+        evaluate_totp_requirement(&holder, totp_policy, account_fetching_repo)
             .await?;
 
     Ok(match requirement {
@@ -178,6 +185,7 @@ mod tests {
             Some(Parent::Id(Uuid::new_v4())),
             None,
         )
+        .with_principal(true)
     }
 
     fn staff_policy() -> TotpPolicyConfig {
@@ -451,6 +459,49 @@ mod tests {
         .await?;
 
         assert_eq!(check, HostedLoginCodeCheck::NotFound);
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn secondary_address_is_challenged_with_the_principal_totp(
+    ) -> Result<(), MappedErrors> {
+        let session = session();
+        let csrf = session.csrf_token.clone();
+        let account_id = Uuid::new_v4();
+        let mut secondary = user();
+        secondary.with_principal(false);
+        secondary.account = Some(Parent::Id(account_id));
+        let mut principal = user();
+        principal.account = Some(Parent::Id(account_id));
+        principal.with_mfa(MultiFactorAuthentication {
+            totp: Totp::Enabled {
+                verified: true,
+                issuer: "issuer".to_string(),
+                secret: Some("encrypted".to_string()),
+                last_verified_step: None,
+            },
+        });
+
+        let mut users = user_repo_returning(Some(secondary));
+        users
+            .expect_get_not_redacted_principal_of_account()
+            .times(1)
+            .withf(move |id| *id == account_id)
+            .returning(move |_| {
+                Ok(FetchResponseKind::Found(principal.clone()))
+            });
+
+        verify(
+            session,
+            csrf,
+            &users,
+            &untouched_account_repo(),
+            &invalidation_expecting(Some(
+                HostedLoginSecondFactorStage::Challenge,
+            )),
+        )
+        .await?;
 
         Ok(())
     }
