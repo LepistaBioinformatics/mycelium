@@ -229,3 +229,33 @@ async fn guest_user_subject_is_found_only_for_existing_guest_users() {
     assert_eq!(found.as_deref(), Some("guest-01@example.com"));
     assert_eq!(missing, None);
 }
+
+#[tokio::test]
+async fn emails_sharing_an_account_include_every_address_of_it() {
+    let db = setup_temp_db();
+    let account_id = seed_account(&db, "account-01");
+    let other_account_id = seed_account(&db, "account-02");
+    seed_user(&db, "user-01@example.com", Some(account_id));
+    seed_user(&db, "user-02@example.com", Some(account_id));
+    seed_user(&db, "user-03@example.com", Some(other_account_id));
+    seed_user(&db, "user-04@example.com", None);
+
+    let emails = repository(&db)
+        .emails_sharing_account_with(&[
+            "user-01@example.com".to_string(),
+            "user-04@example.com".to_string(),
+            "unknown@example.com".to_string(),
+        ])
+        .await
+        .unwrap();
+
+    assert_eq!(
+        emails,
+        [
+            "unknown@example.com",
+            "user-01@example.com",
+            "user-02@example.com",
+            "user-04@example.com",
+        ]
+    );
+}

@@ -26,6 +26,7 @@ use serde_json::from_value;
 use shaku::Component;
 use std::sync::Arc;
 use tracing::error;
+use uuid::Uuid;
 
 #[derive(Component)]
 #[shaku(interface = ProfileFetching)]
@@ -85,18 +86,11 @@ impl ProfileFetching for ProfileFetchingSqlDbRepository {
                     _ => (false, false, false),
                 };
 
-                let is_active = owner.is_principal;
-                let owner = Owner {
-                    id: owner.id,
-                    email: Email::from_string(owner.email)?.email(),
-                    first_name: Some(owner.first_name),
-                    last_name: Some(owner.last_name),
-                    username: Some(owner.username),
-                    is_principal: owner.is_principal,
-                };
+                let (owners, is_active) =
+                    account_owners(conn, account.id, owner)?;
 
                 Ok(FetchResponseKind::Found(Profile::new(
-                    vec![owner],
+                    owners,
                     account.id,
                     is_subscription,
                     is_manager,
@@ -125,4 +119,46 @@ impl ProfileFetching for ProfileFetchingSqlDbRepository {
     ) -> Result<FetchResponseKind<Profile, String>, MappedErrors> {
         unimplemented!("Not implemented yet: Fetch profile from token")
     }
+}
+
+/// Every user of the account as an owner, the signed-in user first and the
+/// others principal first (PROF-02), and whether the profile is active
+///
+/// A secondary address gets an active profile when the account has a
+/// principal; an account without one stays inactive, as before (PROF-01).
+fn account_owners(
+    conn: &mut PgConnection,
+    account_id: Uuid,
+    signed_in: UserModel,
+) -> Result<(Vec<Owner>, bool), MappedErrors> {
+    let others = user_model::table
+        .filter(user_model::account_id.eq(account_id))
+        .filter(user_model::id.ne(signed_in.id))
+        .order((user_model::is_principal.desc(), user_model::created))
+        .select(UserModel::as_select())
+        .load::<UserModel>(conn)
+        .map_err(|e| {
+            fetching_err(format!("Failed to fetch account users: {}", e))
+        })?;
+
+    let is_active =
+        signed_in.is_principal || others.iter().any(|user| user.is_principal);
+
+    let owners = std::iter::once(signed_in)
+        .chain(others)
+        .map(owner_of)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok((owners, is_active))
+}
+
+fn owner_of(user: UserModel) -> Result<Owner, MappedErrors> {
+    Ok(Owner {
+        id: user.id,
+        email: Email::from_string(user.email)?.email(),
+        first_name: Some(user.first_name),
+        last_name: Some(user.last_name),
+        username: Some(user.username),
+        is_principal: user.is_principal,
+    })
 }

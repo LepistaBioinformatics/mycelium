@@ -137,14 +137,19 @@ fn with_unused_pool(
     )
 }
 
-/// The guest has no federated links, so no revocation is queued
+/// The guest has no federated links, so no revocation is queued; the guest's
+/// address shares no account
 #[cfg(feature = "federation")]
 fn with_federation_links(
     builder: shaku::ModuleBuilder<SqlAppModule>,
 ) -> shaku::ModuleBuilder<SqlAppModule> {
-    builder.with_component_override::<dyn myc_core::domain::entities::IdentityLinkRead>(
-        Box::new(federation::NoLinks),
-    )
+    builder
+        .with_component_override::<dyn myc_core::domain::entities::IdentityLinkRead>(
+            Box::new(federation::NoLinks),
+        )
+        .with_component_override::<
+            dyn myc_core::domain::entities::ProfileSubjectsFetching,
+        >(Box::new(federation::NoSharedAccount))
 }
 
 #[cfg(not(feature = "federation"))]
@@ -159,7 +164,7 @@ mod federation {
     use async_trait::async_trait;
     use myc_core::domain::{
         dtos::federation::{IdentityLink, SubjectRef},
-        entities::IdentityLinkRead,
+        entities::{IdentityLinkRead, ProfileSubjectsFetching},
     };
     use mycelium_base::{
         entities::FetchResponseKind, utils::errors::MappedErrors,
@@ -208,6 +213,53 @@ mod federation {
             _: &[String],
         ) -> Result<Vec<IdentityLink>, MappedErrors> {
             Ok(vec![])
+        }
+    }
+
+    pub(super) struct NoSharedAccount;
+
+    #[async_trait]
+    impl ProfileSubjectsFetching for NoSharedAccount {
+        async fn emails_of_account(
+            &self,
+            _: Uuid,
+        ) -> Result<Vec<String>, MappedErrors> {
+            unreachable!()
+        }
+
+        async fn emails_of_guest_role(
+            &self,
+            _: Uuid,
+        ) -> Result<Vec<String>, MappedErrors> {
+            unreachable!()
+        }
+
+        async fn emails_of_tenant_owners(
+            &self,
+            _: Uuid,
+        ) -> Result<Vec<String>, MappedErrors> {
+            unreachable!()
+        }
+
+        async fn email_of_user(
+            &self,
+            _: Uuid,
+        ) -> Result<Option<String>, MappedErrors> {
+            unreachable!()
+        }
+
+        async fn email_of_guest_user(
+            &self,
+            _: Uuid,
+        ) -> Result<Option<String>, MappedErrors> {
+            unreachable!()
+        }
+
+        async fn emails_sharing_account_with(
+            &self,
+            emails: &[String],
+        ) -> Result<Vec<String>, MappedErrors> {
+            Ok(emails.to_vec())
         }
     }
 }

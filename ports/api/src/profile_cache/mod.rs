@@ -7,10 +7,17 @@
 //! with no key scan. `profileTtl` stays the upper bound for changes made
 //! outside the gateway.
 //!
+//! A profile carries the grants and tenant ownership of every address of its
+//! account (#315), so an eviction fans out: `ProfileCacheEviction::evict`
+//! first expands its emails to every address sharing an account with them,
+//! then bumps all of their counters. Every eviction site gets the fan-out; a
+//! failed expansion evicts only the given emails.
+//!
 //! Which API operations evict is listed, and tested, in
 //! `eviction_classification`; a new mutation must be classified there.
 
 mod cached_profile_payload;
+mod emails_sharing_account_with;
 #[cfg(test)]
 mod eviction_classification;
 mod profile_cache_eviction;
@@ -21,6 +28,7 @@ mod read_cached_profile;
 mod warm_profile_cache_connection;
 mod write_cached_profile;
 
+pub(crate) use emails_sharing_account_with::*;
 pub(crate) use profile_cache_eviction::*;
 pub(crate) use profile_cache_keys::*;
 pub(crate) use profile_cache_metrics::*;

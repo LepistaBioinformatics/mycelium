@@ -36,4 +36,14 @@ pub trait ProfileSubjectsFetching: Interface + Send + Sync {
         &self,
         guest_user_id: Uuid,
     ) -> Result<Option<String>, MappedErrors>;
+
+    /// The given emails plus every user email on the accounts they belong
+    /// to, sorted and deduplicated
+    ///
+    /// A profile carries the access of every address of its account
+    /// (PROF-03, PROF-04), so a change to one address affects them all.
+    async fn emails_sharing_account_with(
+        &self,
+        emails: &[String],
+    ) -> Result<Vec<String>, MappedErrors>;
 }

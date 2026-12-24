@@ -197,3 +197,62 @@ async fn email_of_guest_user_is_found_only_for_existing_guest_users() {
     assert_eq!(found, Some(email_of(guest_user_id)));
     assert_eq!(missing, None);
 }
+
+fn seed_account_user(
+    repository: &ProfileSubjectsFetchingSqlDbRepository,
+    account_id: Option<Uuid>,
+) -> String {
+    let user_id = Uuid::new_v4();
+
+    sql_query(
+        "INSERT INTO \"user\" (id, username, email, first_name, last_name,
+            account_id)
+         VALUES ($1, $2, $2, 'First', 'Last', $3)",
+    )
+    .bind::<SqlUuid, _>(user_id)
+    .bind::<Text, _>(email_of(user_id))
+    .bind::<diesel::sql_types::Nullable<SqlUuid>, _>(account_id)
+    .execute(&mut repository.db_config.get_pool().get().unwrap())
+    .unwrap();
+
+    email_of(user_id)
+}
+
+#[tokio::test]
+async fn emails_sharing_an_account_include_every_address_of_it() {
+    let Some(repository) = live_repository() else {
+        return;
+    };
+    let (account_id, other_account_id) = (Uuid::new_v4(), Uuid::new_v4());
+    let address_01 = seed_account_user(&repository, Some(account_id));
+    let address_02 = seed_account_user(&repository, Some(account_id));
+    seed_account_user(&repository, Some(other_account_id));
+    let without_account = seed_account_user(&repository, None);
+    let unknown = "unknown@example.com".to_string();
+
+    let mut expected = vec![
+        address_01.clone(),
+        address_02.clone(),
+        without_account.clone(),
+        unknown.clone(),
+    ];
+    expected.sort();
+
+    let emails = repository
+        .emails_sharing_account_with(&[address_01, without_account, unknown])
+        .await
+        .unwrap();
+
+    assert_eq!(emails, expected);
+}
+
+#[tokio::test]
+async fn no_emails_share_no_account() {
+    let Some(repository) = live_repository() else {
+        return;
+    };
+
+    let emails = repository.emails_sharing_account_with(&[]).await.unwrap();
+
+    assert!(emails.is_empty());
+}

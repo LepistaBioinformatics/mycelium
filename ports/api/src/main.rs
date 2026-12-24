@@ -430,6 +430,7 @@ pub async fn main() -> std::io::Result<()> {
 
     let profile_cache_eviction = web::Data::new(ProfileCacheEviction::new(
         modules.kv_module.clone(),
+        modules.sql_module.resolve(),
         config.api.cache.profile_ttl.unwrap_or(60),
     ));
 

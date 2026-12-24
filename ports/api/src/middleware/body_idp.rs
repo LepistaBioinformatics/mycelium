@@ -155,7 +155,15 @@ async fn fetch_owner_email(
         ));
     };
 
-    owners.into_iter().next().map(|u| u.email).ok_or_else(|| {
-        GatewayError::InternalServerError("Account has no owner".to_string())
-    })
+    let principal = owners.iter().position(|owner| owner.is_principal());
+
+    owners
+        .into_iter()
+        .nth(principal.unwrap_or(0))
+        .map(|u| u.email)
+        .ok_or_else(|| {
+            GatewayError::InternalServerError(
+                "Account has no owner".to_string(),
+            )
+        })
 }
