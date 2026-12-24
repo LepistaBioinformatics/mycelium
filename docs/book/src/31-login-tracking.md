@@ -68,6 +68,11 @@ location. No email is sent when:
   count: a silent first login or a login from a different IP never suppresses an alert. A
   login without a known IP is never deduplicated.
 
+On an account with several addresses (see
+[Account Email Addresses](./35-account-email-addresses.md)), known devices are the account's
+and the alert goes to the principal address, naming the address that signed in when it is
+another one.
+
 The alert is decided before the device is marked as known, so a storage error afterwards
 cannot swallow it. If the deduplication query fails, the alert is sent anyway. Recording and
 notification errors are logged and never fail the login.
@@ -284,6 +289,8 @@ Each entry:
 ```
 
 `channel` is `hostedLogin`, `federationLink` or `telegram`; `ip` and `location` may be `null`.
+`email` is the address used to sign in; it is absent for logins recorded before the gateway
+stored it. The list covers every address of the account.
 
 ---
 

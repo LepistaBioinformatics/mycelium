@@ -1,4 +1,5 @@
 pub mod account;
+pub mod account_email_entry;
 pub mod account_type;
 pub mod callback;
 pub mod email;

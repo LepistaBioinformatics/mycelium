@@ -25,6 +25,7 @@
 - [Authentication Flows](./11-authentication-flows.md)
     - [Login Tracking and New-Device Alerts](./31-login-tracking.md)
 - [Account Types and Roles](./15-account-types.md)
+    - [Account Email Addresses](./35-account-email-addresses.md)
 - [Downstream APIs](./06-downstream-apis.md)
     - [Downstream Profile Signature](./27-downstream-profile-signature.md)
 - [Identity Linking Across Instances](./28-identity-linking.md)

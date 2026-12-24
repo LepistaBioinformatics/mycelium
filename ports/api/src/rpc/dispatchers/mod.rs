@@ -2,6 +2,7 @@ pub(crate) mod account_manager;
 pub(crate) mod audit;
 mod authenticated_email;
 pub(crate) mod beginners;
+mod beginners_account_emails;
 #[cfg(feature = "federation")]
 pub(crate) mod beginners_federation;
 #[cfg(feature = "federation")]

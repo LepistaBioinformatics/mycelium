@@ -18,6 +18,9 @@ pub(crate) enum ProfileEvictionReason {
     TenantOwner,
     /// A user became the principal of its account
     PrincipalUpgrade,
+    /// An address was added to, removed from or made the principal of an
+    /// account: every address of that account
+    AccountEmails,
 }
 
 impl ProfileEvictionReason {
@@ -31,6 +34,7 @@ impl ProfileEvictionReason {
             Self::Tenant => "tenant",
             Self::TenantOwner => "tenant_owner",
             Self::PrincipalUpgrade => "principal_upgrade",
+            Self::AccountEmails => "account_emails",
         }
     }
 }
@@ -49,6 +53,7 @@ mod tests {
             (ProfileEvictionReason::Tenant, "tenant"),
             (ProfileEvictionReason::TenantOwner, "tenant_owner"),
             (ProfileEvictionReason::PrincipalUpgrade, "principal_upgrade"),
+            (ProfileEvictionReason::AccountEmails, "account_emails"),
         ];
 
         for (reason, label) in labels {

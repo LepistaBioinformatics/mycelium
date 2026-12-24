@@ -38,6 +38,15 @@ pub const BEGINNERS_ACCOUNTS_GET: &str = "beginners.accounts.get";
 pub const BEGINNERS_ACCOUNTS_UPDATE_NAME: &str =
     "beginners.accounts.updateName";
 pub const BEGINNERS_ACCOUNTS_DELETE: &str = "beginners.accounts.delete";
+pub const BEGINNERS_ACCOUNTS_EMAILS_ADD: &str = "beginners.accounts.emails.add";
+pub const BEGINNERS_ACCOUNTS_EMAILS_CONFIRM: &str =
+    "beginners.accounts.emails.confirm";
+pub const BEGINNERS_ACCOUNTS_EMAILS_LIST: &str =
+    "beginners.accounts.emails.list";
+pub const BEGINNERS_ACCOUNTS_EMAILS_REMOVE: &str =
+    "beginners.accounts.emails.remove";
+pub const BEGINNERS_ACCOUNTS_EMAILS_MAKE_PRINCIPAL: &str =
+    "beginners.accounts.emails.makePrincipal";
 pub const BEGINNERS_GUESTS_ACCEPT_INVITATION: &str =
     "beginners.guests.acceptInvitation";
 pub const BEGINNERS_META_CREATE: &str = "beginners.meta.create";
