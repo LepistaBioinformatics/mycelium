@@ -33,6 +33,7 @@ use manager::tenant_endpoints as Managers__Tenants;
 use notifications as Notifications__Email;
 use role_scoped::account_manager::guest_endpoints as Account_Manager__Guest;
 use role_scoped::account_manager::guest_role_endpoints as Account_Manager__Guest_Role;
+use role_scoped::beginners::account_email_endpoints as Beginners__AccountEmail;
 use role_scoped::beginners::account_endpoints as Beginners__Account;
 use role_scoped::beginners::login_activity_endpoints as Beginners__LoginActivity;
 use role_scoped::beginners::meta_endpoints as Beginners__Meta;
@@ -246,6 +247,11 @@ struct AccountManagerGuestRoleApiDoc;
         Beginners__Account::update_own_account_name_url,
         Beginners__Account::get_my_account_details_url,
         Beginners__Account::delete_my_account_url,
+        Beginners__AccountEmail::request_account_email_addition_url,
+        Beginners__AccountEmail::confirm_account_email_addition_url,
+        Beginners__AccountEmail::list_account_emails_url,
+        Beginners__AccountEmail::remove_account_email_url,
+        Beginners__AccountEmail::make_account_email_principal_url,
     ),
     security(("Bearer" = [], "ConnectionString" = []))
 )]

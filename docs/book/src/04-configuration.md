@@ -421,7 +421,7 @@ The profile cache exports these counters through the OpenTelemetry pipeline, in 
 | Instrument | Type | Labels |
 |---|---|---|
 | `profile_cache.lookups` | counter | `outcome` (`hit`, `miss`, `stale`, `error`) |
-| `profile_cache.evicted_users` | counter | `reason` (`account`, `guest`, `guest_flags`, `guest_role`, `tenant`, `tenant_owner`, `principal_upgrade`) |
+| `profile_cache.evicted_users` | counter | `reason` (`account`, `guest`, `guest_flags`, `guest_role`, `tenant`, `tenant_owner`, `principal_upgrade`, `account_emails`) |
 | `profile_cache.eviction_failures` | counter | `reason` (same values as above) |
 
 The eviction counters add the number of distinct users of each eviction; a failure counts the

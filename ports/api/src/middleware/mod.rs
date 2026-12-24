@@ -8,9 +8,12 @@ mod fetch_profile_from_request_connection_string;
 mod fetch_profile_from_request_token;
 mod get_email_or_provider_from_request;
 mod inject_signed_profile;
+#[cfg(test)]
+pub(crate) mod interactive_credential_test_fixtures;
 mod log_served_request;
 mod parse_issuer_from_request;
 mod recovery_profile_from_storage_engines;
+mod require_interactive_account_owner;
 mod require_license_for_roles;
 mod resolve_issuer_from_provider;
 mod staff_bootstrap_gate;
@@ -27,6 +30,7 @@ pub(crate) use inject_signed_profile::*;
 pub(crate) use log_served_request::*;
 pub(crate) use parse_issuer_from_request::*;
 pub(crate) use recovery_profile_from_storage_engines::*;
+pub(crate) use require_interactive_account_owner::*;
 pub(crate) use require_license_for_roles::*;
 pub(crate) use resolve_issuer_from_provider::*;
 

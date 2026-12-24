@@ -160,6 +160,10 @@ Errors are new native codes MYC00053–MYC00059 (details below).
 - REST under the beginners account scope:
   `POST /accounts/emails` (add), `POST /accounts/emails/confirm`, `GET /accounts/emails`,
   `DELETE /accounts/emails/{user_id}`, `PATCH /accounts/emails/{user_id}/principal`.
+- Every address operation requires an interactive sign-in
+  (`require_interactive_account_owner`): a connection-string header is refused, the
+  bearer email is resolved and must be one of the profile's owners (403 / -32401).
+  A principal change notifies the previous and the new principal.
 - JSON-RPC: `beginners.accounts.emails.add|confirm|list|remove|makePrincipal`, params
   structs, dispatcher arms, OpenRPC entries, snapshot regenerated.
 - Eviction classification: confirm, remove, makePrincipal = `Evicts` (via

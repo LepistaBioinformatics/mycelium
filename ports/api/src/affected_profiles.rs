@@ -79,6 +79,18 @@ impl AffectedProfiles {
         )
     }
 
+    /// Every address of the account, before one is added, removed or made
+    /// the principal; read before the change so a removed one is included
+    pub(crate) async fn of_account_emails(
+        sql_module: &SqlAppModule,
+        account_id: Uuid,
+    ) -> Self {
+        collected(
+            subjects(sql_module).emails_of_account(account_id).await,
+            ProfileEvictionReason::AccountEmails,
+        )
+    }
+
     /// The guests holding the role
     pub(crate) async fn of_guest_role(
         sql_module: &SqlAppModule,

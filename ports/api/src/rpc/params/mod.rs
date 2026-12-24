@@ -1,3 +1,4 @@
+pub(crate) mod account_emails;
 pub(crate) mod account_manager;
 pub(crate) mod audit;
 pub(crate) mod beginners;
@@ -16,6 +17,10 @@ pub(crate) mod tenant_manager;
 pub(crate) mod tenant_owner;
 pub(crate) mod users_manager;
 
+pub(crate) use account_emails::{
+    AddAccountEmailParams, ConfirmAccountEmailParams,
+    MakeAccountEmailPrincipalParams, RemoveAccountEmailParams,
+};
 pub(crate) use account_manager::{
     FetchGuestRoleDetailsParams, GuestToChildrenAccountParams,
     ListGuestRolesParams,

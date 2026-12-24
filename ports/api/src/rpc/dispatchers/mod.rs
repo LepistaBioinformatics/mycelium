@@ -2,6 +2,7 @@ pub(crate) mod account_manager;
 pub(crate) mod audit;
 mod authenticated_email;
 pub(crate) mod beginners;
+mod beginners_account_emails;
 #[cfg(feature = "federation")]
 pub(crate) mod beginners_federation;
 #[cfg(feature = "federation")]
@@ -12,6 +13,7 @@ pub(crate) mod gateway_manager;
 #[cfg(test)]
 mod guest_flags_audit_test_doubles;
 pub(crate) mod guest_manager;
+mod interactive_account_owner;
 pub(crate) mod managers;
 #[cfg(feature = "federation")]
 mod resolve_own_grants;

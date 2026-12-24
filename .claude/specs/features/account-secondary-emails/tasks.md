@@ -1,7 +1,7 @@
 # Account Secondary Emails Tasks
 
 **Design**: `.claude/specs/features/account-secondary-emails/design.md`
-**Status**: In Progress (PR1 #316, PR2 #317, PR3 #318 merged; PR4 done)
+**Status**: Done (PR1 #316, PR2 #317, PR3 #318, PR4 #319, PR5 API + docs)
 
 Delivery: 5 stacked PRs against `develop` (one branch each, merged in order). Every PR ends
 with the full gate set (`.claude/rules/gate-checks.md`): fmt, workspace tests, federation,
@@ -161,19 +161,19 @@ expansion inside `ProfileCacheEviction::evict`.
 
 ## PR5 — API and docs (branch `feat/315-account-emails-api`)
 
-### T16: REST endpoints
+### T16: REST endpoints ✅
 **What**: five handlers under beginners accounts, OpenAPI registration,
 `ProfileEvictionReason::AccountEmails`, `AffectedProfiles::of_account` evictions,
 classification tables.
 **Requirement**: all user-facing
 **Tests**: unit (classification) **Gate**: quick
 
-### T17: JSON-RPC methods
+### T17: JSON-RPC methods ✅
 **What**: method names, params, dispatcher arms, OpenRPC entries, snapshot regenerated,
 classification.
 **Tests**: unit + snapshot **Gate**: quick
 
-### T18: Docs
+### T18: Docs ✅
 **What**: book chapter on account email addresses (en + pt-BR po), `14-json-rpc.md`,
 login tracking chapter; `msgfmt --check`, mdbook build en and pt-BR.
 **Tests**: none **Gate**: full (PR5 end)

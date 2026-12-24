@@ -6608,6 +6608,328 @@
                     "name": "loginActivity"
                 }
             ]
+        },
+        {
+            "description": "Sends an 8-digit code to the address, valid for the token lifetime. The answer is the same whether or not the address belongs to another account.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params or invalid address"
+                },
+                {
+                    "code": -32602,
+                    "message": "MYC00009: the caller has no account"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden: requires an interactive sign-in by an address of the account; connection strings are refused"
+                },
+                {
+                    "code": 409,
+                    "message": "MYC00053: the address is already on this account; MYC00054: the account already holds the maximum number of addresses"
+                },
+                {
+                    "code": 429,
+                    "message": "MYC00059: too many codes requested; retry later"
+                }
+            ],
+            "name": "beginners.accounts.emails.add",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "email": {
+                                "description": "Address to add to the caller's account",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "email"
+                        ],
+                        "title": "AddAccountEmailParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "null on success",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Request an address addition",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "accounts"
+                }
+            ]
+        },
+        {
+            "description": "Adds the address to the caller's account as a secondary address, given the code sent to it.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params; MYC00055: invalid, expired or spent code, or address unavailable"
+                },
+                {
+                    "code": -32602,
+                    "message": "MYC00009: the caller has no account"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden: requires an interactive sign-in by an address of the account; connection strings are refused"
+                }
+            ],
+            "name": "beginners.accounts.emails.confirm",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "code": {
+                                "description": "The 8-digit code received by email",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "email": {
+                                "description": "Address the code was sent to",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "email",
+                            "code"
+                        ],
+                        "title": "ConfirmAccountEmailParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "The added address",
+                "name": "result",
+                "schema": {
+                    "properties": {
+                        "created": {
+                            "format": "date-time",
+                            "properties": {},
+                            "type": "string"
+                        },
+                        "email": {
+                            "properties": {},
+                            "type": "string"
+                        },
+                        "isPrincipal": {
+                            "properties": {},
+                            "type": "boolean"
+                        },
+                        "userId": {
+                            "format": "uuid",
+                            "properties": {},
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "userId",
+                        "email",
+                        "isPrincipal",
+                        "created"
+                    ],
+                    "type": "object"
+                }
+            },
+            "summary": "Confirm an address addition",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "accounts"
+                }
+            ]
+        },
+        {
+            "description": "Lists the addresses of the caller's account, the principal first.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "MYC00009: the caller has no account"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden: requires an interactive sign-in by an address of the account; connection strings are refused"
+                }
+            ],
+            "name": "beginners.accounts.emails.list",
+            "params": [],
+            "result": {
+                "description": "The account addresses",
+                "name": "result",
+                "schema": {
+                    "items": {
+                        "properties": {
+                            "created": {
+                                "format": "date-time",
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "email": {
+                                "properties": {},
+                                "type": "string"
+                            },
+                            "isPrincipal": {
+                                "properties": {},
+                                "type": "boolean"
+                            },
+                            "userId": {
+                                "format": "uuid",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "userId",
+                            "email",
+                            "isPrincipal",
+                            "created"
+                        ],
+                        "type": "object"
+                    },
+                    "properties": {},
+                    "type": "array"
+                }
+            },
+            "summary": "List my account addresses",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "accounts"
+                }
+            ]
+        },
+        {
+            "description": "Removes a secondary address from the caller's account and deletes its user.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params; MYC00009: the address is not on the caller's account"
+                },
+                {
+                    "code": 409,
+                    "message": "MYC00056: the principal address; MYC00057: the address of the current session; MYC00058: the address owns a tenant"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden: requires an interactive sign-in by an address of the account; connection strings are refused"
+                }
+            ],
+            "name": "beginners.accounts.emails.remove",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "userId": {
+                                "description": "User holding the address (userId of the list)",
+                                "format": "uuid",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "userId"
+                        ],
+                        "title": "RemoveAccountEmailParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "null on success",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Remove an address",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "accounts"
+                }
+            ]
+        },
+        {
+            "description": "The address becomes the principal of the caller's account and takes its second factor and known devices; the previous principal becomes a secondary address. Both addresses are notified.",
+            "errors": [
+                {
+                    "code": -32602,
+                    "message": "Invalid params; MYC00009: the address is not on the caller's account"
+                },
+                {
+                    "code": -32401,
+                    "message": "Forbidden: requires an interactive sign-in by an address of the account; connection strings are refused"
+                }
+            ],
+            "name": "beginners.accounts.emails.makePrincipal",
+            "params": [
+                {
+                    "name": "params",
+                    "required": true,
+                    "schema": {
+                        "$schema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema",
+                        "properties": {
+                            "userId": {
+                                "description": "User holding the address (userId of the list)",
+                                "format": "uuid",
+                                "properties": {},
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "userId"
+                        ],
+                        "title": "MakeAccountEmailPrincipalParams",
+                        "type": "object"
+                    }
+                }
+            ],
+            "result": {
+                "description": "null on success",
+                "name": "result",
+                "schema": {
+                    "properties": {},
+                    "type": "null"
+                }
+            },
+            "summary": "Make an address the principal",
+            "tags": [
+                {
+                    "name": "beginners"
+                },
+                {
+                    "name": "accounts"
+                }
+            ]
         }
     ],
     "openrpc": "1.2.6",

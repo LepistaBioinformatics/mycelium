@@ -1,3 +1,4 @@
+pub(crate) mod account_email_endpoints;
 pub(crate) mod account_endpoints;
 pub(crate) mod guest_user_endpoints;
 pub(crate) mod login_activity_endpoints;

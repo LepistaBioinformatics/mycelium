@@ -119,6 +119,20 @@ Requires: **authenticated** (any logged-in user). No admin role needed.
 | `beginners.accounts.updateName` | Update own display name |
 | `beginners.accounts.delete` | Delete own account |
 
+**Account email addresses**
+
+| Method | Params | Description |
+|---|---|---|
+| `beginners.accounts.emails.add` | `email` | Send an 8-digit code to an address to add to the own account; `null` whether or not the address belongs to another account |
+| `beginners.accounts.emails.confirm` | `email`, `code` | Add the address as a secondary address; returns `{ userId, email, isPrincipal, created }` |
+| `beginners.accounts.emails.list` | — | List the addresses of the own account, the principal first |
+| `beginners.accounts.emails.remove` | `userId` | Remove a secondary address (not the principal, the session address or a tenant owner) |
+| `beginners.accounts.emails.makePrincipal` | `userId` | Make a secondary address the principal; the account's TOTP and known devices move to it |
+
+REST mirror: `POST`/`GET /_adm/beginners/accounts/emails`, `POST .../emails/confirm`,
+`DELETE .../emails/{userId}`, `PATCH .../emails/{userId}/principal`. See
+[Account Email Addresses](./35-account-email-addresses.md).
+
 **Profile**
 
 | Method | Description |

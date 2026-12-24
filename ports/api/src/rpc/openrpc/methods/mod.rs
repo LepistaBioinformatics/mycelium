@@ -1,3 +1,4 @@
+mod account_emails;
 mod account_manager;
 mod audit;
 mod beginners;
@@ -17,7 +18,8 @@ mod users_manager;
 
 /// All methods in order: discovery, managers, audit, accountManager,
 /// gatewayManager, guestManager, subscriptionsManager, systemManager,
-/// tenantManager, tenantOwner, userManager, service, staff, beginners.
+/// tenantManager, tenantOwner, userManager, service, staff, beginners,
+/// beginners account emails.
 pub fn all_methods() -> Vec<serde_json::Value> {
     let mut out = vec![discovery::method()];
     out.extend(managers::methods());
@@ -33,6 +35,7 @@ pub fn all_methods() -> Vec<serde_json::Value> {
     out.extend(service::methods());
     out.extend(staff::methods());
     out.extend(beginners::methods());
+    out.extend(account_emails::methods());
     #[cfg(feature = "federation")]
     out.extend(federation::methods());
     out

@@ -118,6 +118,19 @@ pub async fn dispatch_beginners(
         .await;
     }
 
+    if method.starts_with("beginners.accounts.emails.") {
+        return super::beginners_account_emails::dispatch_beginners_account_emails(
+            profile,
+            app_module,
+            eviction,
+            req,
+            life_cycle_settings,
+            method,
+            params,
+        )
+        .await;
+    }
+
     match method {
         method_names::BEGINNERS_ACCOUNTS_CREATE => {
             let req =
