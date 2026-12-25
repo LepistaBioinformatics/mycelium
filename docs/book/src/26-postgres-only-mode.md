@@ -138,12 +138,14 @@ table with one row per limit key). Every decision runs one statement in one
 transaction, so replicas share the same counts. A crash can lose the counts,
 which only resets the budgets. The table and its `rate_limit_consume` function
 come with the base schema (`adapters/diesel_postgres/sql/up.sql`) and with the
-incremental migration `20261210_01_rate_limit_state.sql`. See
+incremental migration `20261210_01_rate_limit_state.sql`. The weighted
+function `rate_limit_consume_weighted` comes with
+`20261223_02_rate_limit_weight.sql`, to be applied before the new binary. See
 [Rate Limiting](./34-rate-limiting.md).
 
-When a limit is declared, the gateway looks for the table and the function at
-boot and refuses to start if either is missing. On a database created before
-this feature, apply the migration first.
+When a limit is declared, the gateway looks for the table and the functions at
+boot and refuses to start if one is missing. On a database created before
+this feature, apply both migrations first.
 
 Rate limit decisions use their own pool of 8 connections per replica, apart
 from the main pool, so a flood of decisions cannot take connections from the

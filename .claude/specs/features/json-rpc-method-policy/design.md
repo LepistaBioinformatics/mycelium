@@ -122,9 +122,10 @@ One concept per file.
 | `JsonRpcRequestId`, `JsonRpcCall`, `JsonRpcEnvelope`, `JsonRpcEnvelopeError` | What the reader returns. `params` is validated and dropped. |
 | `IdentityNeed`, `CallerIdentity`, `JsonRpcCallDecision` | Input and output of the decision. |
 
-**Lookup.** Exact name; then, for each separator of the name from right to left with something after
-it, the prefix ending there; then `*`. The first prefix found is the longest. Cost depends on the
-length of the name, not on the number of rules. `user.*` matches `user.a` and `user.a.b`, not
+**Lookup.** Exact name; then the prefixes, from the longest length any rule has to the shortest, each
+with something after it; then `*`. Only lengths that exist are tried, so a name made of separators
+costs the same as any other: one try per separator took 11.8 ms for a batch of 1000 such names,
+before any login. `user.*` matches `user.a` and `user.a.b`, not
 `user`, `user.` or `userAdmin.delete`.
 
 **`Arc`.** The route lookup clones services and routes on every request
@@ -287,6 +288,11 @@ jsonRpc = { maxBatchSize = 50, maxBodyBytes = 524288, methods = [
 The inline form is the documented one: `preprocess_toml_services` reads the file line by line, and a
 `[service-01.path.jsonRpc]` table would end the service context. `retry` has the same constraint.
 
+The loader ignores unknown keys, so `refuse_misplaced_json_rpc.rs` looks at the file before it is
+loaded and stops the boot when a block would be ignored: a key that resembles `jsonRpc` in a route
+(another case or separator, a word after it, up to two wrong letters), the block in the service, or
+the table form. Other unknown keys behave as before.
+
 Values are validated while the TOML is parsed. Cross-field problems are reported together:
 
 ```
@@ -381,7 +387,7 @@ reason, position in the batch, number of calls and the cut, escaped `id`. Allowe
 | `service`, `route` | from the config |
 | `rule` | configured pattern, or `none` |
 | `outcome` | `allowed`, `denied` |
-| `reason` | `ok`, `method_not_found`, `authentication_required`, `permission_denied`, `rejected_with_batch`, `invalid_request` |
+| `reason` | `ok`, `method_not_found`, `authentication_required`, `permission_denied`, `rejected_with_batch`, `invalid_request`, `internal_error` (the identity could not be resolved for a gateway failure) |
 
 429 and 503 stay in `rate_limit.decisions`.
 
@@ -399,8 +405,29 @@ quoted on the issue** (about 126 µs for 512 KB, about 1 ms estimated for 4 MiB)
 | 512 KiB | 1.4 ms |
 | 4 MiB | 11 ms |
 
-11 ms on an async worker would delay every other request on it, hence `web::block` above 64 KiB. The
-median and p99 measured end to end are added here before the PR is reviewed.
+11 ms on an async worker would delay every other request on it, hence `web::block` above 64 KiB.
+
+Measured end to end on 2026-12-24 (release build, `standalone,rate-limit`, one worker, 12 cores,
+load generator on the same machine; median of 5 rounds of 10 s, so the figures compare runs and are
+not capacity numbers):
+
+| Case | Median | p99 | Requests/s |
+|---|---|---|---|
+| Route without the block, previous version (T-PERF-03) | 7.79 ms | 10.10 ms | 6175 |
+| Route without the block, this version | 7.82 ms | 10.19 ms | 6166 |
+| 4 KiB, 50 connections, without the block (T-PERF-04) | 7.81 ms | 10.20 ms | 6170 |
+| 4 KiB, 50 connections, with the block | 8.40 ms | 11.01 ms | 5699 |
+
+**T-PERF-05 does not meet its target.** With 20 clients sending 4 MiB bodies, the p99 of another
+route rises far more than 2x. The same load on a route **without** the block does the same or worse,
+so the cost is moving those bodies, not reading them. It is a known limit, stated in the book chapter
+with what to do about it, and it needs the maintainer's agreement:
+
+| p99 of the other route | 1 worker | 8 workers |
+|---|---|---|
+| No large bodies | 2.2 ms | 1.3 ms |
+| 4 MiB on a route without the block | 47 ms | 19 ms |
+| 4 MiB on a `jsonRpc` route | 30 ms | 20 ms |
 
 No new runtime dependency. `proptest` 1.12.0 enters as a dev-dependency of `core`. The fuzz target
 (`cargo-fuzz`) lives in `fuzz/`, outside the workspace, because it needs nightly.
@@ -433,7 +460,9 @@ that:
 - another route to the same service without `jsonRpc` is not covered either;
 - `*` also allows reserved methods such as `rpc.discover`;
 - a connection string does not satisfy `authenticated`, and its roles and permissions must equal
-  those of the rule.
+  those of the rule;
+- answers of an MCP client to requests of the server have no method and are refused;
+- refusals made before the body is read keep the common format.
 
 ### Rollout
 
@@ -491,7 +520,7 @@ silence.
 | R3 | Broader profile on mixed batches | Documented; the security group header says how the profile was resolved |
 | R4 | Another PR takes `MYC00062` or the migration number | Checked right before each merge. On 2026-12-23, `develop` uses codes up to `MYC00059` |
 | R5 | Connection strings scoped to an account (#282) change how the profile is narrowed | The JSON-RPC path resolves connection strings through the same function as common routes (§4.7), so a filter added there applies to both |
-| R6 | The live Redis tests share one database and one of them flushes the script cache (#314) | The new weighted tests must not depend on the script cache; fix #314 before or within stage 1 |
+| R6 | The live Redis tests share one database and one of them flushes the script cache (#314) | The flush test runs alone in `rate_limit_redis_script_flush.rs`; `cargo test` runs one binary at a time |
 | A1 | 64 KiB is the right threshold for `web::block` | Latency of other routes rises under 32–64 KiB bodies: lower it |
 | A2 | Real clients do not send fractional ids | A client report: accept numbers and echo the original text |
 | A3 | `gatewayTimeout` (60 s by default) is enough to receive 4 MiB | Legitimate 408s in the log: add a field of its own |

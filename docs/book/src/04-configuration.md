@@ -493,6 +493,13 @@ route may declare `rateLimit = { requests = 300, periodSecs = 60 }`, or
 `"unlimited"` on a route. See [Rate Limiting](./34-rate-limiting.md) for the
 keys, the headers and the failure modes.
 
+### `jsonRpc` — Per-method access for JSON-RPC routes (optional)
+
+A route of a JSON-RPC service may give each method its own security group:
+`jsonRpc = { methods = [...], maxBatchSize = 50, maxBodyBytes = 524288 }`.
+`maxBatchSize` takes 1 to 1000 and `maxBodyBytes` 1 to 4194304. See
+[JSON-RPC Routes](./36-json-rpc-routes.md).
+
 ## Next steps
 
 - [Downstream APIs](./06-downstream-apis.md) — Configure routes and security

@@ -2,7 +2,7 @@ use crate::domain::dtos::rate_limit::{
     applicable_limits::ApplicableLimits, consume_request::ConsumeRequest,
     gcra_parameters::GcraParameters, lock_request::LockRequest,
     rate_limit_key::RateLimitKey, rate_limit_key_context::RateLimitKeyContext,
-    rate_limit_mode::RateLimitMode,
+    rate_limit_mode::RateLimitMode, request_weight::RequestWeight,
 };
 
 /// Turns the applicable limits into keyed locks. A lock is enforced only in
@@ -11,6 +11,7 @@ pub fn build_consume_request(
     limits: &ApplicableLimits,
     context: &RateLimitKeyContext,
     mode: RateLimitMode,
+    weight: RequestWeight,
 ) -> ConsumeRequest {
     let enforce_mode = mode == RateLimitMode::Enforce;
 
@@ -19,7 +20,7 @@ pub fn build_consume_request(
             .iter()
             .map(|limit| LockRequest {
                 key: RateLimitKey::build(context, limit.scope, &limit.policy),
-                gcra: GcraParameters::from_policy(&limit.policy),
+                gcra: GcraParameters::from_policy(&limit.policy, weight),
                 enforced: enforce_mode && !limit.policy.shadow,
                 scope: limit.scope,
             })
@@ -78,6 +79,7 @@ mod tests {
             &limits(false),
             &context(),
             RateLimitMode::Enforce,
+            RequestWeight::ONE,
         );
 
         assert!(request.locks()[0].enforced);
@@ -89,6 +91,7 @@ mod tests {
             &limits(false),
             &context(),
             RateLimitMode::Shadow,
+            RequestWeight::ONE,
         );
 
         assert!(!request.locks()[0].enforced);
@@ -100,6 +103,7 @@ mod tests {
             &limits(true),
             &context(),
             RateLimitMode::Enforce,
+            RequestWeight::ONE,
         );
 
         assert!(!request.locks()[0].enforced);

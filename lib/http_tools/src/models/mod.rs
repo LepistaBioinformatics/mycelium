@@ -5,6 +5,7 @@ pub mod internal_auth_config;
 
 mod claims_signer;
 mod ed25519_public_jwk;
+mod json_rpc_rejection;
 mod jwks_profile_signature_verifier;
 mod key_derivation_purpose;
 mod ml_dsa_parameter_set;
@@ -28,6 +29,7 @@ mod versioned_ml_dsa_signer;
 
 pub use claims_signer::*;
 pub use ed25519_public_jwk::*;
+pub use json_rpc_rejection::*;
 pub use jwks_profile_signature_verifier::*;
 pub use key_derivation_purpose::*;
 pub use ml_dsa_parameter_set::*;

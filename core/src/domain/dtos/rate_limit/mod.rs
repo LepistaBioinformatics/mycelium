@@ -26,6 +26,7 @@ pub mod rate_limit_settings;
 pub mod rate_limit_subject;
 pub mod rate_limit_verdict;
 pub mod request_count;
+pub mod request_weight;
 pub mod route_fingerprint;
 pub mod route_rate_limit;
 pub mod subject_hashing_key;

@@ -1,5 +1,6 @@
 //! Shared builders for the rate limit unit tests.
 
+use myc_core::domain::dtos::rate_limit::request_weight::RequestWeight;
 use myc_core::domain::dtos::rate_limit::{
     applicable_limit::ApplicableLimit,
     applicable_limits::ApplicableLimits,
@@ -46,5 +47,10 @@ pub(crate) fn one_service_lock() -> ConsumeRequest {
         policy: policy(60, 1),
     }]);
 
-    build_consume_request(&limits, &context, RateLimitMode::Enforce)
+    build_consume_request(
+        &limits,
+        &context,
+        RateLimitMode::Enforce,
+        RequestWeight::ONE,
+    )
 }

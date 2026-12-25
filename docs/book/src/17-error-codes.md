@@ -88,6 +88,19 @@ Account email addresses (several addresses on one account) add seven public code
 | `MYC00058` | The address owns a tenant: transfer the tenant ownership before removing the address. Returned with HTTP `409` (JSON-RPC `409`) |
 | `MYC00059` | Too many address verification codes requested: a code for the same account and address was requested less than 60 seconds ago, 5 wrong codes were already entered against the unexpired codes of that account and address, the account already has 5 unexpired codes, or the address already has, over every account, 20 unexpired codes or 20 wrong codes entered against its unexpired codes. Replaced codes count until they expire. No code is sent; retry later. Returned with HTTP `429` (JSON-RPC `429`) |
 
+[JSON-RPC routes](./36-json-rpc-routes.md) add six public codes and one
+internal one (`MYC00068`), sent in `error.data.code`:
+
+| Code | Meaning |
+|---|---|
+| `MYC00062` | JSON-RPC parse error: the body is not JSON. Returned with HTTP `400` (JSON-RPC `-32700`) |
+| `MYC00063` | Invalid JSON-RPC request: the body is not a valid call or batch, is too large or too slow, or has an unsupported content type or encoding. Returned with HTTP `400`, `408`, `413` or `415` (JSON-RPC `-32600`) |
+| `MYC00064` | Method not found: no rule of the route matches it. Returned with HTTP `404` (JSON-RPC `-32601`) |
+| `MYC00065` | Authentication required. Returned with HTTP `401` (JSON-RPC `-32001`) |
+| `MYC00066` | Permission denied. Returned with HTTP `403` (JSON-RPC `-32003`) |
+| `MYC00067` | Refused with its batch: another call of the same batch was refused (JSON-RPC `-32005`) |
+| `MYC00068` | Gateway failure, or the service could not be reached. Returned with HTTP `500` or `502` (JSON-RPC `-32603`) |
+
 Native codes are never reused or renumbered. Codes that are no longer emitted stay reserved
 and are marked deprecated:
 

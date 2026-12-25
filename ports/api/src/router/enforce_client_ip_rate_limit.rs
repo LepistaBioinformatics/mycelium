@@ -7,7 +7,9 @@ use crate::{
 };
 
 use actix_web::HttpRequest;
-use myc_core::domain::dtos::rate_limit::rate_limit_subject::RateLimitSubject;
+use myc_core::domain::dtos::rate_limit::{
+    rate_limit_subject::RateLimitSubject, request_weight::RequestWeight,
+};
 use myc_core::use_cases::gateway::rate_limit::resolve_applicable_limits::resolve_client_ip_limit;
 use myc_http_tools::responses::GatewayError;
 use std::net::{IpAddr, Ipv4Addr};
@@ -37,7 +39,12 @@ pub(super) async fn enforce_client_ip_rate_limit(
         route: None,
     };
     let verdict = limiter
-        .check(&limits, &RateLimitSubject::ClientIp(ip), &target)
+        .check(
+            &limits,
+            &RateLimitSubject::ClientIp(ip),
+            &target,
+            RequestWeight::ONE,
+        )
         .await
         .map_err(unavailable)?;
 

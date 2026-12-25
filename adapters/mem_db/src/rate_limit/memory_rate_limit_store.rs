@@ -98,6 +98,7 @@ impl RateLimitStore for MemoryRateLimitStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use myc_core::domain::dtos::rate_limit::request_weight::RequestWeight;
     use myc_core::domain::dtos::rate_limit::{
         applicable_limit::ApplicableLimit,
         applicable_limits::ApplicableLimits,
@@ -155,6 +156,7 @@ mod tests {
             &applicable,
             &context(account),
             RateLimitMode::Enforce,
+            RequestWeight::ONE,
         )
     }
 

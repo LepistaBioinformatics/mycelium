@@ -6,7 +6,9 @@ mod fetch_and_inject_profile_from_token_to_forward;
 mod fetch_connection_string_from_request;
 mod fetch_profile_from_request_connection_string;
 mod fetch_profile_from_request_token;
+mod fetch_profile_to_forward;
 mod get_email_or_provider_from_request;
+mod inject_profile_to_forward;
 mod inject_signed_profile;
 #[cfg(test)]
 pub(crate) mod interactive_credential_test_fixtures;
@@ -26,6 +28,8 @@ pub(crate) use fetch_and_inject_profile_from_token_to_forward::*;
 pub(crate) use fetch_connection_string_from_request::*;
 pub(crate) use fetch_profile_from_request_connection_string::*;
 pub(crate) use fetch_profile_from_request_token::*;
+pub(crate) use fetch_profile_to_forward::*;
+pub(crate) use inject_profile_to_forward::*;
 pub(crate) use inject_signed_profile::*;
 pub(crate) use log_served_request::*;
 pub(crate) use parse_issuer_from_request::*;

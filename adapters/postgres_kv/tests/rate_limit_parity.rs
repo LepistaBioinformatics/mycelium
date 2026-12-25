@@ -5,13 +5,16 @@
 //! is instantaneous and the policy cannot refill during the run, so the
 //! answers do not depend on the clock of each backend.
 
+use myc_core::domain::dtos::rate_limit::request_weight::RequestWeight;
 use myc_core::domain::{
     dtos::rate_limit::{
         applicable_limit::ApplicableLimit,
         applicable_limits::ApplicableLimits,
         consume_outcome::ConsumeOutcome,
         consume_request::ConsumeRequest,
+        gcra_parameters::GcraParameters,
         limit_scope::LimitScope,
+        rate_limit_key::RateLimitKey,
         rate_limit_key_context::RateLimitKeyContext,
         rate_limit_key_prefix::RateLimitKeyPrefix,
         rate_limit_mode::RateLimitMode,
@@ -43,9 +46,9 @@ fn frozen_policy() -> RateLimitPolicy {
     .unwrap()
 }
 
-fn request(account: Uuid) -> ConsumeRequest {
+fn context(account: Uuid) -> RateLimitKeyContext {
     let key = SubjectHashingKey::new(1, [6; 32]);
-    let context = RateLimitKeyContext {
+    RateLimitKeyContext {
         prefix: RateLimitKeyPrefix::default(),
         subject_tag: SubjectTag::compute(
             &key,
@@ -55,13 +58,32 @@ fn request(account: Uuid) -> ConsumeRequest {
         key_version: 1,
         service_name: "svc".into(),
         route: None,
-    };
+    }
+}
+
+fn policy_of(burst: u32) -> RateLimitPolicy {
+    RateLimitPolicy::try_from(RateLimitPolicyConfig {
+        requests: burst,
+        period_secs: 86_400,
+        burst: Some(burst),
+        shadow: false,
+    })
+    .unwrap()
+}
+
+fn request(account: Uuid) -> ConsumeRequest {
+    let context = context(account);
     let limits = ApplicableLimits::new(vec![ApplicableLimit {
         scope: LimitScope::Service,
         policy: frozen_policy(),
     }]);
 
-    build_consume_request(&limits, &context, RateLimitMode::Enforce)
+    build_consume_request(
+        &limits,
+        &context,
+        RateLimitMode::Enforce,
+        RequestWeight::ONE,
+    )
 }
 
 /// `(allowed, remaining)` per call, the observable answer of a store.
@@ -115,4 +137,63 @@ async fn memory_redis_and_postgres_answer_the_same() {
         from_memory[..3].iter().filter(|(ok, _)| *ok).count(),
         BURST as usize
     );
+
+    let weighted = weighted_answers(&memory).await;
+    assert_eq!(weighted, weighted_answers(&redis).await);
+    assert_eq!(weighted, weighted_answers(&postgres).await);
+    // 1 + 7 + 3 pass; 50 does not fit the route and spends nothing on either.
+    assert_eq!(weighted[2], vec![(true, 49), (true, 89)]);
+    assert!(!weighted[3][0].0);
+    assert_eq!(weighted[4], vec![(true, 48), (true, 88)]);
+}
+
+/// The same request, spending `weight` units on every lock.
+fn weighing(request: &ConsumeRequest, weight: u64) -> ConsumeRequest {
+    ConsumeRequest::new(
+        request
+            .locks()
+            .iter()
+            .map(|lock| {
+                let mut lock = lock.clone();
+                lock.gcra.cost_us = lock.gcra.interval_us * weight;
+                lock
+            })
+            .collect(),
+    )
+}
+
+/// A route of 60 under a service of 100, neither refilling during the run.
+fn two_limits_request(account: Uuid) -> ConsumeRequest {
+    let base = request(account);
+    let service = base.locks()[0].clone();
+    let mut route = service.clone();
+    route.scope = LimitScope::Route;
+    route.key = RateLimitKey::build(
+        &context(account),
+        LimitScope::Route,
+        &policy_of(60),
+    );
+    route.gcra =
+        GcraParameters::from_policy(&policy_of(60), RequestWeight::ONE);
+    let mut service = service;
+    service.gcra =
+        GcraParameters::from_policy(&policy_of(100), RequestWeight::ONE);
+
+    ConsumeRequest::new(vec![route, service])
+}
+
+async fn weighted_answers(store: &dyn RateLimitStore) -> Vec<Vec<(bool, u32)>> {
+    let base = two_limits_request(Uuid::new_v4());
+    let mut answers = Vec::new();
+    for weight in [1, 7, 3, 50, 1, 1] {
+        let outcome = store.consume(&weighing(&base, weight)).await.unwrap();
+        answers.push(
+            outcome
+                .locks()
+                .iter()
+                .map(|lock| (lock.step.allowed, lock.step.remaining))
+                .collect(),
+        );
+    }
+    answers
 }

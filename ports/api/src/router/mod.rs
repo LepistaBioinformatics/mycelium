@@ -20,6 +20,7 @@
 ///
 #[cfg(feature = "rate-limit")]
 mod attach_rate_limit_headers;
+mod authorize_and_forward_request;
 mod buffer_request_body;
 mod build_the_gateway_response;
 mod check_method_permission;
@@ -29,36 +30,44 @@ mod check_source_reliability;
 mod enforce_client_ip_rate_limit;
 #[cfg(feature = "rate-limit")]
 mod enforce_rate_limit;
+mod forwarding_context;
 #[cfg(test)]
 mod http_test_support;
 mod initialize_downstream_request;
 mod inject_downstream_secret;
+mod inject_security_group_header;
+mod json_rpc;
+#[cfg(test)]
+mod json_rpc_http_tests;
+#[cfg(test)]
+mod json_rpc_integration_tests;
+#[cfg(all(test, feature = "rate-limit"))]
+mod json_rpc_rate_limit_http_tests;
+#[cfg(test)]
+mod json_rpc_telemetry_tests;
+#[cfg(test)]
+mod json_rpc_test_support;
 mod match_downstream_route_from_request;
 #[cfg(test)]
 mod no_limit_regression_tests;
 mod prepare_body_idp_context;
+mod prepare_request_body;
 #[cfg(all(test, feature = "rate-limit"))]
 mod rate_limit_http_tests;
 mod send_to_downstream_with_retry;
 mod stream_request_to_downstream;
 mod strip_inbound_mycelium_headers;
 
-#[cfg(feature = "rate-limit")]
-use attach_rate_limit_headers::*;
-use buffer_request_body::*;
-use build_the_gateway_response::*;
+use authorize_and_forward_request::*;
 use check_method_permission::*;
-use check_security_group::*;
 use check_source_reliability::*;
 #[cfg(feature = "rate-limit")]
 use enforce_client_ip_rate_limit::*;
-#[cfg(feature = "rate-limit")]
-use enforce_rate_limit::*;
+use forwarding_context::ForwardingContext;
 use initialize_downstream_request::*;
-use inject_downstream_secret::*;
+use json_rpc::convert_gateway_error;
 use match_downstream_route_from_request::*;
-use prepare_body_idp_context::*;
-use stream_request_to_downstream::*;
+use prepare_request_body::*;
 use strip_inbound_mycelium_headers::*;
 
 use crate::{
@@ -68,12 +77,11 @@ use crate::{
 
 use actix_web::{web, HttpRequest, HttpResponse};
 use awc::Client;
-use myc_core::domain::dtos::http::HttpMethod;
 use myc_http_tools::{
     responses::GatewayError, settings::DEFAULT_REQUEST_ID_KEY,
 };
 use myc_mem_db::repositories::MemDbAppModule;
-use std::str::FromStr;
+use std::time::Duration;
 use tracing::Instrument;
 
 /// Forward request to the client service.
@@ -211,151 +219,39 @@ pub(crate) async fn route_request(
     .await?;
 
     // ? -----------------------------------------------------------------------
-    // ? Buffer payload and build body IdP context
-    // ? -----------------------------------------------------------------------
-
-    let (body_idp_ctx, pre_buffered_body, payload) =
-        prepare_body_idp_context(&route, payload)
-            .instrument(span.to_owned())
-            .await?;
-
-    // ? -----------------------------------------------------------------------
-    // ? Check authentication and get permissions
+    // ? Read the body, when the route decides on it
     //
-    // Inject the email, profile, and role scoped connection string into the
-    // request if the route has a security group.
+    // Body-based IdP and `jsonRpc` routes. From here on, every error of a
+    // `jsonRpc` route is a JSON-RPC error.
     //
     // ? -----------------------------------------------------------------------
 
-    let (downstream_request, security_group, user_info) = check_security_group(
-        upstream_request.clone(),
-        downstream_request,
-        route.clone(),
-        body_idp_ctx,
-    )
-    .instrument(span.to_owned())
-    .await?;
-
-    // ? -----------------------------------------------------------------------
-    // ? Check the route and service rate limits
-    //
-    // Once the caller is known. Refusals raise 429 with `Retry-After`.
-    //
-    // ? -----------------------------------------------------------------------
-
-    #[cfg(feature = "rate-limit")]
-    #[allow(unused_variables)]
-    let applied_rate_limit = enforce_rate_limit(
+    let mut body = prepare_request_body(
         &upstream_request,
-        &rate_limit_gate,
-        &api_config,
-        &mcp_proof,
         &route,
-        user_info.as_ref(),
-    )
-    .instrument(span.to_owned())
-    .await?;
-
-    #[cfg(not(feature = "rate-limit"))]
-    #[allow(unused_variables)]
-    let applied_rate_limit: Option<crate::rate_limit::AppliedRateLimit> = {
-        let _ = (&rate_limit_gate, &mcp_proof, &user_info);
-        None
-    };
-
-    // ? -----------------------------------------------------------------------
-    // ? Inject the downstream secret into the request
-    //
-    // Inject the downstream secret into the request if the service requested
-    // by the route has a secret.
-    //
-    // ? -----------------------------------------------------------------------
-
-    let (downstream_request, route_key) = inject_downstream_secret(
-        downstream_request,
-        route.clone(),
-        None,
-        api_config.clone(),
-    )
-    .instrument(span.to_owned())
-    .await?;
-
-    // ? -----------------------------------------------------------------------
-    // ? Buffer the body for retries
-    //
-    // Routes with a retry policy that applies to the request method replay the
-    // body on each attempt, so it must be held in memory.
-    //
-    // ? -----------------------------------------------------------------------
-
-    let upstream_method =
-        HttpMethod::from_str(upstream_request.method().as_str())
-            .unwrap_or_else(|unknown_method| unknown_method);
-
-    let (pre_buffered_body, payload) = buffer_request_body_for_retry(
-        route.retry.as_ref(),
-        &upstream_method,
-        pre_buffered_body,
         payload,
+        Duration::from_secs(api_config.gateway_timeout),
     )
     .instrument(span.to_owned())
     .await?;
 
-    // ? -----------------------------------------------------------------------
-    // ? Submit downstream request
-    //
-    // Submit the request and stream the response to the downstream service.
-    // Also, extract callback names from the route configuration. These names
-    // will be used to filter and execute the appropriate engines.
-    //
-    // ? -----------------------------------------------------------------------
+    let json_rpc = body.json_rpc.take();
 
-    let downstream_response = stream_request_to_downstream(
+    authorize_and_forward_request(
+        ForwardingContext {
+            upstream_request: &upstream_request,
+            route,
+            request_id,
+            api_config,
+            app_module: &app_module,
+            rate_limit_gate: &rate_limit_gate,
+            mcp_proof: &mcp_proof,
+        },
         downstream_request,
-        &upstream_request,
-        payload,
-        pre_buffered_body,
-        route.retry.as_ref(),
-        route.callbacks.to_owned(),
-        &app_module,
-        user_info,
-        security_group,
+        body,
+        json_rpc.as_ref(),
     )
     .instrument(span.to_owned())
-    .await?;
-
-    // ? -----------------------------------------------------------------------
-    // ? Build the gateway response
-    //
-    // Build the gateway response with the downstream response.
-    //
-    // ? -----------------------------------------------------------------------
-
-    let mut gateway_response = build_the_gateway_response(
-        request_id,
-        route_key,
-        downstream_response.status(),
-        downstream_response.headers(),
-    )
-    .instrument(span.to_owned())
-    .await?;
-
-    #[cfg(feature = "rate-limit")]
-    attach_rate_limit_headers(
-        &mut gateway_response,
-        downstream_response.status(),
-        applied_rate_limit.as_ref(),
-    );
-
-    // ? -----------------------------------------------------------------------
-    // ? Stream the response to the client
-    //
-    // Final response should be streamed to the client to avoid memory
-    // exhaustion.
-    //
-    // ? -----------------------------------------------------------------------
-
-    tracing::trace!("Streaming response to the client");
-
-    Ok(gateway_response.streaming(downstream_response))
+    .await
+    .map_err(|error| convert_gateway_error(json_rpc.as_ref(), error))
 }

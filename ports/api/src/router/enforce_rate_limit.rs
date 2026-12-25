@@ -9,8 +9,12 @@ use crate::{
 
 use actix_web::HttpRequest;
 use myc_core::domain::dtos::{
-    callback::UserInfo, rate_limit::route_fingerprint::RouteFingerprint,
-    route::Route, service::Service,
+    callback::UserInfo,
+    rate_limit::{
+        request_weight::RequestWeight, route_fingerprint::RouteFingerprint,
+    },
+    route::Route,
+    service::Service,
 };
 use myc_core::use_cases::gateway::rate_limit::resolve_applicable_limits::resolve_applicable_limits;
 use myc_http_tools::responses::GatewayError;
@@ -30,6 +34,7 @@ pub(super) async fn enforce_rate_limit(
     proof: &McpLoopbackProof,
     route: &Route,
     user_info: Option<&UserInfo>,
+    weight: RequestWeight,
 ) -> Result<Option<AppliedRateLimit>, GatewayError> {
     let Some(limiter) = gate.limiter() else {
         return Ok(None);
@@ -52,7 +57,7 @@ pub(super) async fn enforce_rate_limit(
     let target = route_target(service, route);
 
     let verdict = limiter
-        .check(&limits, &subject, &target)
+        .check(&limits, &subject, &target, weight)
         .await
         .map_err(unavailable)?;
 

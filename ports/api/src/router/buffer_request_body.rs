@@ -27,6 +27,12 @@ pub(super) async fn buffer_request_body_for_retry(
     }
 }
 
+/// Why a body could not be collected.
+pub(super) enum BodyReadError {
+    TooLarge,
+    Interrupted(actix_web::error::PayloadError),
+}
+
 /// Collect a streaming `Payload` into a single `Bytes` value.
 ///
 /// Capped at 512 KB to prevent DoS. Larger bodies are rejected with
@@ -36,18 +42,32 @@ pub(super) async fn buffer_payload(
 ) -> Result<web::Bytes, GatewayError> {
     const MAX_BODY: usize = 512 * 1024;
 
-    let mut payload = payload;
-    let mut body = web::BytesMut::with_capacity(8192);
+    buffer_payload_up_to(payload, MAX_BODY)
+        .await
+        .map_err(|error| {
+            GatewayError::BadRequest(match error {
+                BodyReadError::TooLarge => {
+                    "Request body exceeds 512 KB limit".to_string()
+                }
+                BodyReadError::Interrupted(e) => {
+                    format!("Payload read error: {e}")
+                }
+            })
+        })
+}
+
+/// Collect a `Payload`, stopping at the first byte above `limit`.
+pub(super) async fn buffer_payload_up_to(
+    mut payload: web::Payload,
+    limit: usize,
+) -> Result<web::Bytes, BodyReadError> {
+    let mut body = web::BytesMut::with_capacity(limit.min(8192));
 
     while let Some(chunk) = payload.next().await {
-        let chunk = chunk.map_err(|e: actix_web::error::PayloadError| {
-            GatewayError::BadRequest(format!("Payload read error: {e}"))
-        })?;
+        let chunk = chunk.map_err(BodyReadError::Interrupted)?;
 
-        if body.len() + chunk.len() > MAX_BODY {
-            return Err(GatewayError::BadRequest(
-                "Request body exceeds 512 KB limit".to_string(),
-            ));
+        if body.len() + chunk.len() > limit {
+            return Err(BodyReadError::TooLarge);
         }
 
         body.extend_from_slice(&chunk);

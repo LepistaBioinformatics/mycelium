@@ -1,3 +1,3 @@
 mod dtos;
 pub(crate) mod endpoints;
-mod handlers;
+pub(crate) mod handlers;

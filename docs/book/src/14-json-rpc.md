@@ -1,5 +1,8 @@
 # JSON-RPC Interface
 
+This is the API of the gateway itself. To protect your own JSON-RPC service
+behind it, see [JSON-RPC Routes](./36-json-rpc-routes.md).
+
 Mycelium exposes all administrative operations through a **JSON-RPC 2.0** interface at
 `POST /_adm/rpc`. This endpoint accepts both single requests and batched arrays of requests.
 

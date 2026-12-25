@@ -9,12 +9,13 @@ use std::time::Duration;
 const POOL_SIZE: u32 = 8;
 
 /// The migration that creates what `RATE_LIMIT_SCHEMA_SQL` looks for.
-const RATE_LIMIT_MIGRATION: &str = "20261210_01_rate_limit_state.sql";
+const RATE_LIMIT_MIGRATION: &str = "20261223_02_rate_limit_weight.sql";
 
 const RATE_LIMIT_SCHEMA_SQL: &str =
     "SELECT to_regclass('rate_limit_state') IS NOT NULL \
      AND to_regprocedure(\
-         'rate_limit_consume(text[], bigint[], bigint[], boolean[])'\
+         'rate_limit_consume_weighted(\
+             text[], bigint[], bigint[], bigint[], boolean[])'\
      ) IS NOT NULL AS ready";
 
 #[derive(QueryableByName)]
@@ -82,8 +83,8 @@ pub async fn check_rate_limit_pool(
     })?
 }
 
-/// Fails when `rate_limit_state` or `rate_limit_consume` is missing from the
-/// database this connection sees.
+/// Fails when `rate_limit_state` or `rate_limit_consume_weighted` is missing
+/// from the database this connection sees.
 pub fn check_rate_limit_schema(
     conn: &mut PgConnection,
 ) -> Result<(), MappedErrors> {

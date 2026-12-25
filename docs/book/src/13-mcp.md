@@ -109,6 +109,19 @@ tool name `customer-api__get__api_customers_id`.
 
 ---
 
+## MCP servers behind a JSON-RPC route
+
+An MCP server is a JSON-RPC service, so its route may take a
+[`jsonRpc` block](./36-json-rpc-routes.md) with rules such as `initialize`,
+`notifications/*` and `tools/*`. Only `POST` is accepted on such a route: a
+`GET` gets `405`, which MCP allows for servers without a server-to-client
+stream.
+
+Servers that ask the client something (sampling, elicitation, roots) do not work
+behind a `jsonRpc` route: the answer of the client has no method, so it is
+refused. Keep those servers on a route without the block, protected by the
+route's `group`.
+
 ## Notes
 
 - MCP support requires `discoverable = true` and a valid `openapiPath` on at least one service.

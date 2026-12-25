@@ -517,6 +517,19 @@ healthCheckPath = "/health"
 #methods = ["GET"]
 #rateLimit = { requests = 100, periodSecs = 60, burst = 10 }
 
+## Per-method access for a JSON-RPC service: each method may have its own
+## security group, the others inherit the route's. Keep the block inline. See
+## the book chapter "JSON-RPC Routes".
+#[[service-01.path]]
+#group = "protected"
+#path = "/rpc"
+#methods = ["POST"]
+#jsonRpc = { maxBatchSize = 50, maxBodyBytes = 524288, methods = [
+#  { method = "system.ping", group = "public" },
+#  { method = "user.get" },
+#  { method = "user.*", group = { protectedByRoles = [{ slug = "user-manager", permission = "write" }] } },
+#] }
+
 [[service-01.secret]]
 name = "service-01-authorization-header"
 authorizationHeader = { name = "Authorization", prefix = "Bearer", token = "replace-me-by-in-env-token" }

@@ -28,6 +28,8 @@ mod read_cached_profile;
 mod warm_profile_cache_connection;
 mod write_cached_profile;
 
+#[cfg(test)]
+pub(crate) use cached_profile_payload::encode_cached_profile;
 pub(crate) use emails_sharing_account_with::*;
 pub(crate) use profile_cache_eviction::*;
 pub(crate) use profile_cache_keys::*;

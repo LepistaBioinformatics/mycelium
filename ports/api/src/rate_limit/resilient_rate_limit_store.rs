@@ -289,6 +289,44 @@ mod tests {
         assert!(!third.outcome.committed());
     }
 
+    fn one_lock_weighing(weight: u64) -> ConsumeRequest {
+        let mut lock = one_service_lock().locks()[0].clone();
+        lock.gcra.tolerance_us = lock.gcra.interval_us * 10;
+        lock.gcra.cost_us = lock.gcra.interval_us * weight;
+
+        ConsumeRequest::new(vec![lock])
+    }
+
+    /// A refused batch must not refuse a lighter request that still fits.
+    #[tokio::test]
+    async fn a_refused_weight_is_remembered_only_for_that_weight() {
+        let store = ResilientRateLimitStore::new(
+            Arc::new(myc_mem_db::rate_limit::MemoryRateLimitStore::new()),
+            &resilience(RateLimitFailureMode::Open),
+        );
+        store
+            .consume_with_source(&one_lock_weighing(5))
+            .await
+            .unwrap();
+        store
+            .consume_with_source(&one_lock_weighing(8))
+            .await
+            .unwrap();
+
+        let again = store
+            .consume_with_source(&one_lock_weighing(8))
+            .await
+            .unwrap();
+        let single = store
+            .consume_with_source(&one_lock_weighing(1))
+            .await
+            .unwrap();
+
+        assert_eq!(again.source, RateLimitDecisionSource::DenyCache);
+        assert_eq!(single.source, RateLimitDecisionSource::Backend);
+        assert!(single.outcome.committed());
+    }
+
     /// Answers only after `delay`, longer than the backend timeout.
     struct SlowBackend(std::time::Duration);
 

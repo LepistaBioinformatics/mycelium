@@ -4,10 +4,10 @@
 **Scope:** Large: `core`, `lib/http_tools`, `adapters/kv_db`, `adapters/postgres_kv`,
 `adapters/diesel_postgres` (SQL), `ports/api`, `test/downstream_service`, `settings/`, `docs/book`,
 CI. Ships as one PR into `develop` (see `design.md` §9).
-**Status:** Draft, awaiting maintainer approval. The direction was approved on the issue thread on
+**Status:** Developed, awaiting maintainer approval of this spec and of the code. The direction was approved on the issue thread on
 2026-12-23.
 **Branch:** `feat/144` (from `develop` at `32475e1e`, 11.1.0)
-**Docs:** `design.md`
+**Docs:** `design.md`, `tasks.md`
 
 > No commits, pushes or PRs by the implementer. All work stays uncommitted until the user tests it
 > manually and approves (`.claude/rules/commit-validation.md`). No code before this spec is
@@ -39,12 +39,12 @@ Verified baseline (`32475e1e`):
 
 ## Goals
 
-- [ ] Operators can say, method by method, who may call what on a JSON-RPC route.
-- [ ] The downstream service receives exactly the bytes the client sent.
-- [ ] The gateway and the service always see the same method: anything ambiguous is refused.
-- [ ] A batch never gives a call more access than that call has alone.
-- [ ] Clients get every gateway error on these routes as a JSON-RPC error.
-- [ ] Routes without the new block see no change at all.
+- [x] Operators can say, method by method, who may call what on a JSON-RPC route.
+- [x] The downstream service receives exactly the bytes the client sent.
+- [x] The gateway and the service always see the same method: anything ambiguous is refused.
+- [x] A batch never gives a call more access than that call has alone.
+- [x] Clients get every gateway error on these routes as a JSON-RPC error.
+- [x] Routes without the new block see no change at all.
 
 ## Out of Scope
 
@@ -55,6 +55,7 @@ Verified baseline (`32475e1e`):
 | "Always HTTP 200" option | Added only if a concrete client needs it. |
 | One MCP tool per JSON-RPC method, and protecting MCP tools by name | Later iteration. |
 | Forwarding only the allowed calls of a batch | Needs a rewritten payload (D9). |
+| Answers of an MCP client to requests of the server (sampling, elicitation, roots) | They name no method, so there is no rule to check. They are refused, and the docs say so. |
 | Decompressing request bodies | The gateway does not do it today; compressed bodies are refused (D8). |
 | A signed header naming the allowed method | The service receives the same payload the gateway checked. |
 | Rules written in an expression language | Not needed for the protection to work. |
@@ -138,7 +139,9 @@ Points where this spec completes or corrects what was posted, for the reviewer's
 - **JRPC-08** Boot SHALL also fail on an empty rule list, an empty `protectedByRoles` (own or
   inherited), an unknown field in the block, `identitySource` on the same route, or a
   `maxBatchSize` above the `burst` of any applicable route or service limit. (D23, D26, D27)
-- **JRPC-09** `jsonrpc`, `jsonRPC`, `json_rpc` and `json-rpc` SHALL be accepted as `jsonRpc`. (D26)
+- **JRPC-09** `jsonrpc`, `jsonRPC`, `json_rpc` and `json-rpc` SHALL be accepted as `jsonRpc`. A block
+  that would be ignored (another misspelling, the table form, outside a route) SHALL stop the boot.
+  (D26)
 - **JRPC-10** Roles named in method rules SHALL be created at boot, like the roles of routes. (D3)
 
 ### Reading the body
@@ -314,36 +317,36 @@ that I never run with less protection than I configured.
 
 | Requirement | Story | Design | Stage | Status |
 |---|---|---|---|---|
-| JRPC-01 | P1 access | §2.1, §4.6 | 3 | Pending |
-| JRPC-02..09 | P2 | §4.1, §5.1 | 2, 3 | Pending |
-| JRPC-10 | P1 access | §4.3 | 3 | Pending |
-| JRPC-11..14 | P1 access | §4.6 | 3 | Pending |
-| JRPC-15, JRPC-16 | P1 access | §4.2 | 2 | Pending |
-| JRPC-17 | P1 access | §2.1, §4.6 | 3 | Pending |
-| JRPC-18..23 | P1 access, P1 batches | §4.3, §4.7 | 2, 3 | Pending |
-| JRPC-24..26 | P1 access | §4.5, §5.2 | 3 | Pending |
-| JRPC-27 | P1 batches | §5.3 | 3 | Pending |
-| JRPC-28, JRPC-31 | P1 quota | §4.4 | 1, 3 | Pending |
-| JRPC-29, JRPC-30 | P1 quota | §2.1, §4.5 | 3 | Pending |
-| JRPC-32 | P2 | §7 | 3 | Pending |
-| JRPC-33 | — | §8 | 2, 3 | Pending |
-| JRPC-34 | — | §8 | all | Pending |
-| JRPC-35 | — | §9 | 1, 3 | Pending |
-| JRPC-36 | P1 access | §2.1, §10 | 3 | Pending |
+| JRPC-01 | P1 access | §2.1, §4.6 | 3 | Done |
+| JRPC-02..09 | P2 | §4.1, §5.1 | 2, 3 | Done |
+| JRPC-10 | P1 access | §4.3 | 3 | Done |
+| JRPC-11..14 | P1 access | §4.6 | 3 | Done |
+| JRPC-15, JRPC-16 | P1 access | §4.2 | 2 | Done |
+| JRPC-17 | P1 access | §2.1, §4.6 | 3 | Done |
+| JRPC-18..23 | P1 access, P1 batches | §4.3, §4.7 | 2, 3 | Done |
+| JRPC-24..26 | P1 access | §4.5, §5.2 | 3 | Done |
+| JRPC-27 | P1 batches | §5.3 | 3 | Done |
+| JRPC-28, JRPC-31 | P1 quota | §4.4 | 1, 3 | Done |
+| JRPC-29, JRPC-30 | P1 quota | §2.1, §4.5 | 3 | Done |
+| JRPC-32 | P2 | §7 | 3 | Done |
+| JRPC-33 | — | §8 | 2, 3 | Done |
+| JRPC-34 | — | §8 | all | Done |
+| JRPC-35 | — | §9 | 1, 3 | Done |
+| JRPC-36 | P1 access | §2.1, §10 | 3 | Done |
 
-**Coverage:** 36 requirements, all mapped to the design. `tasks.md` follows once this is approved.
+**Coverage:** 36 requirements, all mapped to the design and developed. What is left is in `tasks.md`.
 
 ---
 
 ## Success Criteria
 
-- [ ] An admin+reader batch passes when every call passes; a batch where one call passes only on the
+- [x] An admin+reader batch passes when every call passes; a batch where one call passes only on the
       merged roles is denied; header contents are asserted for each case.
-- [ ] The three limiter backends give the same result for the same weighted sequence.
-- [ ] Boot refuses a `maxBatchSize` that does not fit an applicable `burst`.
-- [ ] SHA-256 of the body is equal on both sides, for odd spacing, escapes and chunked bodies.
-- [ ] Without a valid login, existing and missing methods are indistinguishable.
-- [ ] Property tests hold: an allowed batch means every call has a rule and would pass alone.
-- [ ] No config with `jsonRpc` ⇒ identical behaviour (existing golden file unchanged).
-- [ ] Gate checks pass in the three build modes and with `federation`, with no live test skipped;
+- [x] The three limiter backends give the same result for the same weighted sequence.
+- [x] Boot refuses a `maxBatchSize` that does not fit an applicable `burst`.
+- [x] SHA-256 of the body is equal on both sides, for odd spacing, escapes and chunked bodies.
+- [x] Without a valid login, existing and missing methods are indistinguishable.
+- [x] Property tests hold: an allowed batch means every call has a rule and would pass alone.
+- [x] No config with `jsonRpc` ⇒ identical behaviour (existing golden file unchanged).
+- [x] Gate checks pass in the three build modes and with `federation`, with no live test skipped;
       docs in English and pt-BR.
