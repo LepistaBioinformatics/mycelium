@@ -521,3 +521,4 @@ Use `acceptInsecureRouting = true` on the route if the downstream uses a self-si
 | `identitySource` | No | Body-based IdP. Currently: `"telegram"` |
 | `acceptInsecureRouting` | No | Allow self-signed TLS certs on downstream |
 | `retry` | No | Retry policy for transient failures (see above) |
+| `jsonRpc` | No | Per-method security groups for a JSON-RPC service (see [JSON-RPC Routes](./36-json-rpc-routes.md)) |

@@ -498,6 +498,69 @@ pub enum NativeErrorCodes {
     /// is_native: true
     ///
     MYC00059,
+
+    ///
+    /// code: "MYC00062",
+    /// message: "Request body is not valid JSON.",
+    /// details: "JSON-RPC routes: the body cannot be parsed. Returned with HTTP 400 and JSON-RPC code -32700.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00062,
+
+    ///
+    /// code: "MYC00063",
+    /// message: "Invalid JSON-RPC request.",
+    /// details: "JSON-RPC routes: the body is not an accepted envelope, is too large or too slow, or has the wrong content type or encoding. Returned with JSON-RPC code -32600 and HTTP 400, 408, 413 or 415.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00063,
+
+    ///
+    /// code: "MYC00064",
+    /// message: "JSON-RPC method not found.",
+    /// details: "JSON-RPC routes: no rule of the route matches the method. Returned with HTTP 404 and JSON-RPC code -32601.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00064,
+
+    ///
+    /// code: "MYC00065",
+    /// message: "Authentication required.",
+    /// details: "JSON-RPC routes: the method needs a valid login. Returned with HTTP 401 and JSON-RPC code -32001.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00065,
+
+    ///
+    /// code: "MYC00066",
+    /// message: "Permission denied.",
+    /// details: "JSON-RPC routes: the caller may not call the method. Returned with HTTP 403 and JSON-RPC code -32003.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00066,
+
+    ///
+    /// code: "MYC00067",
+    /// message: "Rejected with the batch.",
+    /// details: "JSON-RPC routes: the call was not forwarded because another call of its batch was refused. Returned with JSON-RPC code -32005.",
+    /// is_internal: false,
+    /// is_native: true
+    ///
+    MYC00067,
+
+    ///
+    /// code: "MYC00068",
+    /// message: "Internal error.",
+    /// details: "JSON-RPC routes: the gateway failed or the service is unreachable. Returned with HTTP 500 or 502 and JSON-RPC code -32603.",
+    /// is_internal: true,
+    /// is_native: true
+    ///
+    MYC00068,
 }
 
 impl NativeErrorCodes {
@@ -574,6 +637,13 @@ impl NativeErrorCodes {
             Self::MYC00057 => "MYC00057",
             Self::MYC00058 => "MYC00058",
             Self::MYC00059 => "MYC00059",
+            Self::MYC00062 => "MYC00062",
+            Self::MYC00063 => "MYC00063",
+            Self::MYC00064 => "MYC00064",
+            Self::MYC00065 => "MYC00065",
+            Self::MYC00066 => "MYC00066",
+            Self::MYC00067 => "MYC00067",
+            Self::MYC00068 => "MYC00068",
         }
     }
 
@@ -901,6 +971,48 @@ impl NativeErrorCodes {
                 "Too many address verification codes requested.".to_string(),
                 true,
             )?.with_details("Dispatched when a code for the same account and address was requested less than 60 seconds ago, 5 wrong codes were already entered against the unexpired codes of that account and address, the account already has 5 unexpired codes, or the address already has, over every account, 20 unexpired codes or 20 wrong codes entered against its unexpired codes. Replaced codes count until they expire. No code is sent; retry later. Returned with HTTP 429 (JSON-RPC 429).".to_string())),
+            Self::MYC00062 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                62,
+                "Request body is not valid JSON.".to_string(),
+                true,
+            )?.with_details("Dispatched by a `jsonRpc` route when the body cannot be parsed. Returned with HTTP 400 (JSON-RPC -32700).".to_string())),
+            Self::MYC00063 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                63,
+                "Invalid JSON-RPC request.".to_string(),
+                true,
+            )?.with_details("Dispatched by a `jsonRpc` route when the body is not an accepted envelope, is too large or too slow, or has the wrong content type or encoding. Returned with HTTP 400, 408, 413 or 415 (JSON-RPC -32600).".to_string())),
+            Self::MYC00064 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                64,
+                "JSON-RPC method not found.".to_string(),
+                true,
+            )?.with_details("Dispatched by a `jsonRpc` route when no rule matches the method. Returned with HTTP 404 (JSON-RPC -32601).".to_string())),
+            Self::MYC00065 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                65,
+                "Authentication required.".to_string(),
+                true,
+            )?.with_details("Dispatched by a `jsonRpc` route when the method needs a valid login. Returned with HTTP 401 (JSON-RPC -32001).".to_string())),
+            Self::MYC00066 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                66,
+                "Permission denied.".to_string(),
+                true,
+            )?.with_details("Dispatched by a `jsonRpc` route when the caller may not call the method. Returned with HTTP 403 (JSON-RPC -32003).".to_string())),
+            Self::MYC00067 => Ok(ErrorCode::new_external_error(
+                "MYC".to_string(),
+                67,
+                "Rejected with the batch.".to_string(),
+                true,
+            )?.with_details("Dispatched by a `jsonRpc` route for a call that was not forwarded because another call of its batch was refused (JSON-RPC -32005).".to_string())),
+            Self::MYC00068 => Ok(ErrorCode::new_internal_error(
+                "MYC".to_string(),
+                68,
+                "Internal error.".to_string(),
+                true,
+            )?.with_details("Dispatched by a `jsonRpc` route when the gateway fails or the service is unreachable. Returned with HTTP 500 or 502 (JSON-RPC -32603).".to_string())),
         }
     }
 

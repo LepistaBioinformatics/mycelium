@@ -1,16 +1,12 @@
 use super::{
-    fetch_profile_from_request_token, inject_signed_profile,
+    fetch_profile_to_forward, inject_profile_to_forward,
     profile_signing_state_from, require_license_for_roles,
 };
-use crate::middleware::fetch_profile_from_request_connection_string;
 
 use actix_web::HttpRequest;
 use awc::ClientRequest;
 use myc_core::domain::dtos::security_group::PermissionedRole;
-use myc_http_tools::{
-    responses::GatewayError, settings::DEFAULT_CONNECTION_STRING_KEY, Profile,
-};
-use opentelemetry::{global, KeyValue};
+use myc_http_tools::{responses::GatewayError, Profile};
 use tracing::Instrument;
 use uuid::Uuid;
 
@@ -54,79 +50,22 @@ pub async fn fetch_and_inject_profile_from_token_to_forward(
     // Read the signing state before `req` is moved into identity resolution
     //
     let signing = profile_signing_state_from(&req)?;
+    let by_roles = roles.is_some();
 
-    let profile_data =
-        if req.headers().get(DEFAULT_CONNECTION_STRING_KEY).is_some() {
-            //
-            // Try to fetch profile from connection string
-            //
-            fetch_profile_from_request_connection_string(
-                req,
-                None,
-                roles.to_owned(),
-            )
-            .instrument(span.to_owned())
-            .await?
-        } else {
-            //
-            // Try to fetch profile from token
-            //
-            fetch_profile_from_request_token(req, tenant, roles.to_owned())
-                .instrument(span.to_owned())
-                .await?
-        };
+    let profile = fetch_profile_to_forward(req, tenant, roles)
+        .instrument(span.to_owned())
+        .await?;
 
-    let profile = profile_data.to_profile();
-
-    span.record("myc.router.profile_id", &Some(profile.acc_id.to_string()))
-        .record("myc.router.is_staff", &Some(profile.is_staff))
-        .record("myc.router.is_manager", &Some(profile.is_manager))
-        .record("myc.router.is_subscription", &Some(profile.is_subscription))
-        .record(
-            "myc.router.has_tenant_ownership",
-            &Some(profile.tenants_ownership.is_some()),
-        )
-        .record(
-            "myc.router.has_licensed_resources",
-            &Some(profile.has_effective_licenses()),
-        );
-
-    if roles.is_some() {
+    if by_roles {
         require_license_for_roles(&profile)?;
     }
 
-    // Get a meter
-    let meter = global::meter("router_counter");
-
-    // Create a metric
-    let counter = meter.u64_counter("router.requests_count").build();
-
-    counter.add(
-        1,
-        &[
-            KeyValue::new(
-                "identifier",
-                format!(
-                    "profileId:{}",
-                    profile.acc_id.to_string().replace("-", "")
-                ),
-            ),
-            KeyValue::new("down_service_name", service_name.to_owned()),
-        ],
-    );
-
-    let forwarded_req = inject_signed_profile(
+    let forwarded_req = inject_profile_to_forward(
         forwarded_req,
-        profile.clone(),
+        &profile,
         &service_name,
         &signing,
     )?;
-
-    tracing::debug!(
-        stage = "router.profile_injection",
-        outcome = "ok",
-        "Profile injected into downstream request"
-    );
 
     Ok((forwarded_req, profile))
 }

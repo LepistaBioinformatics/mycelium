@@ -12,7 +12,7 @@ use myc_core::{
         rate_limit_key_context::RateLimitKeyContext,
         rate_limit_keying::RateLimitKeying, rate_limit_mode::RateLimitMode,
         rate_limit_subject::RateLimitSubject,
-        rate_limit_verdict::RateLimitVerdict,
+        rate_limit_verdict::RateLimitVerdict, request_weight::RequestWeight,
         route_fingerprint::RouteFingerprint,
         subject_hashing_key::SubjectHashingKey, subject_tag::SubjectTag,
     },
@@ -70,6 +70,7 @@ impl RateLimiter {
         limits: &ApplicableLimits,
         subject: &RateLimitSubject,
         target: &RateLimitTarget,
+        weight: RequestWeight,
     ) -> Result<Option<RateLimitVerdict>, MappedErrors> {
         if limits.is_empty() {
             return Ok(None);
@@ -77,7 +78,7 @@ impl RateLimiter {
 
         let context = self.context_for(subject, target)?;
         let request: ConsumeRequest =
-            build_consume_request(limits, &context, self.mode);
+            build_consume_request(limits, &context, self.mode, weight);
         let decision = self.store.consume_with_source(&request).await?;
         self.record(target, &decision.outcome, decision.source);
 
@@ -188,14 +189,14 @@ mod tests {
 
         for _ in 0..2 {
             let verdict = limiter
-                .check(&limits, &subject, &target())
+                .check(&limits, &subject, &target(), RequestWeight::ONE)
                 .await
                 .unwrap()
                 .unwrap();
             assert_eq!(verdict.kind, RateLimitVerdictKind::Allowed);
         }
         let verdict = limiter
-            .check(&limits, &subject, &target())
+            .check(&limits, &subject, &target(), RequestWeight::ONE)
             .await
             .unwrap()
             .unwrap();
@@ -228,7 +229,7 @@ mod tests {
 
         for _ in 0..5 {
             let verdict = limiter
-                .check(&limits, &subject, &target())
+                .check(&limits, &subject, &target(), RequestWeight::ONE)
                 .await
                 .unwrap()
                 .unwrap();
@@ -252,6 +253,7 @@ mod tests {
                 &ApplicableLimits::default(),
                 &RateLimitSubject::Account(Uuid::nil()),
                 &target(),
+                RequestWeight::ONE,
             )
             .await
             .unwrap();

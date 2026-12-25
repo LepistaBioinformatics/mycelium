@@ -1,9 +1,15 @@
 pub use super::identity_source::IdentitySource;
 
 use super::{
-    http::HttpMethod, http_secret::HttpSecret,
+    http::HttpMethod,
+    http_secret::HttpSecret,
+    json_rpc::{
+        json_rpc_policy::JsonRpcPolicy,
+        json_rpc_policy_config::JsonRpcPolicyConfig,
+    },
     rate_limit::route_rate_limit::RouteRateLimit,
-    route_retry_policy::RouteRetryPolicy, security_group::SecurityGroup,
+    route_retry_policy::RouteRetryPolicy,
+    security_group::SecurityGroup,
     service::Service,
 };
 use http::{uri::PathAndQuery, Uri};
@@ -87,6 +93,22 @@ pub struct Route {
         skip_serializing_if = "Option::is_none"
     )]
     pub rate_limit: Option<RouteRateLimit>,
+
+    /// Per-method policy for JSON-RPC services. Without it the route treats
+    /// the body as opaque.
+    ///
+    /// The other spellings are accepted so that a typo never turns the
+    /// protection off in silence.
+    #[serde(
+        default,
+        alias = "jsonrpc",
+        alias = "jsonRPC",
+        alias = "json_rpc",
+        alias = "json-rpc",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(value_type = Option<JsonRpcPolicyConfig>)]
+    pub json_rpc: Option<JsonRpcPolicy>,
 }
 
 impl Route {
@@ -129,6 +151,7 @@ impl Route {
             identity_source,
             retry: None,
             rate_limit: None,
+            json_rpc: None,
         }
     }
 
@@ -358,6 +381,7 @@ mod tests {
             identity_source: None,
             retry: None,
             rate_limit: None,
+            json_rpc: None,
         }
     }
 
@@ -607,6 +631,7 @@ mod tests {
             identity_source: None,
             retry: None,
             rate_limit: None,
+            json_rpc: None,
         }
     }
 

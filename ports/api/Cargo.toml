@@ -145,6 +145,8 @@ mycelium-postgres-kv = { workspace = true, optional = true }
 # Signs ML-DSA test tokens; the runtime path verifies through
 # `mycelium-http-tools`.
 aws-lc-rs.workspace = true
+# In-memory metric exporter for the telemetry tests.
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
 
 # ? ----------------------------------------------------------------------------
 # ? BINARIES

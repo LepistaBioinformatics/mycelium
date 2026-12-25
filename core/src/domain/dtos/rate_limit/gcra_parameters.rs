@@ -1,21 +1,35 @@
-use super::{gcra_step::GcraStep, rate_limit_policy::RateLimitPolicy};
+use super::{
+    gcra_step::GcraStep, rate_limit_policy::RateLimitPolicy,
+    request_weight::RequestWeight,
+};
 
-/// GCRA parameters in microseconds: emission interval and burst tolerance.
+/// GCRA parameters in microseconds: emission interval, burst tolerance and
+/// the cost of the request being decided.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GcraParameters {
     pub interval_us: u64,
     pub tolerance_us: u64,
+    pub cost_us: u64,
 }
 
 impl GcraParameters {
-    pub fn from_policy(policy: &RateLimitPolicy) -> Self {
+    pub fn from_policy(
+        policy: &RateLimitPolicy,
+        weight: RequestWeight,
+    ) -> Self {
         let interval_us = policy.rate_micros();
 
         Self {
             interval_us,
             tolerance_us: interval_us
                 .saturating_mul(u64::from(policy.burst.value())),
+            cost_us: interval_us.saturating_mul(u64::from(weight.value())),
         }
+    }
+
+    /// How many requests this decision counts for.
+    pub fn weight(&self) -> u64 {
+        self.cost_us.checked_div(self.interval_us).unwrap_or(1)
     }
 
     /// Evaluates one request at `now_us` against the stored TAT.
@@ -25,7 +39,7 @@ impl GcraParameters {
         stored_tat_us: Option<u64>,
     ) -> GcraStep {
         let tat = stored_tat_us.unwrap_or(0).max(now_us);
-        let new_tat = tat.saturating_add(self.interval_us);
+        let new_tat = tat.saturating_add(self.cost_us);
         let allow_at = new_tat.saturating_sub(self.tolerance_us);
 
         match now_us < allow_at {
@@ -61,6 +75,7 @@ mod tests {
         GcraParameters {
             interval_us,
             tolerance_us: interval_us * burst,
+            cost_us: interval_us,
         }
     }
 
@@ -139,6 +154,23 @@ mod tests {
         assert!(!early.allowed);
     }
 
+    #[test]
+    fn a_weight_spends_that_many_units_at_once() {
+        let gcra = GcraParameters {
+            cost_us: 500_000,
+            ..params(100_000, 10)
+        };
+
+        let first = gcra.evaluate(0, None);
+        let second = gcra.evaluate(0, Some(first.new_tat_us));
+        let third = gcra.evaluate(0, Some(second.new_tat_us));
+
+        assert_eq!((first.allowed, first.remaining), (true, 5));
+        assert_eq!((second.allowed, second.remaining), (true, 0));
+        assert!(!third.allowed);
+        assert_eq!(gcra.weight(), 5);
+    }
+
     /// Any window of `period` contains at most `requests + burst` passes.
     #[test]
     fn no_window_admits_more_than_requests_plus_burst() {
@@ -153,7 +185,7 @@ mod tests {
                 shadow: false,
             },
         )
-        .unwrap());
+        .unwrap(), RequestWeight::ONE);
         let mut seed = 0x9E37_79B9_7F4A_7C15u64;
         let mut now = 0u64;
         let mut passes = Vec::new();

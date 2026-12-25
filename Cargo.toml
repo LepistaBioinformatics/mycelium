@@ -8,7 +8,7 @@ members = ["core", "lib/*", "ports/*", "adapters/*", "test/downstream_service"]
 
 default-members = ["core", "lib/*", "ports/*", "adapters/*"]
 
-exclude = ["test/downstream_service"]
+exclude = ["test/downstream_service", "fuzz"]
 
 resolver = "2"
 

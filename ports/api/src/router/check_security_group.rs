@@ -1,3 +1,4 @@
+use super::inject_security_group_header::inject_security_group_header;
 use crate::middleware::{
     fetch_and_inject_email_to_forward, fetch_and_inject_profile_from_body_idp,
     fetch_and_inject_profile_from_token_to_forward, BodyIdpContext,
@@ -9,9 +10,7 @@ use myc_core::domain::dtos::{
     callback::UserInfo, route::Route, security_group::SecurityGroup,
     service::Service,
 };
-use myc_http_tools::{
-    responses::GatewayError, settings::MYCELIUM_SECURITY_GROUP,
-};
+use myc_http_tools::responses::GatewayError;
 use mycelium_base::dtos::Parent;
 use tracing::Instrument;
 
@@ -48,18 +47,8 @@ pub(super) async fn check_security_group(
     //
     // Inject security group as header
     //
-    let serialized_security_group =
-        serde_json::to_string(&security_group.to_owned()).map_err(|e| {
-            tracing::error!("Failed to serialize security group: {e}");
-
-            GatewayError::BadGateway(
-                "Failed to build downstream request. Please try again later."
-                    .to_string(),
-            )
-        })?;
-
-    downstream_request = downstream_request
-        .insert_header((MYCELIUM_SECURITY_GROUP, serialized_security_group));
+    downstream_request =
+        inject_security_group_header(downstream_request, &security_group)?;
 
     let service_name = match route.service {
         Parent::Record(ref service) => service.name.to_owned(),

@@ -25,6 +25,7 @@ pub mod http_secret;
 pub mod identity_source;
 pub mod instance_settings;
 pub mod issuable_notification_service;
+pub mod json_rpc;
 pub mod login_tracking;
 pub mod message;
 pub mod message_header;

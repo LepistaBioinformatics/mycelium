@@ -1,4 +1,4 @@
-use crate::models::RateLimitRejection;
+use crate::models::{JsonRpcRejection, RateLimitRejection};
 
 use actix_web::{
     error,
@@ -47,6 +47,10 @@ pub enum GatewayError {
     #[display(fmt = "TooManyRequests")]
     TooManyRequests(RateLimitRejection),
 
+    /// Any refusal of a `jsonRpc` route, with its own status and body.
+    #[display(fmt = "JsonRpc")]
+    JsonRpc(JsonRpcRejection),
+
     // ? -----------------------------------------------------------------------
     // ? Server errors (5xx)
     // ? -----------------------------------------------------------------------
@@ -70,6 +74,7 @@ impl GatewayError {
             GatewayError::TooManyRequests(_) => {
                 "Rate limit exceeded.".to_owned()
             }
+            GatewayError::JsonRpc(_) => "JSON-RPC refusal.".to_owned(),
         }
     }
 
@@ -100,6 +105,10 @@ impl GatewayError {
 
 impl error::ResponseError for GatewayError {
     fn error_response(&self) -> HttpResponse {
+        if let GatewayError::JsonRpc(rejection) = self {
+            return rejection.response();
+        }
+
         let mut builder = HttpResponse::build(self.status_code());
         builder.insert_header(ContentType::json());
         self.add_rate_limit_headers(&mut builder);
@@ -113,7 +122,7 @@ impl error::ResponseError for GatewayError {
     }
 
     fn status_code(&self) -> StatusCode {
-        match *self {
+        match self {
             GatewayError::BadRequest { .. } => StatusCode::BAD_REQUEST,
             GatewayError::BadGateway { .. } => StatusCode::BAD_GATEWAY,
             GatewayError::Forbidden { .. } => StatusCode::FORBIDDEN,
@@ -130,6 +139,7 @@ impl error::ResponseError for GatewayError {
             GatewayError::ServiceUnavailable { .. } => {
                 StatusCode::SERVICE_UNAVAILABLE
             }
+            GatewayError::JsonRpc(rejection) => rejection.status(),
         }
     }
 }

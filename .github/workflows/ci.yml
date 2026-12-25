@@ -144,6 +144,9 @@ jobs:
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 \
             -v db_role=postgres \
             -f adapters/diesel_postgres/sql/migrations/20261210_01_rate_limit_state.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -v db_role=postgres \
+            -f adapters/diesel_postgres/sql/migrations/20261223_02_rate_limit_weight.sql
 
       - name: Run rate limit tests against Redis and Postgres
         env:
@@ -151,7 +154,7 @@ jobs:
           MYC_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           MYC_TEST_REQUIRE_LIVE: "1"
         run: |
-          cargo test --locked -p mycelium-key-value --test rate_limit_redis
+          cargo test --locked -p mycelium-key-value --test rate_limit_redis --test rate_limit_redis_script_flush
           cargo test --locked -p mycelium-postgres-kv --test rate_limit_postgres --test rate_limit_parity
           cargo test --locked -p mycelium-memory-db -p mycelium-api rate_limit
 

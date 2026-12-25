@@ -20,9 +20,9 @@ use mycelium_base::utils::errors::{fetching_err, MappedErrors};
 
 const CONSUME_SQL: &str =
     "SELECT allowed, retry_after_us, remaining, reset_us, \
-     committed FROM rate_limit_consume($1, $2, $3, $4)";
+     committed FROM rate_limit_consume_weighted($1, $2, $3, $4, $5)";
 
-/// One row of `rate_limit_consume`, one per lock, in request order.
+/// One row of `rate_limit_consume_weighted`, one per lock, in request order.
 #[derive(QueryableByName)]
 struct ConsumeRow {
     #[diesel(sql_type = Bool)]
@@ -38,8 +38,8 @@ struct ConsumeRow {
 }
 
 /// Postgres rate limit store: one statement per decision, running the
-/// `rate_limit_consume` function inside one transaction. The database writes
-/// the TATs itself, so the store never needs to return them.
+/// `rate_limit_consume_weighted` function inside one transaction. The database
+/// writes the TATs itself, so the store never needs to return them.
 pub struct PostgresRateLimitStore {
     pool: RateLimitPool,
 }
@@ -94,6 +94,7 @@ fn run_consume(
     sql_query(CONSUME_SQL)
         .bind::<Array<Text>, _>(keys_of(request))
         .bind::<Array<BigInt>, _>(intervals_of(request))
+        .bind::<Array<BigInt>, _>(costs_of(request))
         .bind::<Array<BigInt>, _>(tolerances_of(request))
         .bind::<Array<Bool>, _>(enforced_of(request))
         .load::<ConsumeRow>(&mut conn)
@@ -118,6 +119,14 @@ fn intervals_of(request: &ConsumeRequest) -> Vec<i64> {
         .locks()
         .iter()
         .map(|lock| to_i64(lock.gcra.interval_us))
+        .collect()
+}
+
+fn costs_of(request: &ConsumeRequest) -> Vec<i64> {
+    request
+        .locks()
+        .iter()
+        .map(|lock| to_i64(lock.gcra.cost_us))
         .collect()
 }
 

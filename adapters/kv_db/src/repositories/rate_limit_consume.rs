@@ -49,6 +49,7 @@ impl RateLimitStore for RedisRateLimitStore {
         for lock in request.locks() {
             invocation
                 .arg(lock.gcra.interval_us)
+                .arg(lock.gcra.cost_us)
                 .arg(lock.gcra.tolerance_us)
                 .arg(match lock.enforced {
                     true => "1",

@@ -8,7 +8,8 @@ use actix_web::HttpRequest;
 use myc_core::domain::dtos::{
     security_group::PermissionedRole, token::UserAccountConnectionString,
 };
-use myc_http_tools::{responses::GatewayError, Permission};
+use myc_core::use_cases::gateway::json_rpc::restrict_roles_to_connection_string;
+use myc_http_tools::responses::GatewayError;
 use tracing::Instrument;
 use uuid::Uuid;
 
@@ -35,6 +36,26 @@ pub(crate) async fn fetch_profile_from_request_connection_string(
             .await?
             .connection_string()
             .to_owned();
+
+    fetch_profile_for_connection_string(
+        req,
+        &connection_string,
+        tenant,
+        required_roles,
+    )
+    .instrument(span)
+    .await
+}
+
+/// The profile a validated connection string gives, within its own limits.
+#[tracing::instrument(name = "fetch_profile_for_connection_string", skip_all)]
+pub(crate) async fn fetch_profile_for_connection_string(
+    req: HttpRequest,
+    connection_string: &UserAccountConnectionString,
+    tenant: Option<Uuid>,
+    required_roles: Option<Vec<PermissionedRole>>,
+) -> Result<MyceliumProfileData, GatewayError> {
+    let span: tracing::Span = tracing::Span::current();
 
     // ? -----------------------------------------------------------------------
     // ? Check permissions intrinsic to the connection string
@@ -117,62 +138,16 @@ fn filter_roles(
     //
     // Rule 1
     //
+    // The profile roles represent the real permissions of the user; the
+    // connection string restricts them.
+    //
     if let (Some(profile_roles), Some(connection_string_roles)) =
-        (profile_roles.to_owned(), connection_string_roles.to_owned())
+        (&profile_roles, &connection_string_roles)
     {
-        let connection_string_roles_binding = connection_string_roles
-            .iter()
-            .map(|role| (role.name.clone(), role.permission.clone()))
-            .collect::<Vec<_>>();
-
-        //
-        // The profile roles represented the real permissions of the user, when
-        // the connection string restrictions are ignored. This permissions
-        // should be filtered by the connection string restrictions.
-        //
-        let filtered_roles = profile_roles
-            .iter()
-            .filter(|profile_role| {
-                //
-                // If the connection string has no restrictions, the profile
-                // permissions should be accepted.
-                //
-                if connection_string_roles.is_empty() {
-                    return true;
-                }
-
-                let profile_perm =
-                    profile_role.permission.clone().unwrap_or(Permission::Read);
-
-                //
-                // Otherwise, the profile permissions should be filtered by
-                // the connection string permissions.
-                //
-                connection_string_roles_binding.iter().any(
-                    |(name, permission)| {
-                        let conn_str_perm =
-                            permission.clone().unwrap_or(Permission::Read);
-
-                        //
-                        // Name should perfectly match
-                        //
-                        let name_match = name.to_lowercase()
-                            == profile_role.name.to_lowercase();
-
-                        //
-                        // The profile permissions should be GREATER or EQUAL
-                        // than the connection string permissions. The
-                        // connection string permission represents the baseline.
-                        //
-                        let perm_match =
-                            profile_perm.to_i32() == conn_str_perm.to_i32();
-
-                        name_match && perm_match
-                    },
-                )
-            })
-            .map(|i| i.to_owned())
-            .collect::<Vec<_>>();
+        let filtered_roles = restrict_roles_to_connection_string(
+            profile_roles,
+            Some(connection_string_roles),
+        );
 
         return match filtered_roles.is_empty() {
             true => None,

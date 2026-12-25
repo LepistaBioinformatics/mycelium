@@ -3,7 +3,7 @@ mod read_send_request_body;
 mod send_service_email_endpoint;
 
 #[cfg(test)]
-mod send_service_email_test_doubles;
+pub(crate) mod send_service_email_test_doubles;
 
 pub use answer_quota_outcome::SendServiceEmailResponse;
 pub use send_service_email_endpoint::*;

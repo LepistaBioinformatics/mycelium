@@ -1,7 +1,9 @@
+mod echo_json_rpc;
 mod endpoints;
 mod openapi;
 
 use crate::{
+    echo_json_rpc::echo_json_rpc_call,
     endpoints::{
         account_created_webhook, account_deleted_webhook,
         account_updated_webhook, expects_headers, health, protected,
@@ -115,6 +117,8 @@ async fn main() -> std::io::Result<()> {
     HttpServer::new(|| {
         App::new()
             .wrap(TracingLogger::default())
+            // Bodies as large as a `jsonRpc` route can let through
+            .app_data(actix_web::web::PayloadConfig::new(4 * 1024 * 1024))
             .service(Redoc::with_url_and_config(
                 "/doc/redoc",
                 ApiDoc::openapi(),
@@ -136,6 +140,7 @@ async fn main() -> std::io::Result<()> {
             .service(expects_headers)
             .service(test_query_parameter_token)
             .service(test_authorization_header)
+            .service(echo_json_rpc_call)
     })
     .bind(address)?
     .workers(1)

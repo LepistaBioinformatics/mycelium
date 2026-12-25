@@ -14,8 +14,12 @@ use myc_core::domain::dtos::{
     service_notification_config::ServiceNotificationConfig,
 };
 use myc_core::models::ServiceNotificationsConfig;
+use myc_core::use_cases::gateway::json_rpc::validate_json_rpc_routes;
 
-use super::webapp_config::WebappConfig;
+use super::{
+    refuse_misplaced_json_rpc::refuse_misplaced_json_rpc,
+    webapp_config::WebappConfig,
+};
 use crate::client_context::{TrustedProxies, TrustedProxyHeader};
 use mycelium_base::utils::errors::{creation_err, MappedErrors};
 use serde::{
@@ -690,6 +694,7 @@ impl ApiConfig {
             })?;
 
         let preprocessed_content = preprocess_toml_services(&file_content);
+        refuse_misplaced_json_rpc(&preprocessed_content)?;
 
         // Parse the preprocessed TOML
         let config: TmpConfig =
@@ -705,6 +710,11 @@ impl ApiConfig {
         .map_err(|err| {
             creation_err(format!("Invalid services notifications: {err}"))
         })?;
+
+        validate_json_rpc_routes(
+            &config.api.services,
+            &config.api.rate_limit.limits,
+        )?;
 
         Ok(config.api)
     }
@@ -1182,5 +1192,164 @@ mod tests {
         );
         assert!(matches!(config.format, LogFormat::Ansi));
         assert!(matches!(config.target, Some(LoggingTarget::Stdout)));
+    }
+
+    // ? -----------------------------------------------------------------------
+    // ? jsonRpc routes
+    // ? -----------------------------------------------------------------------
+
+    /// One service with one route; `route` replaces the route lines.
+    fn with_route(route: &str, api_extra: &str) -> String {
+        format!(
+            r#"
+[api]
+[api.logging]
+{api_extra}
+[api.services]
+
+[[service-01]]
+host = "localhost:8088"
+healthCheckPath = "/health"
+
+[[service-01.path]]
+path = "/rpc"
+{route}
+"#
+        )
+    }
+
+    fn rpc_route(json_rpc: &str) -> String {
+        format!("group = \"protected\"\nmethods = [\"POST\"]\n{json_rpc}")
+    }
+
+    fn load_error(route: &str, api_extra: &str) -> String {
+        load_from_file(&with_route(route, api_extra))
+            .expect_err("the configuration should be refused")
+            .to_string()
+    }
+
+    /// The form of the design document, multi-line arrays and comments.
+    const DOCUMENTED_POLICY: &str = r#"
+jsonRpc = { maxBatchSize = 50, maxBodyBytes = 524288, methods = [
+  { method = "system.ping", group = "public" },
+  { method = "user.get" },                       # inherits "protected"
+  { method = "user.*", group = { protectedByRoles = [{ slug = "user-manager", permission = "write" }] } },
+  { method = "tools/*", group = "authenticated" },
+] }
+"#;
+
+    #[test]
+    fn the_documented_json_rpc_block_loads() {
+        let config =
+            load_from_file(&with_route(&rpc_route(DOCUMENTED_POLICY), ""))
+                .unwrap();
+
+        let policy = config.services[0].routes[0].json_rpc.as_ref().unwrap();
+        assert_eq!(policy.max_batch_size.value(), 50);
+        assert_eq!(policy.max_body_bytes.value(), 524_288);
+        assert_eq!(policy.methods.as_slice().len(), 4);
+    }
+
+    #[test]
+    fn a_json_rpc_block_has_default_limits() {
+        let route = rpc_route("jsonRpc = { methods = [{ method = \"a\" }] }");
+
+        let config = load_from_file(&with_route(&route, "")).unwrap();
+
+        let policy = config.services[0].routes[0].json_rpc.as_ref().unwrap();
+        assert_eq!(policy.max_batch_size.value(), 50);
+        assert_eq!(policy.max_body_bytes.value(), 524_288);
+    }
+
+    #[test]
+    fn every_spelling_of_the_block_works_but_only_one_at_a_time() {
+        let block = "= { methods = [{ method = \"a\" }] }";
+
+        for name in ["jsonRpc", "jsonrpc", "jsonRPC", "json_rpc", "json-rpc"] {
+            let route = rpc_route(&format!("{name} {block}"));
+            let config = load_from_file(&with_route(&route, "")).unwrap();
+
+            assert!(config.services[0].routes[0].json_rpc.is_some(), "{name}");
+        }
+
+        let both = format!("jsonRpc {block}\njsonrpc {block}");
+        load_error(&rpc_route(&both), "");
+    }
+
+    #[test]
+    fn a_mistake_inside_the_block_stops_the_boot() {
+        let blocks = [
+            "{ methods = [], other = 1 }",
+            "{ methods = [] }",
+            "{ methods = [{ method = \"a*b\" }] }",
+            "{ methods = [{ method = \"a\" }, { method = \"a\" }] }",
+            "{ maxBatchSize = 0, methods = [{ method = \"a\" }] }",
+            "{ maxBatchSize = 1001, methods = [{ method = \"a\" }] }",
+            "{ maxBodyBytes = 0, methods = [{ method = \"a\" }] }",
+            "{ maxBodyBytes = 4194305, methods = [{ method = \"a\" }] }",
+        ];
+
+        for block in blocks {
+            load_error(&rpc_route(&format!("jsonRpc = {block}")), "");
+        }
+    }
+
+    #[test]
+    fn route_problems_are_reported_together() {
+        let route = "group = { protectedByRoles = [] }\n\
+                     methods = [\"POST\", \"GET\"]\n\
+                     jsonRpc = { methods = [{ method = \"user.*\" }] }";
+
+        let error = load_error(route, "");
+
+        assert!(error.contains("service 'service-01', route '/rpc'"));
+        assert!(error.contains("`methods` must be exactly"));
+        assert!(error.contains("rule 'user.*'"));
+    }
+
+    #[test]
+    fn a_block_that_would_be_ignored_stops_the_boot() {
+        let table = "[service-01.path.jsonRpc]\nmethods = []";
+        let typo = "jsonRcp = { methods = [{ method = \"a\" }] }";
+
+        for block in [table, typo] {
+            let error = load_error(&rpc_route(block), "");
+
+            for part in ["service-01", "inline"] {
+                assert!(error.contains(part), "{error}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_block_and_an_identity_source_exclude_each_other() {
+        let route = rpc_route(
+            "identitySource = \"telegram\"\n\
+             jsonRpc = { methods = [{ method = \"a\" }] }",
+        );
+
+        let error = load_error(&route, "");
+
+        assert!(error.contains("cannot be combined with `identitySource`"));
+    }
+
+    #[cfg(feature = "rate-limit")]
+    #[test]
+    fn a_full_batch_has_to_fit_the_burst() {
+        let route = |size: u32, mode: &str| {
+            rpc_route(&format!(
+                "rateLimit = {{ requests = 100, periodSecs = 60, burst = 10\
+                 {mode} }}\n\
+                 jsonRpc = {{ maxBatchSize = {size}, \
+                 methods = [{{ method = \"a\" }}] }}"
+            ))
+        };
+
+        load_from_file(&with_route(&route(10, ""), "")).unwrap();
+        for mode in ["", ", shadow = true"] {
+            let error = load_error(&route(11, mode), "");
+
+            assert!(error.contains("rate limit burst (10)"), "{error}");
+        }
     }
 }

@@ -2,9 +2,10 @@
 --
 -- KEYS[i]           : key of lock i (all share one {tag}: one cluster slot)
 -- ARGV[1]           : number of locks n
--- ARGV[2 + 3(i-1)]  : emission interval of lock i, in microseconds
--- ARGV[3 + 3(i-1)]  : burst tolerance of lock i, in microseconds
--- ARGV[4 + 3(i-1)]  : "1" when enforced, "0" when shadow
+-- ARGV[2 + 4(i-1)]  : emission interval of lock i, in microseconds
+-- ARGV[3 + 4(i-1)]  : cost of this request on lock i, in microseconds
+-- ARGV[4 + 4(i-1)]  : burst tolerance of lock i, in microseconds
+-- ARGV[5 + 4(i-1)]  : "1" when enforced, "0" when shadow
 --
 -- Time comes from the server (TIME), so every replica shares one clock.
 -- Micros since 1970 are about 1.8e15 < 2^53, so Lua doubles hold them exactly.
@@ -21,16 +22,17 @@ local steps = {}
 local committed = 1
 
 for i = 1, n do
-  local base = 2 + (i - 1) * 3
+  local base = 2 + (i - 1) * 4
   local interval = tonumber(ARGV[base])
-  local tolerance = tonumber(ARGV[base + 1])
-  local enforced = ARGV[base + 2] == '1'
+  local cost = tonumber(ARGV[base + 1])
+  local tolerance = tonumber(ARGV[base + 2])
+  local enforced = ARGV[base + 3] == '1'
   local stored = redis.call('GET', KEYS[i])
   local tat = now
   if stored then
     tat = math.max(tonumber(stored), now)
   end
-  local new_tat = tat + interval
+  local new_tat = tat + cost
   local allow_at = new_tat - tolerance
   local allowed = now >= allow_at
   local retry = 0

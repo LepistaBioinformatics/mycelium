@@ -28,6 +28,7 @@
     - [Account Email Addresses](./35-account-email-addresses.md)
 - [Downstream APIs](./06-downstream-apis.md)
     - [Downstream Profile Signature](./27-downstream-profile-signature.md)
+    - [JSON-RPC Routes](./36-json-rpc-routes.md)
 - [Identity Linking Across Instances](./28-identity-linking.md)
     - [Federated Grants](./29-federated-grants.md)
 

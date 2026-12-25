@@ -222,6 +222,18 @@ A call that fails at login (401 or 403) still spends the `perClientIp` budget,
 but not the route or service budgets, so a wrong password cannot exhaust a
 service for its user.
 
+## JSON-RPC batches
+
+On a [JSON-RPC route](./36-json-rpc-routes.md) each call of a batch,
+notifications included, spends one unit of the route and service budgets.
+A batch of 5 costs the same as 5 single calls, and is refused whole when the
+budget left is smaller. The `burst` of every limit of the route has to be at
+least its `maxBatchSize`, shadow limits included, or the gateway refuses to
+start.
+
+`perClientIp` counts HTTP requests: a batch counts as 1. Requests refused by
+the method rules spend only that barrier.
+
 ## MCP tool calls
 
 Tool calls made through [AI Agent Integration (MCP)](./13-mcp.md) go through

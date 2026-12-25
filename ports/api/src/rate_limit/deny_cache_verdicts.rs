@@ -3,7 +3,7 @@
 
 use myc_core::domain::dtos::rate_limit::{
     consume_outcome::ConsumeOutcome, consume_request::ConsumeRequest,
-    gcra_step::GcraStep, lock_outcome::LockOutcome,
+    gcra_step::GcraStep, lock_outcome::LockOutcome, lock_request::LockRequest,
 };
 use myc_mem_db::rate_limit::{LocalDenyCache, MonotonicMicros};
 use std::time::Duration;
@@ -23,7 +23,7 @@ pub(super) fn remember_refusals(
         if refused.enforced && !refused.step.allowed {
             let wait = Duration::from_micros(refused.step.retry_after_us);
             deny_cache.remember(
-                lock.key.value(),
+                &deny_key(lock),
                 now_us + refused.step.retry_after_us,
                 wait,
             );
@@ -38,12 +38,14 @@ pub(super) fn denied_by_cache(
     request: &ConsumeRequest,
 ) -> Option<ConsumeOutcome> {
     let now_us = clock.now_us();
-    let enforced_keys = request
+    let enforced_keys: Vec<String> = request
         .locks()
         .iter()
         .filter(|lock| lock.enforced)
-        .map(|lock| lock.key.value());
-    let until_us = deny_cache.deny_until(enforced_keys, now_us)?;
+        .map(deny_key)
+        .collect();
+    let until_us = deny_cache
+        .deny_until(enforced_keys.iter().map(String::as_str), now_us)?;
     let wait_us = until_us - now_us;
     let locks = request
         .locks()
@@ -56,6 +58,15 @@ pub(super) fn denied_by_cache(
         .collect();
 
     Some(ConsumeOutcome::new(locks, false))
+}
+
+/// A refusal only predicts requests of the same weight: a lighter one may
+/// still fit. Weight 1 keeps the plain key.
+fn deny_key(lock: &LockRequest) -> String {
+    match lock.gcra.weight() {
+        1 => lock.key.value().to_string(),
+        weight => format!("{}:w{weight}", lock.key.value()),
+    }
 }
 
 fn refused_or_passed(enforced: bool, wait_us: u64) -> GcraStep {

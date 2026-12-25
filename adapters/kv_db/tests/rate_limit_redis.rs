@@ -3,6 +3,7 @@
 //! They run only when `MYC_TEST_REDIS_URL` is set (see the rate-limit CI job);
 //! without it each test returns early and passes.
 
+use myc_core::domain::dtos::rate_limit::request_weight::RequestWeight;
 use myc_core::domain::{
     dtos::{
         http::HttpMethod,
@@ -99,7 +100,12 @@ fn request(
             .collect(),
     );
 
-    build_consume_request(&applicable, &context, RateLimitMode::Enforce)
+    build_consume_request(
+        &applicable,
+        &context,
+        RateLimitMode::Enforce,
+        RequestWeight::ONE,
+    )
 }
 
 #[tokio::test]
@@ -156,26 +162,15 @@ async fn refused_route_spends_nothing_on_the_service() {
 }
 
 #[tokio::test]
-async fn keys_expire_and_script_is_reloaded_after_flush() {
+async fn keys_expire() {
     let Some(url) = redis_url() else { return };
     let store = store(&url).await;
     let req =
         request(Uuid::new_v4(), vec![(LimitScope::Service, policy(60, 5))]);
     store.consume(&req).await.unwrap();
+
     let key = req.locks()[0].key.value().to_string();
-
-    let ttl: i64 = pttl(&url, &key).await;
-    assert!(ttl > 0);
-
-    let client = redis::Client::open(url.as_str()).unwrap();
-    let mut conn = client.get_multiplexed_async_connection().await.unwrap();
-    let _: () = redis::cmd("SCRIPT")
-        .arg("FLUSH")
-        .query_async(&mut conn)
-        .await
-        .unwrap();
-
-    assert!(store.consume(&req).await.unwrap().committed());
+    assert!(pttl(&url, &key).await > 0);
 }
 
 #[tokio::test]
@@ -341,7 +336,12 @@ fn five_routes_request(account: Uuid, index: usize) -> ConsumeRequest {
         },
     ]);
 
-    build_consume_request(&applicable, &context, RateLimitMode::Enforce)
+    build_consume_request(
+        &applicable,
+        &context,
+        RateLimitMode::Enforce,
+        RequestWeight::ONE,
+    )
 }
 
 /// The layered model: five routes of 100 under a service of 300,
@@ -378,4 +378,41 @@ async fn five_routes_share_the_service_budget() {
         [Arc::new(store(&url).await), Arc::new(store(&url).await)];
 
     assert_five_routes_share_the_service_budget(replicas).await;
+}
+
+/// The same request, spending `weight` units on every lock.
+fn weighing(request: &ConsumeRequest, weight: u64) -> ConsumeRequest {
+    ConsumeRequest::new(
+        request
+            .locks()
+            .iter()
+            .map(|lock| {
+                let mut lock = lock.clone();
+                lock.gcra.cost_us = lock.gcra.interval_us * weight;
+                lock
+            })
+            .collect(),
+    )
+}
+
+#[tokio::test]
+async fn a_weight_spends_that_many_units() {
+    let Some(url) = redis_url() else { return };
+    let store = store(&url).await;
+    let req = weighing(
+        &request(
+            Uuid::new_v4(),
+            vec![(LimitScope::Service, frozen_policy(10))],
+        ),
+        5,
+    );
+
+    let mut answers = Vec::new();
+    for _ in 0..3 {
+        let outcome = store.consume(&req).await.unwrap();
+        let step = outcome.locks()[0].step;
+        answers.push((step.allowed, step.remaining));
+    }
+
+    assert_eq!(answers, vec![(true, 5), (true, 0), (false, 0)]);
 }
